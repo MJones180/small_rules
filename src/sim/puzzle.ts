@@ -73,6 +73,21 @@ export function draftPuzzle(rng: Rng, species: number, hiddenCount: number): Puz
 
 export const DAILY_TRIES = 120;
 
+export const DIFFICULTIES = ['gentle', 'tricky', 'fiendish'] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
+/** Species and unknowns for grown puzzles. The seed picks one. */
+const SIZES: Record<Difficulty, readonly (readonly [number, number])[]> = { gentle: [[2, 1], [2, 2]], tricky: [[2, 3], [2, 4], [3, 3]], fiendish: [[3, 5], [3, 6], [3, 8]] };
+const GROWN = /^grow-(gentle|tricky|fiendish)-([1-9]\d{0,4})$/;
+export const isGrownKey = (key: string): boolean => GROWN.test(key);
+/** The nth candidate for a key: a date for the daily puzzle, or 'grow-tricky-123' for an endless one. */
+export function candidate(key: string, n: number): Puzzle {
+  const m = GROWN.exec(key);
+  if (!m) return dailyCandidate(key, n);
+  const sizes = SIZES[m[1] as Difficulty];
+  const [species, hidden] = sizes[Number(m[2]) % sizes.length]!;
+  return draftPuzzle(new Rng(hashString(`${key} ${n}`)), species, hidden);
+}
+
 /**
  * The nth candidate for a date. Candidates are independent, so they can be
  * screened in parallel: the daily puzzle is the first one that passes.

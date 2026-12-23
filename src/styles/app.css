@@ -664,3 +664,31 @@ button.brand { border: 0; background: none; padding: 0; }
 .game-tools:empty { display: none; }
 .game-tools .row { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
 .game-tools .btn { flex: none; }
+
+/* Rulebook and Recipe puzzles */
+.readout.lens { min-height: 40px; text-align: center; line-height: 1.35; }
+.pair:has(.lens) .readout { min-height: 40px; }
+.book { display: grid; gap: 16px; }
+.page { display: grid; gap: 8px; }
+.page p { color: var(--ink-2); }
+.entries { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 4px; }
+.entry { display: grid; justify-items: center; align-content: center; gap: 1px; height: 46px; padding: 0; border: 1px solid transparent; border-radius: var(--r-s); background: var(--sunken); color: var(--ink-2); }
+.entry b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.entry small { font-size: 11px; line-height: 1; }
+.entry.yes { background: color-mix(in oklab, var(--good) 18%, var(--surface)); color: var(--ink); }
+.entry.open { border: 1.5px dashed var(--ink-3); background: none; color: var(--ink); }
+.entry.open:not(:disabled):hover { border-color: var(--ink); }
+.entry.open.yes { border-style: solid; border-color: var(--good); background: var(--good); color: var(--surface); }
+.entry.open.no { border-style: solid; border-color: var(--line-strong); background: var(--sunken); }
+.notebook { display: grid; gap: 4px; }
+.notebook li:not(.empty) { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.notebook b { color: var(--ink); font-weight: 600; }
+.notebook .empty { color: var(--ink-3); font-size: 13px; }
+.mix { display: grid; gap: 16px; }
+.mix .metric { margin: 0; }
+.segmented.wide { display: flex; }
+.segmented.wide label { flex: 1; }
+.segmented.wide label span { justify-content: center; }
+/* These puzzles have nothing to randomize, reseed, or undo. */
+.in-detective .transport .group:first-child .btn:nth-of-type(2), .in-detective .words .btn:nth-child(-n + 2) { display: none; }
+.readout { text-align: center; }

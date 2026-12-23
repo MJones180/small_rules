@@ -4,6 +4,8 @@ import brain from '../src/sim/brain.ts?raw';
 import creatures from '../src/sim/creatures.ts?raw';
 import slime from '../src/sim/slime.ts?raw';
 import flock from '../src/sim/flock.ts?raw';
+import rulebook from '../src/sim/rulebook.ts?raw';
+import recipe from '../src/sim/recipe.ts?raw';
 import herd from '../src/sim/games/herd.ts?raw';
 import fire from '../src/sim/games/fire.ts?raw';
 import sand from '../src/sim/sand.ts?raw';
@@ -51,7 +53,7 @@ test('genetics links with unknown options are refused', () => {
 
 test('every code sample still matches its source', () => {
   const files: Record<string, string> = {
-    'src/sim/games/herd.ts': herd, 'src/sim/games/fire.ts': fire, 'src/sim/flock.ts': flock, 'src/sim/sand.ts': sand, 'src/sim/creatures.ts': creatures, 'src/sim/slime.ts': slime, 'src/sim/brain.ts': brain, 'src/sim/chemistry.ts': chemistry, 'src/sim/lenia.ts': lenia, 'src/sim/universe.ts': universe,
+    'src/sim/rulebook.ts': rulebook, 'src/sim/recipe.ts': recipe, 'src/sim/games/herd.ts': herd, 'src/sim/games/fire.ts': fire, 'src/sim/flock.ts': flock, 'src/sim/sand.ts': sand, 'src/sim/creatures.ts': creatures, 'src/sim/slime.ts': slime, 'src/sim/brain.ts': brain, 'src/sim/chemistry.ts': chemistry, 'src/sim/lenia.ts': lenia, 'src/sim/universe.ts': universe,
     'src/sim/automata.ts': automata, 'src/sim/evolution.ts': evolution, 'src/sim/fingerprint.ts': fingerprint, 'src/sim/genetics.ts': genetics,
     'src/sim/particles.ts': particles, 'src/sim/rng.ts': rng, 'src/app.ts': app,
   };

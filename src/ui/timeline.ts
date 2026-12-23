@@ -24,9 +24,14 @@ export class Timeline {
 
   clear(): void {
     this.entries = [];
-    this.gap = FIRST_GAP;
+    this.gap = this.firstGap();
     this.at = -1;
     this.seen = 0;
+  }
+
+  /** Where each step is worth studying, every one is kept. */
+  private firstGap(): number {
+    return this.mode().rate < 5 ? 1 : FIRST_GAP;
   }
 
   /** Call before and after every step. */

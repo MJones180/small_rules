@@ -1,5 +1,6 @@
 import type { Fingerprint, Match } from '../sim/fingerprint';
-import { DAILY_TRIES, dailyCandidate, type Puzzle, type Verdict } from '../sim/puzzle';
+import type { Ingredient, RecipeMatch, RecipePuzzle } from '../sim/recipe';
+import { DAILY_TRIES, candidate, type Puzzle, type Verdict } from '../sim/puzzle';
 import type { Request } from './assay.worker';
 
 type Unsent = Request extends infer R ? (R extends { id: number } ? Omit<R, 'id'> : never) : never;
@@ -47,8 +48,11 @@ export const prepare = (puzzle: Puzzle) => assistant().send<Prepared>({ type: 'p
 export const check = (puzzle: Puzzle) => assistant().send<Verdict>({ type: 'check', puzzle });
 export const score = (p: Prepared, guess: number[]) => assistant().send<Match>({ type: 'score', puzzle: p.puzzle, target: p.target, guess });
 
+export const draftRecipeFor = (seed: number, unknowns: number) => assistant().send<RecipePuzzle>({ type: 'draft-recipe', seed, unknowns });
+export const scoreMix = (recipe: RecipePuzzle, mix: Record<Ingredient, number>) => assistant().send<RecipeMatch>({ type: 'score-recipe', recipe, mix });
+
 /** Screen candidates on several workers at once, then take the earliest that passed. */
-export async function prepareDaily(date: string): Promise<Prepared> {
+export async function prepareGrown(key: string): Promise<Prepared> {
   const crew = Array.from({ length: Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)) }, () => new Assistant());
   let next = 0;
   let found = DAILY_TRIES - 1;
@@ -57,12 +61,12 @@ export async function prepareDaily(date: string): Promise<Prepared> {
       crew.map(async (a) => {
         // Keep going until every candidate before the best so far has been checked.
         for (let n = next++; n < found; n = next++) {
-          if ((await a.send<Verdict>({ type: 'screen', date, n })) === 'ok') found = Math.min(found, n);
+          if ((await a.send<Verdict>({ type: 'screen', date: key, n })) === 'ok') found = Math.min(found, n);
         }
       }),
     );
   } finally {
     for (const a of crew) a.stop();
   }
-  return prepare(dailyCandidate(date, found));
+  return prepare(candidate(key, found));
 }

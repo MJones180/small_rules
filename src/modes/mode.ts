@@ -2,7 +2,11 @@ import type { Moment } from '../sim/watch';
 import type { LabMode, Specimen } from '../store/codec';
 import type { Dish } from '../ui/dish';
 
-export type ModeId = LabMode | 'puzzle' | 'games';
+export type ModeId = LabMode | PuzzleKind | 'games';
+/** Three kinds of puzzle share one tab. */
+export const PUZZLE_KINDS = ['puzzle', 'rulebook', 'recipe'] as const;
+export type PuzzleKind = (typeof PUZZLE_KINDS)[number];
+export const isPuzzleKind = (id: ModeId): id is PuzzleKind => (PUZZLE_KINDS as readonly string[]).includes(id);
 
 export interface Caption {
   title: string;
@@ -34,12 +38,17 @@ export interface App {
   copy(text: string, done: string): void;
   setPlaying(on: boolean): void;
   chime(kind: 'win' | 'tick'): void;
+  visit(id: ModeId): void;
 }
 
 export interface Mode {
   readonly id: ModeId;
   /** Games run at one speed and cannot be rewound, or the stars would mean nothing. */
   readonly game?: boolean;
+  /** Waits for the player to press Step or Play. */
+  readonly startsPaused?: boolean;
+  /** Called each time the screen is shown. */
+  begin?(): void;
   readonly stage: HTMLElement;
   readonly panel: HTMLElement;
   /** Simulation steps per second at normal speed. */

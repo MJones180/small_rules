@@ -3,13 +3,13 @@ import type { ModeId } from '../modes/mode';
 import { button } from './controls';
 import { h } from './dom';
 
-export const NAMES: Record<ModeId, string> = { particles: 'Particles', flock: 'Flocks', automata: 'Automata', sand: 'Sand', chemistry: 'Chemistry', lenia: 'Lenia', slime: 'Slime', evolution: 'Evolution', genetics: 'Genetics', creatures: 'Creatures', puzzle: 'Puzzles', games: 'Games' };
+export const NAMES: Record<ModeId, string> = { particles: 'Particles', flock: 'Flocks', automata: 'Automata', sand: 'Sand', chemistry: 'Chemistry', lenia: 'Lenia', slime: 'Slime', evolution: 'Evolution', genetics: 'Genetics', creatures: 'Creatures', puzzle: 'Attraction puzzles', rulebook: 'Rulebook puzzles', recipe: 'Recipe puzzles', games: 'Games' };
 
 export const GROUPS: { title: string; about: string; screens: ModeId[] }[] = [
   { title: 'Crowds', about: 'Many small movers, each reacting only to what is near it.', screens: ['particles', 'flock', 'slime'] },
   { title: 'Grids', about: 'Space is cut into cells, and every cell looks at the cells around it.', screens: ['automata', 'sand', 'chemistry', 'lenia'] },
   { title: 'Things that evolve', about: 'Whatever does well leaves more copies, with small changes. Improvement takes care of itself.', screens: ['evolution', 'genetics', 'creatures'] },
-  { title: 'To play', about: 'Put what you have learned to use, with levels to beat.', screens: ['games', 'puzzle'] },
+  { title: 'To play', about: 'Put what you have learned to use, with levels to beat.', screens: ['games', 'puzzle', 'rulebook', 'recipe'] },
 ];
 
 /** The dashboard: every screen, what it does, what sets it apart, and what it shows. */

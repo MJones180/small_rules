@@ -251,7 +251,7 @@ test('every screen is introduced, and introductions point at presets that exist'
   const list = (p: { name: string }[]) => p.map((x) => x.name);
   const names: Record<string, string[]> = {
     particles: list(PARTICLE_PRESETS), flock: list(FLOCK_PRESETS), automata: Object.keys(AUTOMATA_PRESETS), sand: list(SAND_PRESETS), chemistry: list(CHEMISTRY_PRESETS), lenia: list(LENIA_PRESETS),
-    slime: list(SLIME_PRESETS), evolution: Object.keys(EVOLUTION_PRESETS), genetics: Object.keys(GENETICS_PRESETS), creatures: list(CREATURE_PRESETS), puzzle: [], games: GAMES.map((g) => g.name),
+    slime: list(SLIME_PRESETS), evolution: Object.keys(EVOLUTION_PRESETS), genetics: Object.keys(GENETICS_PRESETS), creatures: list(CREATURE_PRESETS), puzzle: [], rulebook: [], recipe: [], games: GAMES.map((g) => g.name),
   };
   for (const [mode, a] of Object.entries(ABOUT)) for (const t of a.tries) if (t.preset) expect(names[mode]).toContain(t.preset);
   expect(GROUPS.flatMap((g) => g.screens).sort()).toEqual(Object.keys(ABOUT).sort());

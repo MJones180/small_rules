@@ -6,6 +6,8 @@ import creaturesSource from '../sim/creatures.ts?raw';
 import slimeSource from '../sim/slime.ts?raw';
 import flockSource from '../sim/flock.ts?raw';
 import herdSource from '../sim/games/herd.ts?raw';
+import rulebookSource from '../sim/rulebook.ts?raw';
+import recipeSource from '../sim/recipe.ts?raw';
 import fireSource from '../sim/games/fire.ts?raw';
 import sandSource from '../sim/sand.ts?raw';
 import chemistrySource from '../sim/chemistry.ts?raw';
@@ -25,7 +27,7 @@ import { cases, frac, gap, math, root, row, sub, sum, sup } from './math';
 import { cutSource, SNIPPETS, type SnippetId } from './snippets';
 
 const SOURCES: Record<string, string> = {
-  'src/sim/games/herd.ts': herdSource, 'src/sim/games/fire.ts': fireSource,
+  'src/sim/rulebook.ts': rulebookSource, 'src/sim/recipe.ts': recipeSource, 'src/sim/games/herd.ts': herdSource, 'src/sim/games/fire.ts': fireSource,
   'src/sim/flock.ts': flockSource, 'src/sim/sand.ts': sandSource, 'src/sim/creatures.ts': creaturesSource, 'src/sim/slime.ts': slimeSource, 'src/sim/brain.ts': brainSource, 'src/sim/chemistry.ts': chemistrySource, 'src/sim/lenia.ts': leniaSource, 'src/sim/universe.ts': universeSource,
   'src/sim/particles.ts': particlesSource, 'src/sim/grid.ts': gridSource, 'src/sim/automata.ts': automataSource, 'src/sim/evolution.ts': evolutionSource,
   'src/sim/genetics.ts': geneticsSource, 'src/sim/fingerprint.ts': fingerprintSource, 'src/sim/rng.ts': rngSource, 'src/app.ts': appSource,
@@ -295,7 +297,7 @@ const TOPICS: { id: Topic; label: string; build: (rules: ParticleRules) => (Node
     ],
   },
   {
-    id: 'puzzle', label: 'Puzzles',
+    id: 'puzzle', label: 'Attraction puzzles',
     build: () => [
       p('Two dishes with the same rules never match particle for particle, because tiny differences grow quickly. So a puzzle compares what dishes do, not where their particles are.'),
       h3('A behavioral fingerprint'),
@@ -308,6 +310,32 @@ const TOPICS: { id: Topic; label: string; build: (rules: ParticleRules) => (Node
       formula('D', '=', '0.45', sub('D', 'spacing'), '+', '0.35', sub('D', 'motion'), '+', '0.20', sub('D', 'clumps'), '\u2003', 'match', '=', '100', sup('e', row('−', '1.1', 'D'))),
       p('An identical dish would score 100, and every bit of difference costs a share of what is left. The line is 85 because, in testing, the correct rules reached it in at least 98% of runs and random rules never did.'),
       code('compare'),
+    ],
+  },
+  {
+    id: 'rulebook', label: 'Rulebook puzzles',
+    build: () => [
+      p('A grid like this one is fully described by eighteen yes-or-no answers: nine for empty cells with 0 to 8 living neighbors, and nine for living ones. That makes 262,144 possible rulebooks, and Conway’s Game of Life is one of them.'),
+      code('ruleStep'),
+      h3('Why the answer is always unique'),
+      p('A rule can only be asked about if it decides at least 25 cells during the first 40 steps. So if any answer is wrong, some cell must come out wrong too. That is also the test: your rules run for 40 steps on the board you saw and on two you have not seen, and every cell has to match.'),
+      h3('Four sides'),
+      p('Some levels count only the cells above, below, left, and right. Then there are five possible counts, and ten answers.'),
+    ],
+  },
+  {
+    id: 'recipe', label: 'Recipe puzzles',
+    build: () => [
+      p('The dishes run the model from the Chemistry screen. Feed, removal, and spread are the only differences between coral, spots, and holes.'),
+      h3('The score'),
+      p('Your recipe and the true one are each grown from the same drops, 420 steps, twice. Then three things are compared:'),
+      h('ul', { class: 'bullets' },
+        h('li', null, h('strong', null, 'Cover: '), 'how much of the dish is filled, and how strongly.'),
+        h('li', null, h('strong', null, 'Texture: '), 'how alike two spots are when they lie 1 to 16 cells apart. This captures the width and spacing of ridges.'),
+        h('li', null, h('strong', null, 'Motion: '), 'how much changes over the next 12 steps.')),
+      formula('match', '=', '100', sup('e', row('−', '0.9', '(', '0.45', sub('D', 'cover'), '+', '0.4', sub('D', 'texture'), '+', '0.15', sub('D', 'motion'), ')'))),
+      p('Because both start from the same drops, the true recipe always scores exactly 100. The line is 80, which leaves room to be a notch off.'),
+      code('taste'),
     ],
   },
   {

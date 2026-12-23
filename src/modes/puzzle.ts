@@ -2,7 +2,7 @@ import { FingerprintRecorder, type Match } from '../sim/fingerprint';
 import { LEVELS } from '../sim/levels';
 import { specimenName } from '../sim/names';
 import { ParticleSim } from '../sim/particles';
-import { blankGuess, hintFor, PASS, PUZZLE_DISH, puzzleRules, type Puzzle } from '../sim/puzzle';
+import { blankGuess, hintFor, isGrownKey, PASS, PUZZLE_DISH, puzzleRules, type Puzzle } from '../sim/puzzle';
 import { ParticleWatcher, type Moment } from '../sim/watch';
 import type { Specimen } from '../store/codec';
 import { decodePuzzle } from '../store/codec';
@@ -14,10 +14,11 @@ import { Dish } from '../ui/dish';
 import { fill, fmt, h, plural } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { looks } from '../ui/looks';
+import { endless, puzzleKinds } from '../ui/puzzle-kinds';
 import { MatrixEditor } from '../ui/matrix';
 import { speciesMark } from '../ui/species';
 import { drawParticles, drawPointer } from '../ui/particle-view';
-import { prepare, prepareDaily, score, type Prepared } from './assay';
+import { prepare, prepareGrown, score, type Prepared } from './assay';
 import { freshSeed, History, type App, type Mode } from './mode';
 
 interface Trial {
@@ -43,6 +44,7 @@ const longDate = (key: string): string =>
   new Date(`${key}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 
 export function isPuzzleKey(key: string): boolean {
+  if (isGrownKey(key)) return true;
   if (key.startsWith('level-')) return /^level-\d{1,2}$/.test(key) && levelOf(key) >= 1 && levelOf(key) <= LEVELS.length;
   return /^20\d\d-\d\d-\d\d$/.test(key) && !Number.isNaN(Date.parse(key)) && key <= today();
 }
@@ -77,9 +79,11 @@ export class PuzzleMode implements Mode {
   private compareBtn = button({ icon: 'compare', label: 'Compare dishes', kind: 'primary', onClick: () => void this.compare() });
   private hintBtn = button({ icon: 'hint', label: 'Hint for this value', onClick: () => this.hint() });
 
+  private kinds;
   private appearance = particleAppearance({ species: () => this.puzzle?.species ?? 2 });
 
   constructor(private app: App) {
+    this.kinds = puzzleKinds(app, 'puzzle');
     const saved = storage.get('puzzles');
     if (saved && typeof saved === 'object') {
       for (const [k, v] of Object.entries(saved as Record<string, Record_>)) {
@@ -102,7 +106,8 @@ export class PuzzleMode implements Mode {
     this.panel = h(
       'div',
       { class: 'panel-inner' },
-      section('Puzzles', this.levelGrid, button({ icon: 'puzzle', label: 'Make a puzzle for a friend', onClick: () => openMaker(this.app) })),
+      this.kinds.el,
+      section('Levels', this.levelGrid, button({ icon: 'puzzle', label: 'Make a puzzle for a friend', onClick: () => openMaker(this.app) })),
       section(
         'Rules of attraction',
         h('p', { class: 'hint' }, 'Dashed values are unknown. Adjust them until your dish behaves like the target. Particles never line up exactly, so watch spacing, speed, and clumps.'),
@@ -111,12 +116,14 @@ export class PuzzleMode implements Mode {
         this.result,
       ),
       section('Trials', this.trialList),
+      endless((d) => void this.load(`grow-${d}-${freshSeed()}`)),
       this.appearance.el,
     );
   }
 
   /** Called when the mode is shown, so its worker only starts if needed. */
   begin(): void {
+    this.kinds.sync();
     if (this.key) return;
     const next = LEVELS.findIndex((_, i) => !this.records[levelKey(i + 1)]);
     void this.load(levelKey(next < 0 ? LEVELS.length : next + 1));
@@ -151,9 +158,10 @@ export class PuzzleMode implements Mode {
   }
 
   private async loadDaily(date: string): Promise<Prepared> {
+    if (isGrownKey(date)) return prepareGrown(date);
     const cached = storage.get('daily') as (Prepared & { date: string; version: number }) | null;
     if (cached?.date === date && cached.version === 2 && cached.puzzle?.matrix && cached.target?.spacing) return cached;
-    const ready = await prepareDaily(date);
+    const ready = await prepareGrown(date);
     storage.set('daily', { ...ready, date, version: 2 });
     return ready;
   }
@@ -221,6 +229,7 @@ export class PuzzleMode implements Mode {
       const now = { best: Math.round(match.total), trials: this.trials.length, hints: this.hints };
       if (!this.made && (!old || now.hints < old.hints || (now.hints === old.hints && now.trials < old.trials))) this.records[key] = now;
       if (!this.made) storage.set('puzzles', this.records);
+      this.kinds.sync();
     }
     this.app.chime(won ? 'win' : 'tick');
     this.paint();
@@ -246,7 +255,7 @@ export class PuzzleMode implements Mode {
       h('button', { type: 'button', class: 'level daily', 'aria-pressed': String(this.key === today()), onclick: () => void this.load(today()) }, 'Daily puzzle', mark(today())),
     );
     this.compareBtn.disabled = !this.ready || this.busy;
-    this.compareBtn.querySelector('span')!.textContent = this.busy ? 'Comparing…' : this.ready ? 'Compare dishes' : n || this.made ? 'Preparing…' : 'Growing today’s puzzle…';
+    this.compareBtn.querySelector('span')!.textContent = this.busy ? 'Comparing…' : this.ready ? 'Compare dishes' : n || this.made ? 'Preparing…' : isGrownKey(this.key) ? 'Growing a puzzle…' : 'Growing today’s puzzle…';
     this.hintBtn.disabled = !this.ready;
     this.stage.classList.toggle('solved', this.solved);
     this.paintResult();
@@ -281,6 +290,7 @@ export class PuzzleMode implements Mode {
           h('p', null, `${plural(this.trials.indexOf(win) + 1, 'trial')}, ${plural(this.hints, 'hint')}. ${win.guess.every((v, i) => Math.abs(v - this.puzzle!.matrix[i]!) < 0.05) ? 'You found the exact rules.' : 'Your rules differ from the original but behave the same.'}`),
           h('div', { class: 'row' },
             n > 0 && n < LEVELS.length && button({ icon: 'right', label: 'Next puzzle', kind: 'primary', onClick: () => void this.load(levelKey(n + 1)) }),
+            isGrownKey(this.key) && button({ icon: 'dice', label: 'Another one', kind: 'primary', onClick: () => void this.load(`grow-${this.key.split('-')[1]}-${freshSeed()}`) }),
             button({ icon: 'link', label: 'Copy result', onClick: () => this.app.copy(this.resultText(), 'Result copied') }),
             button({ icon: 'flask', label: 'Open in lab', onClick: () => this.app.open(this.specimen()!) }))),
       );
@@ -296,7 +306,7 @@ export class PuzzleMode implements Mode {
     const n = levelOf(this.key);
     const upTo = this.trials.slice(0, this.trials.findIndex((t) => t.match.total >= PASS) + 1);
     const bars = upTo.map((t) => (t.match.total >= PASS ? '🟩' : t.match.total >= 60 ? '🟨' : '⬜')).join('');
-    return `Petri ${n ? `level ${n}` : this.made ? this.made.title || 'puzzle' : this.key}\n${bars} ${Math.floor(upTo.at(-1)?.match.total ?? 0)}%, ${plural(this.hints, 'hint')}\n${location.origin}${location.pathname}#${this.link()}`;
+    return `Petri ${n ? `level ${n}` : this.made ? this.made.title || 'puzzle' : isGrownKey(this.key) ? 'endless puzzle' : this.key}\n${bars} ${Math.floor(upTo.at(-1)?.match.total ?? 0)}%, ${plural(this.hints, 'hint')}\n${location.origin}${location.pathname}#${this.link()}`;
   }
 
   get dishes() {
@@ -383,8 +393,8 @@ export class PuzzleMode implements Mode {
     const n = levelOf(this.key);
     const level = LEVELS[n - 1];
     return {
-      title: level ? level.title : this.made ? this.made.title || 'Untitled puzzle' : 'Daily puzzle',
-      note: level ? level.note : this.made ? 'Someone made this one for you.' : longDate(this.key),
+      title: level ? level.title : this.made ? this.made.title || 'Untitled puzzle' : isGrownKey(this.key) ? 'Endless puzzle' : 'Daily puzzle',
+      note: level ? level.note : this.made ? 'Someone made this one for you.' : isGrownKey(this.key) ? (this.puzzle ? 'Grown from scratch, then checked for fairness.' : 'This takes a few seconds. Many candidates turn out dull or unfair.') : longDate(this.key),
       meta: `${this.puzzle ? `${plural(this.puzzle.species, 'species', 'species')} · ${plural(this.puzzle.hidden.length, 'hidden rule')}` : ''} · step ${fmt(this.mySim.steps)}`,
     };
   }

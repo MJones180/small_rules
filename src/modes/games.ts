@@ -81,7 +81,7 @@ export class GamesMode implements Mode {
     this.info = to.game;
     this.level = to.level;
     this.store();
-    this.begin(this.info.create(this.level, freshSeed(), this.host));
+    this.deal(this.info.create(this.level, freshSeed(), this.host));
   }
   private store(): void {
     storage.set('games', { best: this.best, last: this.key });
@@ -99,7 +99,7 @@ export class GamesMode implements Mode {
       this.app.changed();
     },
   };
-  private begin(play: Play): void {
+  private deal(play: Play): void {
     this.play = play;
     this.dish.setWorld(...play.world);
     this.dish.cursorStep = play.cursorStep;
@@ -174,7 +174,7 @@ export class GamesMode implements Mode {
   refresh(): void {}
   /** Try the level again. */
   reset(): void {
-    this.begin(retry(this.info, this.level, freshSeed(), this.host, this.play));
+    this.deal(retry(this.info, this.level, freshSeed(), this.host, this.play));
   }
   caption(): Caption {
     const { name } = this.info.levels[this.level]!;

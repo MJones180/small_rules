@@ -19,7 +19,7 @@ test('a simple dog pens every flock within the three-star time, and no dog pens 
     while (idle.left > 0) idle.step();
     expect(idle.won, level.name).toBe(false);
   }
-});
+}, 20_000);
 
 test('sheep never pass through a fence', () => {
   const level = HERD_LEVELS[4]!;

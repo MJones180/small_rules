@@ -18,6 +18,7 @@ npm run levels     # search for new campaign levels
 - `src/sim/flock.ts` is boids with hawks, and `src/sim/sand.ts` is a falling-sand tray with 12 materials.
 - `src/modes/about.ts` holds the plain-words introduction to each screen, shown in its panel and on the Overview dashboard (`src/ui/overview.ts`). Sliders and switches must be given a hint, or they do not compile.
 - `public/overview` holds the dashboard pictures, which are captures of the screens.
+- `src/sim/rulebook.ts` and `src/sim/recipe.ts` hold the logic and pattern puzzles, with their levels and fairness checks. `src/modes/detective.ts` is their shared screen.
 - `src/sim/games` holds the rules of the five games, each with a simple player or stored answers that prove its levels can be won. `src/modes/plays.ts` draws and scores them.
 - `src/modes/base.ts` is the shared base for screens with presets and flat rules.
 - `src/sim/watch.ts` notices events for the live captions and the sound. Every simulation has `snapshot()` and `restore()`, which the time machine and Compare rely on.

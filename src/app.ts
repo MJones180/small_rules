@@ -9,10 +9,12 @@ import { GeneticsMode } from './modes/genetics';
 import type { FieldMode } from './modes/field';
 import { createLenia } from './modes/lenia';
 import type { App as Services, Mode, ModeId, Twin } from './modes/mode';
-import { freshSeed } from './modes/mode';
+import { isPuzzleKind, PUZZLE_KINDS, freshSeed } from './modes/mode';
 import { ParticleMode } from './modes/particles';
 import { GamesMode, isGameKey } from './modes/games';
 import { isPuzzleKey, PuzzleMode } from './modes/puzzle';
+import { RecipeMode } from './modes/recipe';
+import { RulebookMode } from './modes/rulebook';
 import { decodePuzzle, decodeSpecimen, linkFor, type Specimen } from './store/codec';
 import { gallery, storage } from './store/storage';
 import { AboutCard } from './ui/about';
@@ -161,8 +163,8 @@ export class App implements Services {
     this.stage.addEventListener('click', () => this.ambient && matchMedia('(pointer: coarse)').matches && this.toggleAmbient());
     addEventListener('hashchange', () => this.route());
     if (!this.route()) {
-      const last = TABS.find((t) => t.id === storage.get('mode'));
-      this.switchTo(last?.id ?? 'particles');
+      const last = [...TABS.map((t) => t.id), ...PUZZLE_KINDS].find((id) => id === storage.get('mode'));
+      this.switchTo(last ?? 'particles');
       // A first visit starts with the tour of what is here.
       if (!last) this.showOverview();
     }
@@ -239,7 +241,7 @@ export class App implements Services {
   private getMode(id: ModeId): Mode {
     let m = this.modes.get(id);
     if (!m) {
-      m = { particles: () => new ParticleMode(this), automata: () => new AutomataMode(this), chemistry: () => createChemistry(this), lenia: () => createLenia(this), slime: () => createSlime(this), creatures: () => new CreatureMode(this), flock: () => new FlockMode(this), sand: () => new SandMode(this), evolution: () => new EvolutionMode(this), genetics: () => new GeneticsMode(this), puzzle: () => new PuzzleMode(this), games: () => new GamesMode(this) }[id]();
+      m = { particles: () => new ParticleMode(this), automata: () => new AutomataMode(this), chemistry: () => createChemistry(this), lenia: () => createLenia(this), slime: () => createSlime(this), creatures: () => new CreatureMode(this), flock: () => new FlockMode(this), sand: () => new SandMode(this), evolution: () => new EvolutionMode(this), genetics: () => new GeneticsMode(this), puzzle: () => new PuzzleMode(this), games: () => new GamesMode(this), rulebook: () => new RulebookMode(this), recipe: () => new RecipeMode(this) }[id]();
       this.modes.set(id, m);
     }
     return m;
@@ -256,14 +258,22 @@ export class App implements Services {
     scrollTo(0, 0);
   }
 
+  visit(id: ModeId): void {
+    this.switchTo(id);
+  }
   private switchTo(id: ModeId, begin = true): void {
     this.onOverview = false;
     document.body.classList.remove('on-overview');
     this.overviewTab.removeAttribute('aria-current');
     const next = this.getMode(id);
-    if (next !== this.mode) this.timeline.clear();
-    document.body.classList.toggle('in-game', !!next.game);
+    const before = this.mode as Mode | undefined;
     this.mode = next;
+    if (next !== before) {
+      this.timeline.clear();
+      if (next.startsPaused || before?.startsPaused) this.setPlaying(!next.startsPaused);
+    }
+    document.body.classList.toggle('in-game', !!next.game);
+    document.body.classList.toggle('in-detective', id === 'rulebook' || id === 'recipe');
     storage.set('mode', id);
     this.endCompare();
     this.stage.replaceChildren(this.mode.stage);
@@ -275,14 +285,14 @@ export class App implements Services {
     this.panel.scrollTop = 0;
     this.owed = 0;
     for (const [key, el] of this.tabs) {
-      if (key === id) {
+      if (key === (isPuzzleKind(id) ? 'puzzle' : id)) {
         el.setAttribute('aria-current', 'page');
         // On phones the tabs scroll sideways.
         el.scrollIntoView?.({ block: 'nearest', inline: 'center' });
       }
       else el.removeAttribute('aria-current');
     }
-    if (begin && this.mode instanceof PuzzleMode) this.mode.begin();
+    if (begin) this.mode.begin?.();
     this.mode.refresh();
     this.changed();
   }
@@ -296,6 +306,14 @@ export class App implements Services {
       const s = decodeSpecimen(hash.slice(2));
       if (s) {
         this.open(s);
+        return true;
+      }
+    } else if (/^p=(rulebook|recipe)-/.test(hash)) {
+      const [, kind, key] = /^p=(rulebook|recipe)-(.*)$/.exec(hash) as unknown as [string, 'rulebook' | 'recipe', string];
+      const mode = this.getMode(kind) as RulebookMode | RecipeMode;
+      if (mode.valid(key)) {
+        this.switchTo(kind, false);
+        void mode.load(key);
         return true;
       }
     } else if (hash.startsWith('p=') && isPuzzleKey(hash.slice(2))) {
@@ -477,13 +495,13 @@ export class App implements Services {
     }
     if (this.note.textContent !== c.note) this.note.textContent = c.note;
     this.meta.textContent = c.meta;
-    const savable = this.mode.id !== 'puzzle' || this.mode.specimen() !== null;
+    const savable = !isPuzzleKind(this.mode.id) || this.mode.specimen() !== null;
     for (const [btn, enabled] of [[this.undoBtn, this.mode.canUndo()], [this.saveBtn, savable]] as const) {
       // A disabled button that keeps focus swallows every keyboard shortcut.
       if (!enabled && document.activeElement === btn) btn.blur();
       btn.disabled = !enabled;
     }
-    this.saveBtn.title = savable ? 'Save to gallery (S)' : 'Solve the puzzle to save its creature';
+    this.saveBtn.title = savable ? 'Save to gallery (S)' : this.mode.id === 'rulebook' ? 'Rulebooks cannot be saved. Use Share to keep a link.' : 'Solve the puzzle to save what it hides';
   }
 
   private listenForNames(): void {
@@ -536,7 +554,7 @@ export class App implements Services {
   }
   private share(): void {
     // Puzzles have links of their own.
-    const s = this.mode.id === 'puzzle' ? null : this.mode.specimen();
+    const s = isPuzzleKind(this.mode.id) ? null : this.mode.specimen();
     if (s) this.shareSpecimen(s);
     else this.copyLink(this.mode.link());
   }

@@ -15,6 +15,8 @@ export const SNIPPETS = {
   steer: { file: 'src/sim/flock.ts', from: 'let ax = separate * pushX', to: 'ay += align *' },
   fall: { file: 'src/sim/sand.ts', from: '/** Straight down if possible', to: '\n  }' },
   heat: { file: 'src/sim/sand.ts', from: '/** What fire and lava do', to: 'return fuel;' },
+  ruleStep: { file: 'src/sim/rulebook.ts', from: '/** Which of the eighteen entries', to: 'this.steps++;' },
+  taste: { file: 'src/sim/recipe.ts', from: 'export function compareTaste', to: '\n}' },
   herd: { file: 'src/sim/games/herd.ts', from: 'const fear = d < SCARE', to: 'ay[i]! += (dy / d) * fear;' },
   wildfire: { file: 'src/sim/games/fire.ts', from: '// Fire runs with the wind', to: 'this.ignite(j);' },
   react: { file: 'src/sim/chemistry.ts', from: 'const reaction = a * b * b;', to: 'nextV[i] =' },
