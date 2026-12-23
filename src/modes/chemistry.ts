@@ -1,5 +1,7 @@
 import { ChemistrySim, CHEMISTRY_LIMITS, defaultChemistryRules, type ChemistryRules } from '../sim/chemistry';
 import { FieldMode, type FieldPreset } from './field';
+import { button } from '../ui/controls';
+import { openMap } from './map';
 import type { App } from './mode';
 
 export const CHEMISTRY_PRESETS: FieldPreset<ChemistryRules>[] = [
@@ -20,6 +22,7 @@ export const createChemistry = (app: App): FieldMode<ChemistryRules> =>
       { key: 'spreadU', label: 'Food spreads', min: 0.5, max: 1, step: 0.05, format: (v) => v.toFixed(2), hint: 'How quickly food evens out' },
       { key: 'spreadV', label: 'Growth spreads', min: CHEMISTRY_LIMITS.spreadV[0], max: CHEMISTRY_LIMITS.spreadV[1], step: 0.05, format: (v) => v.toFixed(2), hint: 'How quickly the growing chemical wanders. Patterns need this to be slower than food' },
     ],
+    tools: (rules, change) => button({ icon: 'map', label: 'Map of patterns', onClick: () => openMap(rules(), CHEMISTRY_PRESETS.map((p) => ({ name: p.name, feed: p.rules.feed!, kill: p.rules.kill! })), (r) => change(r, 'map', true)) }),
     brush: { add: 'Seed', remove: 'Wash', size: 4 },
     // Living patterns lie along a narrow band, so follow it and stray only slightly.
     random: (_, pick) => {

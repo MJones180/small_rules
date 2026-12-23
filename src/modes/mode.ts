@@ -21,6 +21,8 @@ export interface Twin {
   render(): void;
   /** How much of the dish differs from the real one, from 0 to 1. */
   apart(): number;
+  /** Disturb the copy as little as possible, and say what was touched. */
+  nudge(): string;
 }
 
 /** What the shell offers to modes. */
@@ -51,6 +53,7 @@ export interface Mode {
   caption(): Caption;
   /** Start a preset by name. Absent on screens without presets. */
   pickPreset?(name: string): void;
+  readonly presetNames?: string[];
   /** null when there is nothing the player may save yet. */
   specimen(): Specimen | null;
   thumbnail(): string;

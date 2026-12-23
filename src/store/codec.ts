@@ -1,5 +1,7 @@
 import { AUTOMATA_LIMITS, type AutomataRules, type CellRule } from '../sim/automata';
 import { CHEMISTRY_LIMITS, type ChemistryRules } from '../sim/chemistry';
+import { CREATURE_LIMITS, type CreatureRules } from '../sim/creatures';
+import { SLIME_LIMITS, type SlimeRules } from '../sim/slime';
 import { EVOLUTION_LIMITS, type EvolutionRules } from '../sim/evolution';
 import { GENETICS_LIMITS, type GeneticsRules } from '../sim/genetics';
 import type { Puzzle } from '../sim/puzzle';
@@ -14,6 +16,8 @@ export type Specimen = { name: string; seed: number } & (
   | { mode: 'evolution'; rules: EvolutionRules; look?: Looks['evolution'] }
   | { mode: 'genetics'; rules: GeneticsRules; look?: Looks['genetics'] }
   | { mode: 'chemistry'; rules: ChemistryRules; look?: Looks['chemistry'] }
+  | { mode: 'slime'; rules: SlimeRules; look?: Looks['slime'] }
+  | { mode: 'creatures'; rules: CreatureRules; look?: Looks['creatures'] }
   | { mode: 'lenia'; rules: LeniaRules; look?: Looks['lenia'] }
 );
 export type LabMode = Specimen['mode'];
@@ -127,6 +131,24 @@ export function checkLenia(input: unknown): LeniaRules {
   };
 }
 
+export function checkSlime(input: unknown): SlimeRules {
+  const v = dict(input);
+  const L = SLIME_LIMITS;
+  return {
+    crawlers: num(v.crawlers, L.crawlers, true), spread: num(v.spread, L.spread), reach: num(v.reach, L.reach), turn: num(v.turn, L.turn), speed: num(v.speed, L.speed), fade: num(v.fade, L.fade),
+    start: oneOf(v.start, ['scatter', 'disc']), food: num(v.food, L.food, true), width: num(v.width, L.width, true), height: num(v.height, L.height, true),
+  };
+}
+
+export function checkCreatures(input: unknown): CreatureRules {
+  const v = dict(input);
+  const L = CREATURE_LIMITS;
+  return {
+    population: num(v.population, L.population, true), mutation: num(v.mutation, L.mutation), elite: num(v.elite, L.elite, true), gravity: num(v.gravity, L.gravity),
+    hills: num(v.hills, L.hills), life: num(v.life, L.life, true), goal: oneOf(v.goal, ['far', 'high']),
+  };
+}
+
 export function checkGenetics(input: unknown): GeneticsRules {
   const v = dict(input);
   const L = GENETICS_LIMITS;
@@ -171,6 +193,10 @@ export function checkSpecimen(input: unknown): Specimen {
       return { ...base, mode: 'chemistry', rules: checkChemistry(v.rules), ...look('chemistry') };
     case 'lenia':
       return { ...base, mode: 'lenia', rules: checkLenia(v.rules), ...look('lenia') };
+    case 'slime':
+      return { ...base, mode: 'slime', rules: checkSlime(v.rules), ...look('slime') };
+    case 'creatures':
+      return { ...base, mode: 'creatures', rules: checkCreatures(v.rules), ...look('creatures') };
     case 'genetics':
       return { ...base, mode: 'genetics', rules: checkGenetics(v.rules), ...look('genetics') };
     case 'automata': {

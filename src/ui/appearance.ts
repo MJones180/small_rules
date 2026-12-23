@@ -71,7 +71,7 @@ export function particleAppearance(o: { species: () => number; trails?: boolean 
 }
 
 /** Appearance controls for the screens whose look is a flat list of settings. */
-export function flatAppearance<K extends 'evolution' | 'genetics'>(mode: K, o: {
+export function flatAppearance<K extends 'evolution' | 'genetics' | 'creatures'>(mode: K, o: {
   colors: { key: string; label: string; /** Settings that must change for this color to show. */ also?: () => Record<string, string> }[];
   sizeLabel: string;
   extra?: HTMLElement[];
@@ -88,7 +88,7 @@ export function flatAppearance<K extends 'evolution' | 'genetics'>(mode: K, o: {
   const sync = () => {
     const look = get();
     styles.sync();
-    if (look.body !== body) {
+    if (look.body && look.body !== body) {
       body = look.body as string;
       fill(bodies, shapePicker<Body>('Body shape', BODIES, look.body as Body, (b) => {
         set({ body: b });
@@ -101,11 +101,11 @@ export function flatAppearance<K extends 'evolution' | 'genetics'>(mode: K, o: {
   };
   looks.on(mode, sync);
   sync();
-  return section('Appearance', styles.el, field('Body', bodies), size.el, h('div', { class: 'swatches' }, colors.map((c) => h('label', null, c.input, c.label))), o.extra ?? [], h('div', { class: 'row' }, resetButton(mode)));
+  return section('Appearance', styles.el, 'body' in get() && field('Body', bodies), size.el, h('div', { class: 'swatches' }, colors.map((c) => h('label', null, c.input, c.label))), o.extra ?? [], h('div', { class: 'row' }, resetButton(mode)));
 }
 
 /** Three-color gradient for the screens that show amounts. */
-export function fieldAppearance(mode: 'chemistry' | 'lenia'): HTMLElement {
+export function fieldAppearance(mode: 'chemistry' | 'lenia' | 'slime'): HTMLElement {
   const styles = styleChips(mode);
   const inputs = ([['low', 'Empty'], ['middle', 'Halfway'], ['high', 'Full']] as const).map(([key, label]) => ({ key, label, input: colorInput(label, '#000000', (v) => looks.change(mode, { [key]: v })) }));
   const bar = h('i', { class: 'ramp' });

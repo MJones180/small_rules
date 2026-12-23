@@ -4,6 +4,7 @@ import { LENIA_PRESETS } from '../src/modes/lenia';
 import { changedRules, LESSONS, type Reading } from '../src/modes/lessons';
 import { PARTICLE_PRESETS } from '../src/modes/particles';
 import { AUTOMATA_PRESETS, AutomataSim, type AutomataRules } from '../src/sim/automata';
+import { CreatureSim, defaultCreatureRules } from '../src/sim/creatures';
 import { ChemistrySim, defaultChemistryRules } from '../src/sim/chemistry';
 import { findClusters } from '../src/sim/clusters';
 import { defaultEvolutionRules, EVOLUTION_PRESETS, EvolutionSim } from '../src/sim/evolution';
@@ -35,6 +36,7 @@ function bench(mode: string, preset: string, setup = {}): Bench {
   }
   if (mode === 'automata') return new AutomataSim(21, AUTOMATA_PRESETS[preset]!.make()) as unknown as Bench;
   if (mode === 'chemistry') return new ChemistrySim(get(CHEMISTRY_PRESETS, preset).seed, { ...defaultChemistryRules(), ...get(CHEMISTRY_PRESETS, preset).rules }) as unknown as Bench;
+  if (mode === 'creatures') return new CreatureSim(3, { ...defaultCreatureRules(), ...setup }) as unknown as Bench;
   if (mode === 'lenia') return new LeniaSim(get(LENIA_PRESETS, preset).seed, { ...defaultLeniaRules(), ...get(LENIA_PRESETS, preset).rules }) as unknown as Bench;
   if (mode === 'genetics') return new GeneticsSim(4, { ...defaultGeneticsRules(), ...GENETICS_PRESETS[preset]!.rules }) as unknown as Bench;
   const evo = new EvolutionSim(4, { ...defaultEvolutionRules(), ...EVOLUTION_PRESETS[preset]!.rules });
@@ -47,7 +49,7 @@ function bench(mode: string, preset: string, setup = {}): Bench {
   return evo as unknown as Bench;
 }
 
-const LIMIT: Record<string, number> = { chemistry: 2400, automata: 600, genetics: 30_000, evolution: 20_000, lenia: 1500, particles: 2500 };
+const LIMIT: Record<string, number> = { chemistry: 2400, automata: 600, genetics: 30_000, evolution: 20_000, creatures: 40_000, lenia: 1500, particles: 2500 };
 
 test.each(LESSONS.map((l) => [l.id, l] as const))('lesson %s is not won by waiting, and can be won', (_, l) => {
   const run = (answer: Record<string, unknown> | null) => {

@@ -71,6 +71,7 @@ export class ParticleMode implements Mode {
     return this.sim.rules;
   }
 
+  readonly presetNames = PARTICLE_PRESETS.map((p) => p.name);
   pickPreset(name: string): void {
     const p = PARTICLE_PRESETS.find((x) => x.name === name)!;
     this.show(p.rules(), p.seed, p.name, p);
@@ -202,7 +203,7 @@ export class ParticleMode implements Mode {
     sim.restore(this.sim.snapshot());
     const dish = new Dish('The original dish', 'It keeps the old rules.');
     dish.setWorld(this.rules.width, this.rules.height);
-    return { dish, steps: () => sim.steps, step: () => sim.step(), apart: () => particlesApart(sim, this.sim), render: () => drawParticles(dish.ctx, sim, dish.scale, false, looks.get('particles').trails) };
+    return { dish, steps: () => sim.steps, step: () => sim.step(), apart: () => particlesApart(sim, this.sim), nudge: () => { sim.x[0]! += sim.x[0]! > 1 ? -0.01 : 0.01; return 'one particle by a hundredth of a pixel'; }, render: () => drawParticles(dish.ctx, sim, dish.scale, false, looks.get('particles').trails) };
   }
   private watcher = new ParticleWatcher();
   private looked = 0;

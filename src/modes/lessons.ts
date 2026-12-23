@@ -101,6 +101,16 @@ export const LESSONS: Lesson[] = [
     answer: { wall: true },
   },
   {
+    id: 'mutation', title: 'Where new ideas come from', mode: 'creatures', preset: 'First steps', setup: { mutation: 0, elite: 0 },
+    brief: 'These creatures copy their parents perfectly. They improve at first, by recombining what the first generation happened to have, and then they stop.',
+    goal: 'Breed a champion that covers 60 m, changing only Mutation.',
+    hint: 'Try around 8%, then skip ahead 50 generations. Much more than that scrambles good bodies as fast as they appear.',
+    learned: 'Selection can only choose among what exists. Mutation is the sole source of anything new, and it works best in small doses.',
+    limit: only(['mutation'], 'Only Mutation may change. Undo the other settings.'),
+    progress: (r) => toward(r.stats.best!, 0, 60),
+    answer: { mutation: 0.08 },
+  },
+  {
     id: 'pocket', title: 'Escape the pocket', mode: 'genetics', preset: 'The pocket',
     brief: 'The swimmers crowd into a dead end, because it happens to be close to the food as the crow flies.',
     goal: 'Get 20% of a generation to the food without touching the walls or the food.',

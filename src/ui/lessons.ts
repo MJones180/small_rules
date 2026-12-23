@@ -6,7 +6,7 @@ import { button, dialog } from './controls';
 import { fill, h } from './dom';
 import { icon } from './icons';
 
-const MODE_NAMES = { particles: 'Particles', automata: 'Automata', chemistry: 'Chemistry', lenia: 'Lenia', evolution: 'Evolution', genetics: 'Genetics' };
+const MODE_NAMES = { particles: 'Particles', automata: 'Automata', chemistry: 'Chemistry', lenia: 'Lenia', slime: 'Slime', creatures: 'Creatures', evolution: 'Evolution', genetics: 'Genetics' };
 /** The goal has to hold this many looks in a row, so a lucky flicker does not count. */
 const HOLD = 5;
 

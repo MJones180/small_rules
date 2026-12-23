@@ -409,6 +409,7 @@ export class EvolutionMode implements Mode {
 
   // Mode ----------------------------------------------------------------------
 
+  readonly presetNames = Object.keys(EVOLUTION_PRESETS);
   pickPreset(name: string): void {
     this.show({ ...defaultEvolutionRules(), ...EVOLUTION_PRESETS[name]!.rules }, 4, name, name);
     // Two kinds are easier to follow by species than by any one gene.
@@ -440,6 +441,10 @@ export class EvolutionMode implements Mode {
     dish.setWorld(this.rules.width, this.rules.height);
     return {
       dish, steps: () => sim.steps, step: () => sim.step(), render: () => this.draw(dish, sim),
+      nudge: () => {
+        sim.x[0]! += sim.x[0]! > 100 ? -0.01 : 0.01;
+        return 'one organism by a hundredth of a pixel';
+      },
       apart: () => {
         const mine = new Map<number, number>();
         for (let i = 0; i < this.sim.n; i++) mine.set(this.sim.id[i]!, i);

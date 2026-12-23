@@ -10,6 +10,20 @@ import { specimenName } from '../sim/names';
 import { freshSeed, History, type App, type Mode, type Twin } from './mode';
 import { encodeSpecimen, type Specimen } from '../store/codec';
 
+/** 256 colors from a look's three, as packed pixels. */
+export function gradient(look: FieldLook, out = new Uint32Array(256)): Uint32Array {
+  const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  const stops = [rgb(look.low), rgb(look.middle), rgb(look.high)];
+  for (let i = 0; i < 256; i++) {
+    const t = (i / 255) * 2;
+    const [a, b] = [stops[Math.min(1, Math.floor(t))]!, stops[Math.min(1, Math.floor(t)) + 1]!];
+    const f = t - Math.min(1, Math.floor(t));
+    const [r, g, bl] = a.map((v, k) => Math.round(v + (b[k]! - v) * f)) as [number, number, number];
+    out[i] = 0xff000000 | (bl << 16) | (g << 8) | r;
+  }
+  return out;
+}
+
 /** A simulation whose state is a grid of amounts. */
 export interface FieldSim<R> {
   rules: R;
@@ -26,6 +40,8 @@ export interface FieldSim<R> {
   stats(): Record<string, number>;
 }
 
+export type FieldId = 'chemistry' | 'lenia' | 'slime';
+
 export interface FieldPreset<R> {
   name: string;
   about: string;
@@ -41,13 +57,15 @@ interface Size {
 type Kept<R> = { rules: R; name: string; preset: string | null };
 
 export interface FieldSetup<R extends Size> {
-  id: 'chemistry' | 'lenia';
+  id: FieldId;
   rate: number;
   presets: FieldPreset<R>[];
   defaults: () => R;
   create: () => FieldSim<R>;
   sliders: { key: keyof R & string; label: string; min: number; max: number; step: number; hint: string; format?: (v: number) => string }[];
   rulesTitle: string;
+  /** Extra buttons under the presets. */
+  tools?: (rules: () => R, change: (patch: Partial<R>, key: string, restart?: boolean) => void) => HTMLElement;
   /** Extra controls for the rules section, given a way to apply changes. */
   extra?: (change: (patch: Partial<R>, key: string, restart?: boolean) => void) => { el: HTMLElement; sync: (r: R) => void };
   brush: { add: string; remove: string; size: number };
@@ -58,7 +76,7 @@ export interface FieldSetup<R extends Size> {
 
 /** The screen shared by Chemistry and Lenia: a grid of amounts, drawn as a color gradient. */
 export class FieldMode<R extends Size> implements Mode {
-  readonly id: 'chemistry' | 'lenia';
+  readonly id: FieldId;
   readonly rate: number;
   readonly stage: HTMLElement;
   readonly panel: HTMLElement;
@@ -89,7 +107,7 @@ export class FieldMode<R extends Size> implements Mode {
     this.brush = o.brush.size;
     this.sim = o.create();
     this.sim.reset(first.seed, { ...o.defaults(), ...first.rules });
-    this.dish = new Dish(`${o.id === 'lenia' ? 'Lenia' : 'Chemistry'} dish`, 'Arrow keys move a cursor. Enter starts and stops painting.');
+    this.dish = new Dish(`${o.id[0]!.toUpperCase()}${o.id.slice(1)} dish`, 'Arrow keys move a cursor. Enter starts and stops painting.');
     this.dishes = [this.dish];
     this.dish.onPress = (p) => this.dab(p.x, p.y, p.alt);
     this.dish.onDrag = (p) => this.dab(p.x, p.y, p.alt);
@@ -135,7 +153,7 @@ export class FieldMode<R extends Size> implements Mode {
     this.start(seed, { ...rules });
     this.sync();
   }
-  load(s: Specimen & { mode: 'chemistry' | 'lenia' }): void {
+  load(s: Specimen & { mode: FieldId }): void {
     if (s.look) looks.wear(this.id, s.look);
     this.show(s.rules as unknown as R, s.seed, s.name, null);
   }
@@ -158,7 +176,7 @@ export class FieldMode<R extends Size> implements Mode {
     };
     const tool = segmented<1 | 0>({ label: 'Brush', options: [{ value: 1, label: o.brush.add }, { value: 0, label: o.brush.remove }], value: 1, onChange: (v) => (this.tool = v) });
     return h('div', { class: 'panel-inner' },
-      section('Presets', picker.el),
+      section('Presets', picker.el, o.tools && h('div', { class: 'row' }, o.tools(() => this.rules, this.change))),
       section(o.rulesTitle, sliders.map((s) => s.el), extra?.el),
       section('Brush', field('Drag to', tool.el), slider({ label: 'Brush size', min: 1, max: 20, step: 1, value: this.brush, onInput: (v) => (this.brush = v) }).el,
         h('div', { class: 'row' }, button({ icon: 'eraser', label: 'Empty the dish', onClick: () => this.sim.paint(this.rules.width / 2, this.rules.height / 2, this.rules.width, 0) })),
@@ -169,16 +187,7 @@ export class FieldMode<R extends Size> implements Mode {
   }
 
   private mixRamp(): void {
-    const look: FieldLook = looks.get(this.id);
-    const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
-    const stops = [rgb(look.low), rgb(look.middle), rgb(look.high)];
-    for (let i = 0; i < 256; i++) {
-      const t = (i / 255) * 2;
-      const [a, b] = [stops[Math.min(1, Math.floor(t))]!, stops[Math.min(1, Math.floor(t)) + 1]!];
-      const f = t - Math.min(1, Math.floor(t));
-      const [r, g, bl] = a.map((v, k) => Math.round(v + (b[k]! - v) * f)) as [number, number, number];
-      this.ramp[i] = 0xff000000 | (bl << 16) | (g << 8) | r;
-    }
+    gradient(looks.get(this.id), this.ramp);
   }
 
   private draw(dish: Dish, sim: FieldSim<R>): void {
@@ -254,6 +263,9 @@ export class FieldMode<R extends Size> implements Mode {
     return `s=${encodeSpecimen(this.specimen())}`;
   }
 
+  get presetNames(): string[] {
+    return this.o.presets.map((p) => p.name);
+  }
   pickPreset(name: string): void {
     const p = this.o.presets.find((x) => x.name === name)!;
     this.show({ ...this.o.defaults(), ...p.rules }, p.seed, p.name, p.name);
@@ -277,6 +289,12 @@ export class FieldMode<R extends Size> implements Mode {
     dish.setWorld(this.rules.width, this.rules.height);
     return {
       dish, steps: () => sim.steps, step: () => sim.step(), render: () => this.draw(dish, sim),
+      nudge: () => {
+        let top = 0;
+        sim.field.forEach((v, i) => v > sim.field[top]! && (top = i));
+        sim.field[top]! *= 0.95;
+        return 'one cell by 5%';
+      },
       apart: () => {
         const [a, b] = [sim.field, this.sim.field];
         if (a.length !== b.length) return 1;

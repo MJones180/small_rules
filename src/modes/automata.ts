@@ -506,6 +506,7 @@ export class AutomataMode implements Mode {
     return mask;
   }
 
+  readonly presetNames = Object.keys(AUTOMATA_PRESETS);
   pickPreset(name: string): void {
     this.show(AUTOMATA_PRESETS[name]!.make(), 21, name, name);
   }
@@ -535,6 +536,16 @@ export class AutomataMode implements Mode {
     dish.setWorld(this.rules.width, this.rules.height);
     return {
       dish, steps: () => sim.steps, step: () => sim.step(), render: () => this.draw(dish, sim),
+      nudge: () => {
+        const s = sim.snapshot();
+        // Touch a busy spot: the first cell past the middle that is not in the empty state.
+        const mid = (s.cells.length + s.rules.width) >> 1;
+        const at = s.cells.findIndex((c, i) => i >= mid && c !== 0);
+        const i = at < 0 ? mid : at;
+        s.cells[i] = (s.cells[i]! + 1) % s.rules.states.length;
+        sim.restore(s);
+        return 'one cell';
+      },
       apart: () => {
         const [a, b] = [sim.cells, this.sim.cells];
         return a.length === b.length ? a.reduce((n, c, i) => n + (c === b[i] ? 0 : 1), 0) / a.length : 1;

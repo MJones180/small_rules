@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest';
 import { AUTOMATA_PRESETS, AutomataSim } from '../src/sim/automata';
+import { CreatureSim } from '../src/sim/creatures';
+import { SlimeSim } from '../src/sim/slime';
 import { ChemistrySim } from '../src/sim/chemistry';
 import { defaultEvolutionRules, EvolutionSim } from '../src/sim/evolution';
 import { defaultGeneticsRules, GENETICS_PRESETS, GeneticsSim } from '../src/sim/genetics';
@@ -16,6 +18,8 @@ const cases: [string, () => Rewindable, number][] = [
   ['particles', () => new ParticleSim(3), 200],
   ['automata', () => new AutomataSim(3, AUTOMATA_PRESETS['Forest fire']!.make()), 80],
   ['chemistry', () => new ChemistrySim(3), 40],
+  ['slime', () => new SlimeSim(3), 60],
+  ['creatures', () => new CreatureSim(3), 700],
   ['lenia', () => new LeniaSim(3), 60],
   ['evolution', () => new EvolutionSim(3, { ...defaultEvolutionRules(), hunters: 8 }), 700],
   ['move lists', () => new GeneticsSim(3), 900],

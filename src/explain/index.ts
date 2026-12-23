@@ -2,6 +2,8 @@ import type { ModeId } from '../modes/mode';
 import type { ParticleRules } from '../sim/particles';
 import automataSource from '../sim/automata.ts?raw';
 import brainSource from '../sim/brain.ts?raw';
+import creaturesSource from '../sim/creatures.ts?raw';
+import slimeSource from '../sim/slime.ts?raw';
 import chemistrySource from '../sim/chemistry.ts?raw';
 import leniaSource from '../sim/lenia.ts?raw';
 import universeSource from '../sim/universe.ts?raw';
@@ -19,7 +21,7 @@ import { cases, frac, gap, math, root, row, sub, sum, sup } from './math';
 import { cutSource, SNIPPETS, type SnippetId } from './snippets';
 
 const SOURCES: Record<string, string> = {
-  'src/sim/brain.ts': brainSource, 'src/sim/chemistry.ts': chemistrySource, 'src/sim/lenia.ts': leniaSource, 'src/sim/universe.ts': universeSource,
+  'src/sim/creatures.ts': creaturesSource, 'src/sim/slime.ts': slimeSource, 'src/sim/brain.ts': brainSource, 'src/sim/chemistry.ts': chemistrySource, 'src/sim/lenia.ts': leniaSource, 'src/sim/universe.ts': universeSource,
   'src/sim/particles.ts': particlesSource, 'src/sim/grid.ts': gridSource, 'src/sim/automata.ts': automataSource, 'src/sim/evolution.ts': evolutionSource,
   'src/sim/genetics.ts': geneticsSource, 'src/sim/fingerprint.ts': fingerprintSource, 'src/sim/rng.ts': rngSource, 'src/app.ts': appSource,
 };
@@ -100,6 +102,8 @@ const TOPICS: { id: Topic; label: string; build: (rules: ParticleRules) => (Node
       code('react'),
       h3('Spreading'),
       p('Each cell drifts toward the average of its 8 neighbors, with the four sides weighted 0.2 and the corners 0.05. Food spreads twice as fast as V.'),
+      h3('The map of patterns'),
+      p('The map is one dish in which the recipe changes from place to place. Neighboring spots are almost alike, so each one shows what a whole dish with its recipe would do. The living part is a thin crescent.'),
       h3('Why patterns appear'),
       p('Spreading usually smooths things out. Here it does the opposite. V builds up in one spot, but the shortage of food it causes reaches farther than V does. So each patch helps itself and starves its surroundings, and that alone sets the spacing of spots and stripes. Alan Turing worked this out in 1952.'),
     ],
@@ -118,6 +122,22 @@ const TOPICS: { id: Topic; label: string; build: (rules: ParticleRules) => (Node
       h3('3. Take a small step'),
       formula('A', '←', 'clip', '(', 'A', '+', frac(row('G', '(', 'u', ')'), 'smoothness'), ')'),
       p('Life asks the same questions with hard edges: exactly 3 neighbors, alive or dead, one whole step at a time. Blur each of them and Life’s blocky gliders become these.'),
+    ],
+  },
+  {
+    id: 'slime', label: 'Slime',
+    build: () => [
+      p('Real slime mold is a single cell with no brain, yet it can find short routes between pieces of food. This model, by Jeff Jones, reproduces the trick with crawlers that know nothing but smell.'),
+      h3('What each crawler does'),
+      p('It smells the trail at three points: straight ahead and a set angle to each side. If ahead is strongest it keeps going. Otherwise it turns toward the stronger side, or picks one at random if both beat the middle.'),
+      code('crawl'),
+      p('Then it takes a step and leaves some trail where it lands.'),
+      h3('What the trail does'),
+      p('Each step, every cell becomes the average of itself and its 8 neighbors, less a share that fades. Food is a cell whose scent never drops.'),
+      formula('trail', '←', '(', '1', '−', 'fading', ')', '×', frac('1', '9'), sum('3 × 3 block'), gap(), 'trail'),
+      h3('Why it makes roads'),
+      p('Traffic strengthens a trail, and a stronger trail draws more traffic. That runaway is held in check by fading, which erases whatever is not used. Long detours need more upkeep than short links, so they are the first to go.'),
+      p('Trails here have a top strength. Without that limit, our tests ended with a few thick roads that swallowed everyone.'),
     ],
   },
   {
@@ -180,6 +200,24 @@ const TOPICS: { id: Topic; label: string; build: (rules: ParticleRules) => (Node
     ],
   },
   {
+    id: 'creatures', label: 'Creatures',
+    build: () => [
+      p('The same genetic algorithm as the Genetics screen, applied to bodies. The idea goes back to Karl Sims, who bred swimming and walking creatures in 1994.'),
+      h3('The genome'),
+      p('A creature is 64 numbers. Each of its 6 joints has a position and a grip. Each of the 15 possible muscles has a number that decides whether it exists, how strongly it beats, and when. One last number sets the tempo.'),
+      h3('Muscles are springs'),
+      p('A muscle is a spring whose resting length swells and shrinks in a wave. It pushes or pulls its two joints until they are the length it wants.'),
+      formula('want', '=', 'rest', '(', '1', '+', '0.4', gap(), 'beat', gap(), row('sin', '(', 'tempo', gap(), 't', '+', 'timing', ')'), ')'),
+      formula('force', '=', 'stiffness', '×', '(', 'length', '−', 'want', ')', '+', 'damping'),
+      code('spring'),
+      p('What one joint gains the other loses, so no creature can push itself along in midair. The only way to move is to push against the ground, and only a joint with grip can do that.'),
+      h3('Inheritance'),
+      p('A joint or a muscle is copied as a unit, so a leg and its rhythm stay together. Now and then a gene is nudged, and more rarely it is replaced.'),
+      code('inherit'),
+      p('There is no code for legs, feet, or walking. If you see them, they were found.'),
+    ],
+  },
+  {
     id: 'puzzle', label: 'Puzzles',
     build: () => [
       p('Two dishes with the same rules never match particle for particle, because tiny differences grow quickly. So a puzzle compares what dishes do, not where their particles are.'),
@@ -214,6 +252,8 @@ const TOPICS: { id: Topic; label: string; build: (rules: ParticleRules) => (Node
       h3('Going back in time'),
       p('Running a simulation backward is impossible, since many pasts can lead to one present. Instead the app keeps snapshots, including the state of the random generator, so that going forward again repeats the same future. When there are too many it drops every other one.'),
       p('Compare works the same way: it gives a second dish the same snapshot. Both stay identical until you change a rule.'),
+      h3('The butterfly effect'),
+      p('In Compare, Nudge disturbs the copy as little as it can: one particle by a hundredth of a pixel, or one cell. In the particle dish the two futures soon have nothing in common. In many Chemistry dishes the disturbance simply heals. Both follow fixed rules with no dice. The difference is whether small errors grow or shrink, and that is what makes weather hard to forecast and tides easy.'),
       h3('Keeping it quick'),
       h('ul', { class: 'bullets' },
         h('li', null, 'Positions and speeds live in flat arrays of numbers instead of thousands of small objects.'),

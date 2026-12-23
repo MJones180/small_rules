@@ -2,6 +2,11 @@ import { expect, test } from 'vitest';
 import { CHEMISTRY_PRESETS } from '../src/modes/chemistry';
 import { LENIA_PRESETS } from '../src/modes/lenia';
 import { BRAIN_GENES, SENSES, think } from '../src/sim/brain';
+import { ChemistryMap } from '../src/sim/chemistry-map';
+import { CREATURE_PRESETS } from '../src/modes/creatures';
+import { SLIME_PRESETS } from '../src/modes/slime';
+import { CreatureSim, defaultCreatureRules, SETTLE } from '../src/sim/creatures';
+import { defaultSlimeRules, SlimeSim } from '../src/sim/slime';
 import { ChemistrySim, defaultChemistryRules } from '../src/sim/chemistry';
 import { findClusters } from '../src/sim/clusters';
 import { defaultEvolutionRules, EVOLUTION_PRESETS, EvolutionSim } from '../src/sim/evolution';
@@ -117,8 +122,53 @@ test('a steered organism goes where it is told', () => {
   expect(sim.x[sim.indexOf(sim.pilot.id)]!).toBeGreaterThan(220);
 });
 
+test.each(CREATURE_PRESETS.map((p) => [p.name, p] as const))('creatures in %s improve, and champions replay exactly', (_, p) => {
+  const rules = { ...defaultCreatureRules(), population: 40, ...p.rules };
+  const sim = new CreatureSim(3, rules);
+  sim.skip(20);
+  expect(sim.history[19]!.best).toBeGreaterThan(sim.history[0]!.best * 1.3);
+  const race = new CreatureSim(1, rules);
+  race.line([sim.champions[0]!, sim.champions[19]!]);
+  while (race.clock < rules.life) race.move();
+  expect(race.score(0)).toBeCloseTo(sim.history[0]!.best, 5);
+  expect(race.score(1)).toBeCloseTo(sim.history[19]!.best, 5);
+}, 30_000);
+
+test('a creature in midair cannot push itself sideways', () => {
+  const sim = new CreatureSim(2, { ...defaultCreatureRules(), population: 10, gravity: 0 });
+  sim.y = sim.y.map((v) => v + 5000);
+  while (sim.clock < SETTLE + 300) sim.move();
+  for (let c = 0; c < sim.n; c++) expect(sim.score(c)).toBeLessThan(0.1);
+});
+
+test.each(SLIME_PRESETS.map((p) => [p.name, p] as const))('slime preset %s forms roads, not mush', (_, p) => {
+  const sim = new SlimeSim(p.seed, { ...defaultSlimeRules(), ...p.rules });
+  run(sim, 700);
+  expect(sim.coverage()).toBeGreaterThan(0.05);
+  expect(sim.coverage()).toBeLessThan(0.6);
+  expect(sim.x.every((x) => x >= 0 && x < sim.rules.width)).toBe(true);
+}, 20_000);
+
+test('the pattern map agrees with itself and lives only in the crescent', () => {
+  const { feed, kill } = ChemistryMap.recipe(0.3, 0.8);
+  expect(ChemistryMap.place(feed, kill).x).toBeCloseTo(0.3);
+  expect(ChemistryMap.place(feed, kill).y).toBeCloseTo(0.8);
+  const map = new ChemistryMap(1);
+  for (let i = 0; i < 3000; i++) map.react();
+  const near = (x: number, y: number) => {
+    let sum = 0;
+    for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) sum += map.v[Math.round(y * 209 + dy) * 340 + Math.round(x * 339 + dx)]! / 169;
+    return sum;
+  };
+  const coral = ChemistryMap.place(0.0545, 0.062);
+  expect(near(coral.x, coral.y)).toBeGreaterThan(0.05);
+  expect(near(0.95, 0.9)).toBeLessThan(0.001);
+}, 20_000);
+
 test('new screens and made puzzles travel in links', () => {
   const all: Specimen[] = [
+    { mode: 'slime', name: 's', seed: 5, rules: defaultSlimeRules() },
+    { mode: 'creatures', name: 'w', seed: 6, rules: defaultCreatureRules() },
     { mode: 'chemistry', name: 'a', seed: 1, rules: defaultChemistryRules() },
     { mode: 'lenia', name: 'b', seed: 2, rules: defaultLeniaRules() },
     { mode: 'genetics', name: 'c', seed: 3, rules: { ...defaultGeneticsRules(), mind: 'brain', shuffle: true } },

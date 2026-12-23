@@ -330,6 +330,7 @@ export class GeneticsMode implements Mode {
     else this.colors = Array.from({ length: 21 }, (_, i) => `color-mix(in oklab, ${look.color} ${look.colorBy === 'single' ? 100 : 35 + i * 3.25}%, ${dark ? '#4a5658' : '#c9c5b8'})`);
   }
 
+  readonly presetNames = Object.keys(GENETICS_PRESETS);
   pickPreset(name: string): void {
     this.show({ ...defaultGeneticsRules(), ...GENETICS_PRESETS[name]!.rules }, 4, name, name);
   }
@@ -357,6 +358,12 @@ export class GeneticsMode implements Mode {
     dish.setWorld(this.rules.width, this.rules.height);
     return {
       dish, steps: () => sim.steps, step: () => sim.step(), render: () => this.draw(dish, sim),
+      nudge: () => {
+        // Genomes may be shared with snapshots, so change a copy.
+        sim.dna = sim.dna.slice();
+        sim.dna[0]! += 0.05;
+        return 'one gene of one swimmer';
+      },
       apart: () => {
         const n = Math.min(sim.n, this.sim.n);
         let far = 0;

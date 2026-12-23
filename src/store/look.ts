@@ -44,7 +44,17 @@ export interface FieldLook {
   middle: string;
   high: string;
 }
+export interface CreatureLook {
+  low: string;
+  high: string;
+  joint: string;
+  ground: string;
+  background: string;
+  size: number;
+}
 export interface Looks {
+  slime: FieldLook;
+  creatures: CreatureLook;
   chemistry: FieldLook;
   lenia: FieldLook;
   particles: ParticleLook;
@@ -66,6 +76,8 @@ const FIELD_STYLES: Record<string, FieldLook> = {
 };
 
 export const DEFAULT_LOOKS: Looks = {
+  slime: { low: '#11110c', middle: '#a8861d', high: '#fff3b0' },
+  creatures: { low: '#2f9be6', high: '#f0a13c', joint: '#eef4f1', ground: '#24322f', background: DARK, size: 1 },
   chemistry: FIELD_STYLES.Lagoon!,
   lenia: FIELD_STYLES.Violet!,
   particles: { species: species(DYES), background: DARK, size: 1, glow: true, trails: false },
@@ -81,6 +93,12 @@ export const STYLES: { [K in keyof Looks]: Record<string, Partial<Looks[K]>> } =
     Shapes: { species: species(DYES, SHAPES), background: DARK, glow: false, size: 1.3 },
     Ember: { species: species(['#ff6b35', '#ffc145', '#d7263d', '#fff1d0', '#a63a50', '#f79d84']), background: '#170d0b', glow: true, size: 1 },
     Paper: { species: species(['#1f66b8', '#c2402b', '#14785a', '#8a6100', '#6b4fc4', '#a8326f'], SHAPES), background: '#f4f1e8', glow: false, size: 1.2 },
+  },
+  slime: { Physarum: { low: '#11110c', middle: '#a8861d', high: '#fff3b0' }, ...FIELD_STYLES },
+  creatures: {
+    Pond: { ...DEFAULT_LOOKS.creatures },
+    Ember: { low: '#a3324a', high: '#ffd98a', joint: '#fff1d0', ground: '#3b211b', background: '#170d0b' },
+    Ink: { low: '#1f66b8', high: '#c2402b', joint: '#15201e', ground: '#ddd8c8', background: '#f4f1e8' },
   },
   chemistry: FIELD_STYLES,
   lenia: FIELD_STYLES,

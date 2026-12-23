@@ -1,5 +1,7 @@
 import { AutomataMode } from './modes/automata';
 import { createChemistry } from './modes/chemistry';
+import { CreatureMode } from './modes/creatures';
+import { createSlime } from './modes/slime';
 import { EvolutionMode } from './modes/evolution';
 import { GeneticsMode } from './modes/genetics';
 import type { FieldMode } from './modes/field';
@@ -24,21 +26,25 @@ const TABS: { id: ModeId; label: string }[] = [
   { id: 'automata', label: 'Automata' },
   { id: 'chemistry', label: 'Chemistry' },
   { id: 'lenia', label: 'Lenia' },
+  { id: 'slime', label: 'Slime' },
   { id: 'evolution', label: 'Evolution' },
   { id: 'genetics', label: 'Genetics' },
+  { id: 'creatures', label: 'Creatures' },
   { id: 'puzzle', label: 'Puzzles' },
 ];
 const SPEEDS = [0.25, 0.5, 1, 2, 4] as const;
 /** Captions stay up this long, and a new one waits at least as long as `CAPTION_GAP`. */
 const CAPTION_MS = 5000;
 const CAPTION_GAP = 2200;
+/** How long each world stays up in ambient mode. */
+const AMBIENT_MS = 40_000;
 /** A slow frame may run at most this long before the simulation gives up catching up. */
 const BUDGET_MS = 14;
 const THEMES = ['auto', 'light', 'dark'] as const;
 
 const SHORTCUTS: [string, string][] = [
   ['Space', 'Play or pause'], ['.', 'Single step'], ['[ and ]', 'Slower, faster'], ['R', 'Restart with the same seed'], ['N', 'New seed'], ['X', 'Randomize rules'],
-  ['Z', 'Undo rule change'], ['S', 'Save to gallery'], ['L', 'Copy share link'], ['G', 'Open gallery'], ['T', 'Lessons'], ['H', 'How it works'], ['1 to 7', 'Switch mode'], ['C', 'Compare with a copy'], ['V', 'Record a clip'], ['Arrows, Enter', 'Move and press inside a focused dish'],
+  ['Z', 'Undo rule change'], ['S', 'Save to gallery'], ['L', 'Copy share link'], ['G', 'Open gallery'], ['T', 'Lessons'], ['H', 'How it works'], ['1 to 9', 'Switch mode'], ['F', 'Ambient mode'], ['C', 'Compare with a copy'], ['V', 'Record a clip'], ['Arrows, Enter', 'Move and press inside a focused dish'],
 ];
 
 export class App implements Services {
@@ -65,15 +71,18 @@ export class App implements Services {
   private undoBtn = button({ icon: 'undo', label: 'Undo', key: 'Z', onClick: () => this.mode.undo() });
   private saveBtn = button({ icon: 'save', label: 'Save', key: 'S', onClick: () => this.saveCurrent() });
   private speedSeg = segmented<number>({ label: 'Speed', options: SPEEDS.map((v) => ({ value: v, label: `${v}×`.replace('0.25', '¼').replace('0.5', '½') })), value: 1, onChange: (v) => (this.speed = v) });
-  private twin: { t: Twin; words: HTMLElement; split: number } | null = null;
+  private twin: { t: Twin; words: HTMLElement; split: number; nudged: string } | null = null;
   private compareBtn = button({ icon: 'split', label: 'Compare', key: 'C', onClick: () => this.toggleCompare() });
   private captionBtn = button({ icon: 'captions', label: 'Live captions', iconOnly: true, kind: 'quiet', onClick: () => this.toggleCaptions() });
   private clipBtn = button({ icon: 'clip', label: 'Record a looping clip', iconOnly: true, kind: 'quiet', key: 'V', onClick: () => void this.recordClip() });
   private recording = false;
+  private ambientBtn = button({ icon: 'ambient', label: 'Ambient mode', iconOnly: true, kind: 'quiet', key: 'F', onClick: () => this.toggleAmbient() });
+  /** Set while the dish fills the screen: what to come back to, and when to move on. */
+  private ambient: { specimen: Specimen | null; moment: unknown; next: number; at: number; resume: boolean } | null = null;
   private timeline = new Timeline(() => this.mode, () => {
     this.setPlaying(false);
     this.endCompare();
-  }, this.compareBtn, this.captionBtn, this.clipBtn);
+  }, this.compareBtn, this.captionBtn, this.clipBtn, this.ambientBtn);
   private guide = new LessonGuide({
     start: (l) => {
       this.switchTo(l.mode);
@@ -111,6 +120,12 @@ export class App implements Services {
         e.stopPropagation();
       }, true);
     }
+    // Browsers use Escape to leave full screen and do not pass it on.
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement && this.ambient) this.toggleAmbient();
+    });
+    // Touch screens have no Escape key.
+    this.stage.addEventListener('click', () => this.ambient && matchMedia('(pointer: coarse)').matches && this.toggleAmbient());
     addEventListener('hashchange', () => this.route());
     if (!this.route()) this.switchTo(TABS.find((t) => t.id === storage.get('mode'))?.id ?? 'particles');
     requestAnimationFrame((t) => {
@@ -185,7 +200,7 @@ export class App implements Services {
   private getMode(id: ModeId): Mode {
     let m = this.modes.get(id);
     if (!m) {
-      m = { particles: () => new ParticleMode(this), automata: () => new AutomataMode(this), chemistry: () => createChemistry(this), lenia: () => createLenia(this), evolution: () => new EvolutionMode(this), genetics: () => new GeneticsMode(this), puzzle: () => new PuzzleMode(this) }[id]();
+      m = { particles: () => new ParticleMode(this), automata: () => new AutomataMode(this), chemistry: () => createChemistry(this), lenia: () => createLenia(this), slime: () => createSlime(this), creatures: () => new CreatureMode(this), evolution: () => new EvolutionMode(this), genetics: () => new GeneticsMode(this), puzzle: () => new PuzzleMode(this) }[id]();
       this.modes.set(id, m);
     }
     return m;
@@ -248,6 +263,7 @@ export class App implements Services {
     else if (s.mode === 'automata') (m as AutomataMode).load(s);
     else if (s.mode === 'evolution') (m as EvolutionMode).load(s);
     else if (s.mode === 'genetics') (m as GeneticsMode).load(s);
+    else if (s.mode === 'creatures') (m as CreatureMode).load(s);
     else (m as unknown as FieldMode<{ width: number; height: number }>).load(s);
     this.switchTo(s.mode);
   }
@@ -259,10 +275,16 @@ export class App implements Services {
     const t = this.mode.twin?.();
     if (!t) return;
     const words = h('span', null);
-    this.twin = { t, words, split: -1 };
+    const nudge = button({ icon: 'nudge', label: 'Nudge', onClick: () => {
+      if (!this.twin) return;
+      this.twin.nudged = t.nudge();
+      this.paintTwin();
+    } });
+    nudge.title = 'Disturb the copy by a hair and see whether it matters';
+    this.twin = { t, words, split: -1, nudged: '' };
     this.stage.replaceChildren(
       h('div', { class: 'pair compare' },
-        h('figure', null, h('figcaption', null, 'Original rules'), t.dish.el),
+        h('figure', null, h('figcaption', null, 'Original rules', nudge), t.dish.el),
         h('figure', null, h('figcaption', null, 'Yours ', words), this.mode.stage)),
     );
     this.compareBtn.setAttribute('aria-pressed', 'true');
@@ -281,7 +303,8 @@ export class App implements Services {
     if (apart === 0) this.twin.split = -1;
     else if (this.twin.split < 0) this.twin.split = this.mode.steps();
     const share = apart * 100;
-    words.textContent = apart === 0 ? 'Identical so far. Change a rule.' : `${share < 1 ? 'Under 1' : Math.round(share)}% different, split at step ${fmt(this.twin.split)}`;
+    const { nudged } = this.twin;
+    words.textContent = apart === 0 ? (nudged ? `Nudged ${nudged}. No visible difference.` : 'Identical so far. Change a rule or press Nudge.') : `${share < 1 ? 'Under 1' : Math.round(share)}% different, split at step ${fmt(this.twin.split)}`;
   }
 
   private toggleCaptions(): void {
@@ -304,6 +327,47 @@ export class App implements Services {
       if (news && this.captionBtn.getAttribute('aria-pressed') === 'true' && now - this.liveSince > CAPTION_GAP) return this.say(news);
     }
     if (this.live.textContent && now - this.liveSince > CAPTION_MS) this.say('');
+  }
+
+  /** Fill the screen with the dish and wander through this screen's worlds, each with a new seed. */
+  private toggleAmbient(): void {
+    if (this.ambient) {
+      const { specimen, moment, resume } = this.ambient;
+      this.ambient = null;
+      document.body.classList.remove('ambient');
+      if (document.fullscreenElement) void document.exitFullscreen();
+      // Put the player's own dish back just as it was.
+      if (specimen && this.mode.presetNames) {
+        this.open(specimen);
+        this.mode.restore(moment as never);
+      }
+      this.setPlaying(resume);
+      return;
+    }
+    this.endCompare();
+    this.ambient = { specimen: this.mode.specimen(), moment: this.mode.snapshot(), next: performance.now() + AMBIENT_MS, at: 0, resume: this.playing };
+    document.body.classList.add('ambient');
+    // Not every browser allows it, and the view works without.
+    document.documentElement.requestFullscreen?.().catch(() => {});
+    this.setPlaying(true);
+    this.say(this.mode.presetNames ? 'Press N to move on, Escape to leave.' : 'Press Escape to leave.');
+  }
+  private wander(now: number): void {
+    const a = this.ambient;
+    const names = this.mode.presetNames;
+    if (!a || !names || now < a.next) return;
+    a.next = now + AMBIENT_MS;
+    this.stage.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, fill: 'forwards' }).finished.then((fade) => {
+      if (this.ambient === a) {
+        a.at = (Math.max(names.indexOf(this.mode.caption().title), a.at) + 1) % names.length;
+        this.mode.pickPreset!(names[a.at]!);
+        this.mode.reset(freshSeed());
+        const c = this.mode.caption();
+        this.say(`${c.title}. ${c.note}`);
+      }
+      fade.cancel();
+      this.stage.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900 });
+    }, () => {});
   }
 
   private async recordClip(): Promise<void> {
@@ -453,6 +517,15 @@ export class App implements Services {
   private onKey(e: KeyboardEvent): void {
     const el = e.target as HTMLElement;
     if (document.querySelector('dialog[open]') || el.closest('input:not([type=range],[type=radio],[type=checkbox]), select, textarea')) return;
+    if (this.ambient) {
+      const key = e.key.toLowerCase();
+      if (key === 'escape' || key === 'f') this.toggleAmbient();
+      else if (key === 'n') this.ambient.next = 0;
+      else if (key === ' ') this.setPlaying(!this.playing);
+      else return;
+      e.preventDefault();
+      return;
+    }
     const undo = e.key.toLowerCase() === 'z';
     if (e.altKey || ((e.ctrlKey || e.metaKey) && !undo)) return;
     if (e.key === ' ') {
@@ -473,7 +546,7 @@ export class App implements Services {
     const action: Record<string, () => void> = {
       '.': () => this.stepOnce(), '[': () => by(-1), ']': () => by(1), r: () => this.mode.reset(), n: () => this.mode.reset(freshSeed()), x: () => this.mode.randomize(),
       z: () => this.mode.undo(), s: () => this.saveCurrent(), l: () => this.copyLink(this.mode.link()), g: () => this.openGallery(), h: () => void this.explain(), '?': () => this.helpBox.open(),
-      t: () => this.guide.open(), c: () => this.toggleCompare(), v: () => void this.recordClip(),
+      t: () => this.guide.open(), f: () => this.toggleAmbient(), c: () => this.toggleCompare(), v: () => void this.recordClip(),
       ...Object.fromEntries(TABS.map((t, i) => [i + 1, () => this.switchTo(t.id)])),
     };
     const run = action[e.key.toLowerCase()];
@@ -527,6 +600,7 @@ export class App implements Services {
       this.paintTwin();
       this.narrate(now);
       this.guide.update(this.mode);
+      this.wander(now);
       sound.mood(this.playing ? Math.min(1, 0.3 + this.speed * 0.15) : 0);
     }
     requestAnimationFrame((t) => this.frame(t));
