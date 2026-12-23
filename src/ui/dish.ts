@@ -27,6 +27,8 @@ export class Dish {
   onPress: (p: DishPress) => void = () => {};
   onDrag: (p: DishPress) => void = () => {};
   onRelease: () => void = () => {};
+  /** Every move of the pointer or keyboard cursor, pressed or not. */
+  onHover: (p: { x: number; y: number }) => void = () => {};
   onResize: () => void = () => {};
 
   private held = false;
@@ -81,9 +83,11 @@ export class Dish {
       c.setPointerCapture(e.pointerId);
       this.cursor = null;
       this.held = true;
+      this.onHover(this.toWorld(e));
       this.onPress(this.toWorld(e));
     });
     c.addEventListener('pointermove', (e) => {
+      this.onHover(this.toWorld(e));
       if (this.held && !this.cursor) for (const p of e.getCoalescedEvents?.() ?? [e]) this.onDrag(this.toWorld(p));
     });
     const release = () => {
@@ -106,6 +110,7 @@ export class Dish {
         const pace = this.cursorStep * (e.shiftKey ? 5 : 1);
         this.cursor.x = (this.cursor.x + dir[0]! * pace + this.width) % this.width;
         this.cursor.y = (this.cursor.y + dir[1]! * pace + this.height) % this.height;
+        this.onHover(this.cursor);
         if (this.held) this.onDrag({ ...this.cursor, alt: false });
       } else if (e.key === 'Enter') {
         e.preventDefault();

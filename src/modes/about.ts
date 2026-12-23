@@ -106,6 +106,15 @@ export const ABOUT: Record<ModeId, About> = {
     goal: 'Yes, go far or jump high',
     tries: [{ text: 'Press +50, then Race the ancestors' }, { text: 'Breed for height, not distance', preset: 'Jumpers' }, { text: 'Lower the gravity', preset: 'On the moon' }],
   },
+  games: {
+    what: 'Five quick games built from the ideas on the other screens: herd a flock, stop a wildfire, aim living patterns, grow without being eaten, and bet on evolved runners.',
+    see: 'Amber is you, green is good for you, and red is danger. The goal is under How to play, and your score is above the dish.',
+    unique: 'There is something to win, and the clock is often running. You act on a system in the moment and cannot change its rules.',
+    shows: 'How to steer something that nobody controls, by nudging the parts instead of commanding the whole.',
+    made: 'A bit of everything',
+    goal: 'Yes, 22 levels with stars',
+    tries: [{ text: 'Herd your first sheep', preset: 'Sheepdog' }, { text: 'Save a village from fire', preset: 'Firebreak' }, { text: 'Light lamps with the Game of Life', preset: 'Lamplighter' }],
+  },
   puzzle: {
     what: 'A detective game played with the Particles rules. The dish on the left follows rules you cannot see. Find them by watching how it behaves.',
     see: 'The left dish is the target and the right one is yours. Dashed squares in the grid are the unknown values. The two will never line up dot for dot, so compare how they clump, how fast they move, and who follows whom.',

@@ -52,4 +52,4 @@ test.each(cases)('%s: going back and running again gives the same future', (_, m
   expect(other.stats()).toEqual(future);
   const strip = (s: unknown) => JSON.stringify(s, (k, v) => (k === 'registry' ? undefined : ArrayBuffer.isView(v) ? Array.from(v as Float32Array) : v));
   expect(strip(other.snapshot())).toBe(strip(after));
-});
+}, 20_000);

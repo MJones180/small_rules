@@ -64,7 +64,16 @@ export interface FlockLook {
   size: number;
   trails: boolean;
 }
+/** Shared by every game. */
+export interface GamesLook {
+  you: string;
+  others: string;
+  goal: string;
+  danger: string;
+  background: string;
+}
 export interface Looks {
+  games: GamesLook;
   sand: SandLook;
   flock: FlockLook;
   slime: FieldLook;
@@ -92,6 +101,7 @@ const FIELD_STYLES: Record<string, FieldLook> = {
 const SAND_COLORS: SandLook = { sand: '#dcb56b', water: '#2f86c9', stone: '#77827f', wood: '#8a5a37', plant: '#4fae5a', fire: '#ff8a2b', oil: '#5b4a63', lava: '#e8442a', steam: '#aebfc6', ice: '#a9dcf2', powder: '#4d5359', spring: '#7be0e6', background: DARK, grain: true };
 
 export const DEFAULT_LOOKS: Looks = {
+  games: { you: '#f5c06a', others: '#eef4f1', goal: '#34b98a', danger: '#f0644f', background: DARK },
   sand: SAND_COLORS,
   flock: { body: 'triangle', low: '#2f9be6', high: '#f5c06a', hawk: '#f0644f', background: DARK, size: 1, trails: false },
   slime: { low: '#11110c', middle: '#a8861d', high: '#fff3b0' },
@@ -127,6 +137,11 @@ export const STYLES: { [K in keyof Looks]: Record<string, Partial<Looks[K]>> } =
     Pond: { ...DEFAULT_LOOKS.creatures },
     Ember: { low: '#a3324a', high: '#ffd98a', joint: '#fff1d0', ground: '#3b211b', background: '#170d0b' },
     Ink: { low: '#1f66b8', high: '#c2402b', joint: '#15201e', ground: '#ddd8c8', background: '#f4f1e8' },
+  },
+  games: {
+    Night: { ...DEFAULT_LOOKS.games },
+    Ember: { you: '#ffd98a', others: '#fff1d0', goal: '#d79a5b', danger: '#ff4b2e', background: '#170d0b' },
+    Paper: { you: '#1f66b8', others: '#4a4a42', goal: '#14785a', danger: '#c2402b', background: '#f4f1e8' },
   },
   chemistry: FIELD_STYLES,
   lenia: FIELD_STYLES,

@@ -2,7 +2,7 @@ import type { Moment } from '../sim/watch';
 import type { LabMode, Specimen } from '../store/codec';
 import type { Dish } from '../ui/dish';
 
-export type ModeId = LabMode | 'puzzle';
+export type ModeId = LabMode | 'puzzle' | 'games';
 
 export interface Caption {
   title: string;
@@ -38,6 +38,8 @@ export interface App {
 
 export interface Mode {
   readonly id: ModeId;
+  /** Games run at one speed and cannot be rewound, or the stars would mean nothing. */
+  readonly game?: boolean;
   readonly stage: HTMLElement;
   readonly panel: HTMLElement;
   /** Simulation steps per second at normal speed. */

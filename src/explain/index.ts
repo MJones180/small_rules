@@ -5,6 +5,8 @@ import brainSource from '../sim/brain.ts?raw';
 import creaturesSource from '../sim/creatures.ts?raw';
 import slimeSource from '../sim/slime.ts?raw';
 import flockSource from '../sim/flock.ts?raw';
+import herdSource from '../sim/games/herd.ts?raw';
+import fireSource from '../sim/games/fire.ts?raw';
 import sandSource from '../sim/sand.ts?raw';
 import chemistrySource from '../sim/chemistry.ts?raw';
 import leniaSource from '../sim/lenia.ts?raw';
@@ -23,6 +25,7 @@ import { cases, frac, gap, math, root, row, sub, sum, sup } from './math';
 import { cutSource, SNIPPETS, type SnippetId } from './snippets';
 
 const SOURCES: Record<string, string> = {
+  'src/sim/games/herd.ts': herdSource, 'src/sim/games/fire.ts': fireSource,
   'src/sim/flock.ts': flockSource, 'src/sim/sand.ts': sandSource, 'src/sim/creatures.ts': creaturesSource, 'src/sim/slime.ts': slimeSource, 'src/sim/brain.ts': brainSource, 'src/sim/chemistry.ts': chemistrySource, 'src/sim/lenia.ts': leniaSource, 'src/sim/universe.ts': universeSource,
   'src/sim/particles.ts': particlesSource, 'src/sim/grid.ts': gridSource, 'src/sim/automata.ts': automataSource, 'src/sim/evolution.ts': evolutionSource,
   'src/sim/genetics.ts': geneticsSource, 'src/sim/fingerprint.ts': fingerprintSource, 'src/sim/rng.ts': rngSource, 'src/app.ts': appSource,
@@ -264,6 +267,31 @@ const TOPICS: { id: Topic; label: string; build: (rules: ParticleRules) => (Node
       p('A joint or a muscle is copied as a unit, so a leg and its rhythm stay together. Now and then a gene is nudged, and more rarely it is replaced.'),
       code('inherit'),
       p('There is no code for legs, feet, or walking. If you see them, they were found.'),
+    ],
+  },
+  {
+    id: 'games', label: 'Games',
+    build: () => [
+      p('Each game borrows a rule from another screen and gives you one way to push on it.'),
+      h3('Sheepdog'),
+      p('Sheep follow the three flock rules, plus one more: fear. It is strongest next to the dog and fades to nothing at the edge of the ring, a distance ', h('em', null, 'R'), ' of 90.'),
+      formula('fear', '=', '0.55', '(', '1', '−', frac('d', 'R'), ')', '\u2003', row('for', gap(), 'd', '<', 'R')),
+      code('herd'),
+      p('Frightened sheep also pull together four times as hard. That is why slow pressure from behind moves them as one, while a charge through the middle splits them.'),
+      h3('Firebreak'),
+      p('Every step, each burning cell has a small chance of lighting each neighbor. The chance grows in the direction the wind blows and shrinks against it.'),
+      formula('chance', '=', sub('p', 'fuel'), '×', sup('e', row('1.1', '(', 'step', '·', 'wind', ')'))),
+      code('wildfire'),
+      p('Grass catches most easily and burns out fast. Trees burn longer and sometimes throw a spark a few cells downwind, which can jump a thin break.'),
+      h3('Lamplighter'),
+      p('This is the Game of Life exactly as John Conway wrote it in 1970: stay alive with 2 or 3 living neighbors, come alive with exactly 3. The only change is that nothing lives beyond the edge.'),
+      h3('Big Fish'),
+      p('A meal adds area, not width, and 30% of it becomes you. That is why small meals stop helping as you grow.'),
+      formula(sub('r', 'new'), '=', sup(row('(', sup('r', '2'), '+', '0.3', sup('m', '2'), ')'), '½'), '\u2003', 'top speed', '=', '3.1', '−', '0.022', 'r'),
+      h3('Off to the Races'),
+      p('Five separate families evolve in the background with the Creatures rules. Each race draws the champion of a random generation from each family, and later races draw from later generations. A blind guess wins 1 time in 5, so what you see in the first strides is your edge.'),
+      h3('Can every level be won?'),
+      p('Yes, and the tests check it. Simple computer players finish the herding, eating, and betting games, and a stored answer solves each fire and lamp level. The tests also check that doing nothing loses.'),
     ],
   },
   {

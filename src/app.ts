@@ -11,6 +11,7 @@ import { createLenia } from './modes/lenia';
 import type { App as Services, Mode, ModeId, Twin } from './modes/mode';
 import { freshSeed } from './modes/mode';
 import { ParticleMode } from './modes/particles';
+import { GamesMode, isGameKey } from './modes/games';
 import { isPuzzleKey, PuzzleMode } from './modes/puzzle';
 import { decodePuzzle, decodeSpecimen, linkFor, type Specimen } from './store/codec';
 import { gallery, storage } from './store/storage';
@@ -37,6 +38,7 @@ const TABS: { id: ModeId; label: string }[] = [
   { id: 'genetics', label: 'Genetics' },
   { id: 'creatures', label: 'Creatures' },
   { id: 'puzzle', label: 'Puzzles' },
+  { id: 'games', label: 'Games' },
 ];
 const SPEEDS = [0.25, 0.5, 1, 2, 4] as const;
 /** Captions stay up this long, and a new one waits at least as long as `CAPTION_GAP`. */
@@ -50,7 +52,7 @@ const THEMES = ['auto', 'light', 'dark'] as const;
 
 const SHORTCUTS: [string, string][] = [
   ['Space', 'Play or pause'], ['.', 'Single step'], ['[ and ]', 'Slower, faster'], ['R', 'Restart with the same seed'], ['N', 'New seed'], ['X', 'Randomize rules'],
-  ['Z', 'Undo rule change'], ['S', 'Save to gallery'], ['L', 'Copy share link'], ['G', 'Open gallery'], ['T', 'Lessons'], ['H', 'How it works'], ['O', 'Overview of every screen'], ['1 to 0, -', 'Switch screen, in tab order'], ['F', 'Ambient mode'], ['C', 'Compare with a copy'], ['V', 'Record a clip'], ['Arrows, Enter', 'Move and press inside a focused dish'],
+  ['Z', 'Undo rule change'], ['S', 'Save to gallery'], ['L', 'Copy share link'], ['G', 'Open gallery'], ['T', 'Lessons'], ['H', 'How it works'], ['O', 'Overview of every screen'], ['1 to 0, -, =', 'Switch screen, in tab order'], ['F', 'Ambient mode'], ['C', 'Compare with a copy'], ['V', 'Record a clip'], ['Arrows, Enter', 'Move and press inside a focused dish'],
 ];
 
 const UNDER_THE_DISH: [IconName, string, string][] = [
@@ -237,7 +239,7 @@ export class App implements Services {
   private getMode(id: ModeId): Mode {
     let m = this.modes.get(id);
     if (!m) {
-      m = { particles: () => new ParticleMode(this), automata: () => new AutomataMode(this), chemistry: () => createChemistry(this), lenia: () => createLenia(this), slime: () => createSlime(this), creatures: () => new CreatureMode(this), flock: () => new FlockMode(this), sand: () => new SandMode(this), evolution: () => new EvolutionMode(this), genetics: () => new GeneticsMode(this), puzzle: () => new PuzzleMode(this) }[id]();
+      m = { particles: () => new ParticleMode(this), automata: () => new AutomataMode(this), chemistry: () => createChemistry(this), lenia: () => createLenia(this), slime: () => createSlime(this), creatures: () => new CreatureMode(this), flock: () => new FlockMode(this), sand: () => new SandMode(this), evolution: () => new EvolutionMode(this), genetics: () => new GeneticsMode(this), puzzle: () => new PuzzleMode(this), games: () => new GamesMode(this) }[id]();
       this.modes.set(id, m);
     }
     return m;
@@ -260,6 +262,7 @@ export class App implements Services {
     this.overviewTab.removeAttribute('aria-current');
     const next = this.getMode(id);
     if (next !== this.mode) this.timeline.clear();
+    document.body.classList.toggle('in-game', !!next.game);
     this.mode = next;
     storage.set('mode', id);
     this.endCompare();
@@ -298,6 +301,11 @@ export class App implements Services {
     } else if (hash.startsWith('p=') && isPuzzleKey(hash.slice(2))) {
       this.switchTo('puzzle', false);
       void (this.mode as PuzzleMode).load(hash.slice(2));
+      return true;
+    }
+    else if (hash.startsWith('g=') && isGameKey(hash.slice(2))) {
+      this.switchTo('games');
+      (this.mode as GamesMode).open(hash.slice(2));
       return true;
     }
     else if (hash.startsWith('c=') && decodePuzzle(hash.slice(2))) {
@@ -613,13 +621,13 @@ export class App implements Services {
       '.': () => this.stepOnce(), '[': () => by(-1), ']': () => by(1), r: () => this.mode.reset(), n: () => this.mode.reset(freshSeed()), x: () => this.mode.randomize(),
       z: () => this.mode.undo(), s: () => this.saveCurrent(), l: () => this.share(), g: () => this.openGallery(), h: () => void this.explain(), '?': () => this.helpBox.open(),
       t: () => this.guide.open(), f: () => this.toggleAmbient(), c: () => this.toggleCompare(), v: () => void this.recordClip(),
-      ...Object.fromEntries(TABS.map((t, i) => ['1234567890-'[i]!, () => this.switchTo(t.id)])),
+      ...Object.fromEntries(TABS.map((t, i) => ['1234567890-='[i]!, () => this.switchTo(t.id)])),
     };
     action.o = () => this.showOverview();
     const key = e.key.toLowerCase();
     const run = action[key];
     // With no dish on show, only the keys that lead somewhere work.
-    if (!run || (this.onOverview && !'1234567890-ghto?'.includes(key))) return;
+    if (!run || (this.onOverview && !'1234567890-=ghto?'.includes(key))) return;
     e.preventDefault();
     run();
   }
@@ -628,6 +636,7 @@ export class App implements Services {
 
   /** One step of everything on show. */
   private advance(): void {
+    if (this.mode.game) return this.mode.step();
     this.timeline.observe();
     // A restart or a jump leaves the copy behind, and then there is nothing left to compare.
     if (this.twin && this.twin.t.steps() !== this.mode.steps()) this.endCompare();
@@ -652,7 +661,7 @@ export class App implements Services {
       return;
     }
     if (this.playing) {
-      this.owed += dt * this.mode.rate * this.speed;
+      this.owed += dt * this.mode.rate * (this.mode.game ? 1 : this.speed);
       const start = performance.now();
       while (this.owed >= 1) {
         this.advance();
