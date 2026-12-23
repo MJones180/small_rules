@@ -1,12 +1,15 @@
 import { AUTOMATA_LIMITS, type AutomataRules, type CellRule } from '../sim/automata';
 import { EVOLUTION_LIMITS, type EvolutionRules } from '../sim/evolution';
+import { GENETICS_LIMITS, type GeneticsRules } from '../sim/genetics';
 import { PARTICLE_LIMITS, type ParticleRules } from '../sim/particles';
+import { checkLook, type Looks } from './look';
 
 /** Anything that can be saved or shared. Pure data: links never carry code. */
 export type Specimen = { name: string; seed: number } & (
-  | { mode: 'particles'; rules: ParticleRules }
-  | { mode: 'automata'; rules: AutomataRules; cells?: string }
-  | { mode: 'evolution'; rules: EvolutionRules }
+  | { mode: 'particles'; rules: ParticleRules; look?: Looks['particles'] }
+  | { mode: 'automata'; rules: AutomataRules; cells?: string; look?: Looks['automata'] }
+  | { mode: 'evolution'; rules: EvolutionRules; look?: Looks['evolution'] }
+  | { mode: 'genetics'; rules: GeneticsRules; look?: Looks['genetics'] }
 );
 export type LabMode = Specimen['mode'];
 
@@ -93,18 +96,54 @@ export function checkEvolution(input: unknown): EvolutionRules {
   };
 }
 
+export function checkGenetics(input: unknown): GeneticsRules {
+  const v = dict(input);
+  const L = GENETICS_LIMITS;
+  const oneOf = <T extends string>(x: unknown, options: readonly T[]): T => {
+    const hit = options.find((o) => o === x);
+    if (!hit) throw new Invalid('unknown option');
+    return hit;
+  };
+  const width = num(v.width, L.width, true);
+  const height = num(v.height, L.height, true);
+  const point = (x: unknown) => {
+    const p = dict(x);
+    return { x: num(p.x, [10, width - 10]), y: num(p.y, [10, height - 10]) };
+  };
+  return {
+    population: num(v.population, L.population, true),
+    genes: num(v.genes, L.genes, true),
+    mutation: num(v.mutation, L.mutation),
+    selection: oneOf(v.selection, ['tournament', 'roulette', 'top']),
+    crossover: oneOf(v.crossover, ['cut', 'mix', 'clone']),
+    elite: num(v.elite, L.elite, true),
+    yardstick: oneOf(v.yardstick, ['straight', 'path']),
+    walls: list(v.walls, L.walls).map((x) => {
+      const w = dict(x);
+      return { x: num(w.x, [0, width]), y: num(w.y, [0, height]), w: num(w.w, [1, width]), h: num(w.h, [1, height]) };
+    }),
+    start: point(v.start),
+    food: point(v.food),
+    width,
+    height,
+  };
+}
+
 /** Throws if the input is not a specimen. Out-of-range numbers are clamped. */
 export function checkSpecimen(input: unknown): Specimen {
   const v = dict(input);
   const base = { name: text(v.name, MAX_NAME) || 'Unnamed specimen', seed: num(v.seed, [0, 0xffffffff], true) };
+  const look = <K extends keyof Looks>(mode: K) => (v.look === undefined ? {} : { look: checkLook(mode, v.look) });
   switch (v.mode) {
     case 'particles':
-      return { ...base, mode: 'particles', rules: checkParticles(v.rules) };
+      return { ...base, mode: 'particles', rules: checkParticles(v.rules), ...look('particles') };
     case 'evolution':
-      return { ...base, mode: 'evolution', rules: checkEvolution(v.rules) };
+      return { ...base, mode: 'evolution', rules: checkEvolution(v.rules), ...look('evolution') };
+    case 'genetics':
+      return { ...base, mode: 'genetics', rules: checkGenetics(v.rules), ...look('genetics') };
     case 'automata': {
       const rules = checkAutomata(v.rules);
-      const out: Specimen = { ...base, mode: 'automata', rules };
+      const out: Specimen = { ...base, mode: 'automata', rules, ...look('automata') };
       if (typeof v.cells === 'string' && unpackCells(v.cells, rules.width * rules.height)) out.cells = v.cells;
       return out;
     }

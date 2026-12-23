@@ -5,12 +5,14 @@ import { ParticleSim } from '../sim/particles';
 import { blankGuess, hintFor, PASS, PUZZLE_DISH, puzzleRules, type Puzzle } from '../sim/puzzle';
 import type { Specimen } from '../store/codec';
 import { storage } from '../store/storage';
+import { particleAppearance } from '../ui/appearance';
 import { button, section } from '../ui/controls';
 import { Dish } from '../ui/dish';
 import { fill, fmt, h, plural } from '../ui/dom';
 import { icon } from '../ui/icons';
+import { looks } from '../ui/looks';
 import { MatrixEditor } from '../ui/matrix';
-import { SPECIES, speciesMark } from '../ui/species';
+import { speciesMark } from '../ui/species';
 import { drawParticles, drawPointer } from '../ui/particle-view';
 import { prepare, prepareDaily, score, type Prepared } from './assay';
 import { freshSeed, History, type App, type Mode } from './mode';
@@ -70,6 +72,8 @@ export class PuzzleMode implements Mode {
   private compareBtn = button({ icon: 'compare', label: 'Compare dishes', kind: 'primary', onClick: () => void this.compare() });
   private hintBtn = button({ icon: 'hint', label: 'Hint for this value', onClick: () => this.hint() });
 
+  private appearance = particleAppearance({ species: () => this.puzzle?.species ?? 2 });
+
   constructor(private app: App) {
     const saved = storage.get('puzzles');
     if (saved && typeof saved === 'object') {
@@ -102,6 +106,7 @@ export class PuzzleMode implements Mode {
         this.result,
       ),
       section('Trials', this.trialList),
+      this.appearance.el,
     );
   }
 
@@ -164,6 +169,7 @@ export class PuzzleMode implements Mode {
     this.targetSim.reset(this.seed, puzzleRules(p));
     this.mySim.reset(this.seed + 1, puzzleRules(p, this.guess));
     this.matrix.set(p.species, this.guess);
+    this.appearance.sync();
   }
 
   private edit(i: number, v: number): void {
@@ -292,9 +298,8 @@ export class PuzzleMode implements Mode {
   }
   render(): void {
     if (!this.puzzle) return;
-    const style = { trails: false, shapes: false };
     for (const [dish, sim] of [[this.targetDish, this.targetSim], [this.myDish, this.mySim]] as const) {
-      drawParticles(dish.ctx, sim, dish.scale, style);
+      drawParticles(dish.ctx, sim, dish.scale);
       drawPointer(dish.ctx, sim, dish.scale);
       dish.drawCursor();
     }
@@ -315,7 +320,7 @@ export class PuzzleMode implements Mode {
       fill(
         note.el,
         h('span', { class: 'readout-label' }, 'Speed'),
-        note.speed.map((v, s) => h('span', { title: `Average speed of ${SPECIES[s]!.name.toLowerCase()}` }, speciesMark(s), h('b', null, v.toFixed(2)))),
+        note.speed.map((v, s) => h('span', { title: `Average speed of ${looks.names()[s]!.toLowerCase()}` }, speciesMark(s), h('b', null, v.toFixed(2)))),
         h('span', { class: 'readout-label' }, 'Clumps'),
         h('span', { title: 'Groups of three or more touching particles' }, h('b', null, String(Math.round(note.clumps)))),
       );

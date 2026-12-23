@@ -7,6 +7,8 @@ export interface Caption {
   /** Specimen names are set in the notebook's italic; plain titles are not. */
   note: string;
   meta: string;
+  /** Set once the player has left a preset, when the name is theirs to choose. */
+  rename?: (name: string) => void;
 }
 
 /** What the shell offers to modes. */

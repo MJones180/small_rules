@@ -77,7 +77,7 @@ function createBreeder() {
   const loop = () => {
     litter.forEach(({ sim }, i) => {
       if (!still.matches) sim.step();
-      drawParticles(minis[i]!.ctx, sim, 1.5, { trails: false, shapes: false });
+      drawParticles(minis[i]!.ctx, sim, 1.5);
     });
     frame = requestAnimationFrame(loop);
   };

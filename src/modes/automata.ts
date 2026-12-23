@@ -3,13 +3,23 @@ import { specimenName } from '../sim/names';
 import { Rng } from '../sim/rng';
 import { encodeSpecimen, MAX_LINK, packCells, unpackCells, type Specimen } from '../store/codec';
 import { LineChart } from '../ui/chart';
+import { automataAppearance } from '../ui/appearance';
 import { button, field, presets, section, segmented, select, slider } from '../ui/controls';
 import { Dish, type DishPress } from '../ui/dish';
 import { fill, fmt, h, plural } from '../ui/dom';
 import { icon } from '../ui/icons';
+import { looks } from '../ui/looks';
+import { shapePath } from '../ui/species';
 import { freshSeed, History, type App, type Mode } from './mode';
 
 const NEW_COLORS = ['#7be0b0', '#f0c85a', '#e0567a', '#4a7fe0', '#b98cf0', '#ff8a3d'];
+/** Whole-grid color sets. The first color is the background state. */
+const PALETTES: Record<string, string[]> = {
+  Lagoon: ['#0f1c24', '#7be0b0', '#2f9be6', '#f0c85a', '#b98cf0', '#e0567a'],
+  Ember: ['#1a0f0c', '#ff8a3d', '#ffd98a', '#d7263d', '#8c4a5a', '#fff1d0'],
+  Paper: ['#f4f1e8', '#12324a', '#c2402b', '#14785a', '#a8841f', '#6b4fc4'],
+  Mono: ['#101416', '#e8eeec', '#8b9995', '#55625f', '#bcc8c4', '#2f3a3c'],
+};
 const CHART_POINTS = 240;
 const SIZES = [
   { value: 96, label: 'Coarse' },
@@ -29,7 +39,7 @@ export class AutomataMode implements Mode {
   private name = 'Rock paper scissors';
   private preset: string | null = this.name;
   private sim = new AutomataSim(this.seed, AUTOMATA_PRESETS[this.name]!.make());
-  private history = new History<{ rules: AutomataRules; name: string }>();
+  private history = new History<{ rules: AutomataRules; name: string; preset: string | null }>();
   private dish = new Dish('Automata grid', 'Arrow keys move a cursor. Enter starts and stops painting, or inspects a cell.');
   private brush = 1;
   private radius = 1;
@@ -130,8 +140,9 @@ export class AutomataMode implements Mode {
   // Rules -------------------------------------------------------------------
 
   private change(rules: AutomataRules, key: string, rebuild = true): void {
-    this.history.record({ rules: this.rules, name: this.name }, key);
-    if (this.preset) {
+    this.history.record({ rules: this.rules, name: this.name, preset: this.preset }, key);
+    // New colors do not change what the rules do, so a recolored preset is still that preset.
+    if (this.preset && !key.startsWith('color')) {
       this.preset = null;
       this.name = specimenName(this.seed + this.history.size);
     }
@@ -165,7 +176,7 @@ export class AutomataMode implements Mode {
   }
 
   private show(rules: AutomataRules, seed: number, name: string, preset: string | null, cells: Uint8Array | null = null): void {
-    this.history.record({ rules: this.rules, name: this.name }, `load ${name} ${seed}`);
+    this.history.record({ rules: this.rules, name: this.name, preset: this.preset }, `load ${name} ${seed}`);
     this.name = name;
     this.preset = preset;
     this.pattern = cells;
@@ -176,7 +187,14 @@ export class AutomataMode implements Mode {
     this.sync();
   }
 
+  private rename(name: string): void {
+    this.history.record({ rules: this.rules, name: this.name, preset: null }, 'rename');
+    this.name = name;
+    this.app.changed();
+  }
+
   load(s: Specimen & { mode: 'automata' }): void {
+    if (s.look) looks.wear('automata', s.look);
     this.show(s.rules, s.seed, s.name, null, s.cells ? unpackCells(s.cells, s.rules.width * s.rules.height) : null);
   }
 
@@ -184,7 +202,7 @@ export class AutomataMode implements Mode {
 
   private buildPanel(): HTMLElement {
     const picker = presets({
-      items: Object.entries(AUTOMATA_PRESETS).map(([name, p]) => ({ name, about: p.about })),
+      items: Object.entries(AUTOMATA_PRESETS).map(([name, p]) => ({ name, about: p.about, detail: p.detail })),
       onPick: (name) => this.show(AUTOMATA_PRESETS[name]!.make(), 21, name, name),
     });
     const tool = segmented<Tool>({
@@ -261,6 +279,13 @@ export class AutomataMode implements Mode {
         ),
       ),
       section('Rules', h('p', { class: 'hint' }, 'Checked from the top. The first one that matches and wins its roll applies.'), this.ruleList, h('div', { class: 'row' }, addRule), field('Neighbors', hood.el), field('Grid', size.el)),
+      section(
+        'Appearance',
+        automataAppearance().styles,
+        field('Colors', h('div', { class: 'palettes', role: 'group', 'aria-label': 'Color sets' }, Object.entries(PALETTES).map(([name, colors]) =>
+          h('button', { type: 'button', class: 'palette', title: name, 'aria-label': `${name} colors`, onclick: () => this.change({ ...this.rules, states: this.rules.states.map((s, i) => ({ ...s, color: colors[i]! })) }, `color set ${name}`) }, colors.slice(0, 4).map((c) => h('i', { style: `background:${c}` })))))),
+        h('p', { class: 'hint' }, 'Click the square beside a state above to pick its exact color.'),
+      ),
       section('Population', this.chart.el),
     );
   }
@@ -288,8 +313,8 @@ export class AutomataMode implements Mode {
 
   private buildStates(): void {
     const { states } = this.rules;
-    const patch = (i: number, p: Partial<(typeof states)[number]>) =>
-      this.change({ ...this.rules, states: this.rules.states.map((s, k) => (k === i ? { ...s, ...p } : s)) }, `state${i}`, false);
+    const patch = (i: number, p: Partial<(typeof states)[number]>, kind = 'state') =>
+      this.change({ ...this.rules, states: this.rules.states.map((s, k) => (k === i ? { ...s, ...p } : s)) }, `${kind}${i}`, false);
     fill(
       this.stateList,
       states.map((s, i) => {
@@ -299,7 +324,7 @@ export class AutomataMode implements Mode {
           patch(i, { name: name.value.trim() || s.name });
           this.sync();
         } });
-        const color = h('input', { type: 'color', value: s.color, 'aria-label': `Color of ${s.name}`, oninput: () => patch(i, { color: color.value }), onchange: () => this.sync() });
+        const color = h('input', { type: 'color', value: s.color, 'aria-label': `Color of ${s.name}`, oninput: () => patch(i, { color: color.value }, 'color'), onchange: () => this.sync() });
         return h(
           'div',
           { class: 'state-row' },
@@ -428,6 +453,8 @@ export class AutomataMode implements Mode {
     const { ctx, canvas } = this.dish;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.image, 0, 0, canvas.width, canvas.height);
+    const mask = this.cellMask();
+    if (mask) ctx.drawImage(mask, 0, 0);
     const mark = this.inspected;
     if (mark) {
       const s = this.dish.scale;
@@ -436,6 +463,41 @@ export class AutomataMode implements Mode {
       ctx.strokeRect(mark.x * s - 2, mark.y * s - 2, s + 4, s + 4);
     }
     this.dish.drawCursor();
+  }
+
+  private mask = document.createElement('canvas');
+  private maskKey = '';
+
+  /** Everything outside the cell shape, in the background state's color. Drawn once, then laid over each frame. */
+  private cellMask(): HTMLCanvasElement | null {
+    const { shape } = looks.get('automata');
+    if (shape === 'square') return null;
+    const { width, height, states } = this.rules;
+    const { canvas, scale } = this.dish;
+    const key = [shape, width, height, canvas.width, canvas.height, states[0]!.color].join();
+    if (key === this.maskKey) return this.mask;
+    this.maskKey = key;
+    this.mask.width = canvas.width;
+    this.mask.height = canvas.height;
+    const ctx = this.mask.getContext('2d')!;
+    ctx.fillStyle = states[0]!.color;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath();
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        if (shape === 'tile') ctx.roundRect((x + 0.07) * scale, (y + 0.07) * scale, scale * 0.86, scale * 0.86, scale * 0.2);
+        else {
+          ctx.setTransform(1, 0, 0, 1, (x + 0.5) * scale, (y + 0.5) * scale);
+          const r = scale * (shape === 'circle' ? 0.45 : 0.36);
+          ctx.moveTo(r, 0);
+          shapePath(ctx, shape, r);
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+        }
+      }
+    }
+    ctx.fill();
+    return this.mask;
   }
 
   refresh(): void {
@@ -469,7 +531,7 @@ export class AutomataMode implements Mode {
     const before = this.history.undo();
     if (!before) return;
     this.name = before.name;
-    this.preset = before.name in AUTOMATA_PRESETS ? before.name : null;
+    this.preset = before.preset;
     this.brush = Math.min(this.brush, before.rules.states.length - 1);
     this.sim.setRules(before.rules);
     this.samples = [];
@@ -484,10 +546,11 @@ export class AutomataMode implements Mode {
       title: this.name,
       note: this.preset ? AUTOMATA_PRESETS[this.preset]!.about : '',
       meta: `${width} × ${height} cells · ${this.pattern ? 'hand-painted' : `seed ${this.seed}`} · step ${fmt(this.sim.steps)}`,
+      rename: this.preset ? undefined : (name: string) => this.rename(name),
     };
   }
   specimen(): Specimen {
-    const out: Specimen = { mode: 'automata', name: this.name, seed: this.seed, rules: structuredClone(this.rules) };
+    const out: Specimen = { mode: 'automata', name: this.name, seed: this.seed, rules: structuredClone(this.rules), look: looks.custom('automata') };
     if (this.pattern) out.cells = packCells(this.pattern);
     return out;
   }

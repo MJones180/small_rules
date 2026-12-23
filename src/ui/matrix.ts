@@ -1,6 +1,7 @@
 import { clamp } from '../sim/types';
 import { fill, h, signed } from './dom';
-import { SPECIES, speciesMark } from './species';
+import { looks } from './looks';
+import { speciesMark } from './species';
 
 const feeling = (v: number): string => {
   const a = Math.abs(v);
@@ -32,6 +33,11 @@ export class MatrixEditor {
     private editable?: number[],
   ) {
     this.range.step = String(step);
+    looks.on('particles', () => {
+      if (!this.species) return;
+      this.paintHeads();
+      this.paint();
+    });
     this.range.addEventListener('input', () => this.edit(this.selected, this.range.valueAsNumber));
     this.el.append(
       h('div', { class: 'matrix-key' }, h('span', null, 'Row feels about column'), h('span', { class: 'matrix-scale' }, h('span', null, 'repel'), h('i'), h('span', null, 'attract'))),
@@ -86,7 +92,7 @@ export class MatrixEditor {
     const S = this.species;
     this.grid.style.setProperty('--n', String(S));
     this.cells = [];
-    const head = (s: number) => h('span', { class: 'matrix-head', title: SPECIES[s]!.name }, speciesMark(s));
+    const head = (s: number) => h('span', { class: 'matrix-head', 'data-species': s });
     fill(this.grid, h('span'), Array.from({ length: S }, (_, b) => head(b)));
     for (let a = 0; a < S; a++) {
       this.grid.append(head(a));
@@ -96,6 +102,16 @@ export class MatrixEditor {
         this.grid.append(cell);
       }
     }
+    this.paintHeads();
+  }
+
+  private paintHeads(): void {
+    const names = looks.names();
+    this.grid.querySelectorAll<HTMLElement>('[data-species]').forEach((el) => {
+      const s = Number(el.dataset.species);
+      el.title = names[s]!;
+      fill(el, speciesMark(s));
+    });
   }
 
   private cell(i: number): HTMLButtonElement {
@@ -129,6 +145,7 @@ export class MatrixEditor {
 
   private paint(): void {
     const S = this.species;
+    const names = looks.names();
     this.cells.forEach((el, i) => {
       const v = this.values[i]!;
       const [a, b] = [Math.floor(i / S), i % S];
@@ -141,16 +158,16 @@ export class MatrixEditor {
       const note = this.notes.get(i);
       if (note) el.dataset.note = note;
       else delete el.dataset.note;
-      el.setAttribute('aria-label', `${SPECIES[a]!.name} toward ${SPECIES[b]!.name}: ${signed(v)}${this.canEdit(i) ? '' : ', known'}${note ? `, hint: ${note}` : ''}`);
+      el.setAttribute('aria-label', `${names[a]!} toward ${names[b]!}: ${signed(v)}${this.canEdit(i) ? '' : ', known'}${note ? `, hint: ${note}` : ''}`);
     });
     const v = this.values[this.selected] ?? 0;
     const a = Math.floor(this.selected / S);
     const b = this.selected % S;
     const editable = this.canEdit(this.selected);
-    fill(this.sentence, h('strong', null, SPECIES[a]!.name), ` ${feeling(v)} `, h('strong', null, a === b ? 'its own kind' : SPECIES[b]!.name.toLowerCase()), '.');
+    fill(this.sentence, h('strong', null, names[a]!), ` ${feeling(v)} `, h('strong', null, a === b ? 'its own kind' : names[b]!.toLowerCase()), '.');
     this.range.valueAsNumber = v;
     this.range.disabled = !editable;
-    this.range.setAttribute('aria-label', `${SPECIES[a]!.name} toward ${SPECIES[b]!.name}`);
+    this.range.setAttribute('aria-label', `${names[a]!} toward ${names[b]!}`);
     this.range.style.setProperty('--at', `${(v + 1) * 50}%`);
     this.readout.textContent = signed(v);
   }

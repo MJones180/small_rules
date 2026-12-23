@@ -112,12 +112,16 @@ export function section(title: string, ...children: Parameters<typeof h>[2][]): 
   return h('details', { class: 'section', open: true }, h('summary', null, h('h2', null, title), icon('chevron', 16)), h('div', { class: 'section-body' }, ...children));
 }
 
-/** Preset picker: a row of choices with a description of the current one. */
-export function presets(o: { items: { name: string; about: string }[]; onPick: (name: string) => void }): { el: HTMLElement; set(name: string | null): void } {
+/** Preset picker: a row of choices, and what the current one is actually doing. */
+export function presets(o: { items: { name: string; about: string; detail: string }[]; onPick: (name: string) => void }): { el: HTMLElement; set(name: string | null): void } {
   const buttons = o.items.map((p) => h('button', { type: 'button', class: 'chip', title: p.about, onclick: () => o.onPick(p.name) }, p.name));
+  const detail = h('p', { class: 'preset-detail' });
   return {
-    el: h('div', { class: 'chips', role: 'group', 'aria-label': 'Presets' }, buttons),
-    set: (name) => buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(o.items[i]!.name === name))),
+    el: h('div', { class: 'presets' }, h('div', { class: 'chips', role: 'group', 'aria-label': 'Presets' }, buttons), detail),
+    set: (name) => {
+      buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(o.items[i]!.name === name)));
+      detail.textContent = o.items.find((p) => p.name === name)?.detail ?? 'This one is your own. Click its name above the dish to rename it.';
+    },
   };
 }
 

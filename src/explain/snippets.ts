@@ -1,0 +1,28 @@
+/** Which stretch of each source file to show: from the line containing `from` up to and including the one containing `to`. */
+export const SNIPPETS = {
+  force: { file: 'src/sim/particles.ts', from: '/** Force on a particle toward its neighbor', to: '\n}' },
+  particleStep: { file: 'src/sim/particles.ts', from: 'for (let k = from; k < to; k++) {', to: 'vy[i] = vy[i]! * keep + fy * force;' },
+  automataStep: { file: 'src/sim/automata.ts', from: '// Neighbor counts packed', to: 'next[i] = rule.to;' },
+  cost: { file: 'src/sim/evolution.ts', from: '// Costs: living scales', to: 'energy[i]! -= rules.hardship' },
+  birth: { file: 'src/sim/evolution.ts', from: 'if (energy[i]! > genes.birth[i]!', to: 'this.births++;' },
+  fitness: { file: 'src/sim/genetics.ts', from: '/** Score from 0 to 100.', to: '\n}' },
+  select: { file: 'src/sim/genetics.ts', from: '/** Pick one parent.', to: '\n}' },
+  breed: { file: 'src/sim/genetics.ts', from: 'const second = a !== b', to: 'child[at] = gene;' },
+  compare: { file: 'src/sim/fingerprint.ts', from: 'export function compare(', to: '\n}' },
+  rng: { file: 'src/sim/rng.ts', from: '/** Uniform in [0, 1). */', to: '\n  }' },
+  loop: { file: 'src/app.ts', from: '/** Fixed timestep:', to: 'this.mode.render();' },
+} as const;
+export type SnippetId = keyof typeof SNIPPETS;
+
+export function cutSource(source: string, id: SnippetId): string {
+  const { from, to } = SNIPPETS[id];
+  const at = source.indexOf(from);
+  const end = source.indexOf(to, at);
+  if (at < 0 || end < 0) throw new Error(`Snippet ${id} no longer matches its source`);
+  const start = source.lastIndexOf('\n', at) + 1;
+  const stop = source.indexOf('\n', end + to.length);
+  const lines = source.slice(start, stop < 0 ? undefined : stop).split('\n');
+  const indent = Math.min(...lines.filter((l) => l.trim()).map((l) => l.length - l.trimStart().length));
+  // Type-checker marks mean nothing to a reader.
+  return lines.map((l) => l.slice(indent).replace(/(?<=[\])\w])!(?!=)/g, '')).join('\n');
+}

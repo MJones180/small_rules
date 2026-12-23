@@ -2,11 +2,14 @@ import { defaultEvolutionRules, EVOLUTION_PRESETS, EvolutionSim, GENE_RANGE, GEN
 import { specimenName } from '../sim/names';
 import { Rng } from '../sim/rng';
 import { encodeSpecimen, type Specimen } from '../store/codec';
+import { inkOn } from '../ui/dom';
 import { LineChart } from '../ui/chart';
+import { flatAppearance } from '../ui/appearance';
 import { button, field, presets, section, select, slider } from '../ui/controls';
 import { Dish } from '../ui/dish';
 import { fill, fmt, h, plural } from '../ui/dom';
-import { DISH_COLOR } from '../ui/particle-view';
+import { looks } from '../ui/looks';
+import { shapePath } from '../ui/species';
 import { freshSeed, History, type App, type Mode } from './mode';
 
 const GENE_INFO: Record<Gene, { label: string; format: (v: number) => string }> = {
@@ -17,12 +20,15 @@ const GENE_INFO: Record<Gene, { label: string; format: (v: number) => string }> 
 };
 type ColorBy = Gene | 'side';
 
-/** One hue, dark to light, on the dish background. */
-const RAMP = Array.from({ length: 24 }, (_, i) => {
-  const t = i / 23;
-  return `oklch(${0.56 + t * 0.36} ${0.1 + Math.sin(t * Math.PI) * 0.04} ${225 - t * 115})`;
-});
-const SIDE_COLORS = ['#a9b7b4', '#2f9be6', '#cc950f'];
+/** From the low color to the high one, blended so the steps look even. */
+let RAMP: string[] = [];
+let SIDE_COLORS: string[] = [];
+const readLook = () => {
+  const { low, high, left, right } = looks.get('evolution');
+  RAMP = Array.from({ length: 24 }, (_, i) => `color-mix(in oklab, ${high} ${((i / 23) * 100).toFixed(1)}%, ${low})`);
+  SIDE_COLORS = ['#a9b7b4', left, right];
+};
+readLook();
 
 export class EvolutionMode implements Mode {
   readonly id = 'evolution';
@@ -33,7 +39,7 @@ export class EvolutionMode implements Mode {
   private name = 'Meadow';
   private preset: string | null = 'Meadow';
   private sim = new EvolutionSim(this.seed, defaultEvolutionRules());
-  private history = new History<{ rules: EvolutionRules; name: string }>();
+  private history = new History<{ rules: EvolutionRules; name: string; preset: string | null }>();
   private dish = new Dish('Evolution dish', 'Arrow keys move a cursor. Enter selects the nearest organism.');
   private colorBy: ColorBy = 'size';
   private selected = -1;
@@ -73,7 +79,7 @@ export class EvolutionMode implements Mode {
   }
 
   private change(patch: Partial<EvolutionRules>, key: string): void {
-    this.history.record({ rules: this.rules, name: this.name }, key);
+    this.history.record({ rules: this.rules, name: this.name, preset: this.preset }, key);
     if (this.preset) {
       this.preset = null;
       this.name = specimenName(this.seed + this.history.size);
@@ -83,7 +89,7 @@ export class EvolutionMode implements Mode {
   }
 
   private show(rules: EvolutionRules, seed: number, name: string, preset: string | null): void {
-    this.history.record({ rules: this.rules, name: this.name }, `load ${name} ${seed}`);
+    this.history.record({ rules: this.rules, name: this.name, preset: this.preset }, `load ${name} ${seed}`);
     this.name = name;
     this.preset = preset;
     this.sim.setRules(structuredClone(rules));
@@ -91,13 +97,20 @@ export class EvolutionMode implements Mode {
     this.sync();
   }
 
+  private rename(name: string): void {
+    this.history.record({ rules: this.rules, name: this.name, preset: null }, 'rename');
+    this.name = name;
+    this.app.changed();
+  }
+
   load(s: Specimen & { mode: 'evolution' }): void {
+    if (s.look) looks.wear('evolution', s.look);
     this.show(s.rules, s.seed, s.name, null);
   }
 
   private buildPanel(): HTMLElement {
     const picker = presets({
-      items: Object.entries(EVOLUTION_PRESETS).map(([name, p]) => ({ name, about: p.about })),
+      items: Object.entries(EVOLUTION_PRESETS).map(([name, p]) => ({ name, about: p.about, detail: p.detail })),
       onPick: (name) => this.show({ ...defaultEvolutionRules(), ...EVOLUTION_PRESETS[name]!.rules }, 4, name, name),
     });
 
@@ -141,7 +154,17 @@ export class EvolutionMode implements Mode {
     const popNow = h('output', null);
     const popChart = new LineChart('Population over time', { height: 80, fromZero: true, axis: true, format: fmt });
     const genes = GENES.map((g) => ({ g, now: h('output', null), chart: new LineChart(`Average ${GENE_INFO[g].label} over time`, { height: 48, format: GENE_INFO[g].format }) }));
-    const sideKey = h('div', { class: 'legend', hidden: true }, ['Left', 'Right'].map((t, i) => h('span', { class: 'legend-item' }, h('i', { style: `background:${SIDE_COLORS[i + 1]}` }), t)), h('span', { class: 'legend-item' }, h('i', { class: 'ink' }), 'Everyone'));
+    const sideKey = h('div', { class: 'legend', hidden: true });
+    const paintSides = () => fill(sideKey, ['Left', 'Right'].map((t, i) => h('span', { class: 'legend-item' }, h('i', { style: `background:${SIDE_COLORS[i + 1]}` }), t)), h('span', { class: 'legend-item' }, h('i', { class: 'ink' }), 'Everyone'));
+    const appearance = flatAppearance('evolution', {
+      sizeLabel: 'Body size on screen',
+      colors: [{ key: 'low', label: 'Low gene' }, { key: 'high', label: 'High gene' }, { key: 'left', label: 'Left line' }, { key: 'right', label: 'Right line' }, { key: 'food', label: 'Food' }, { key: 'background', label: 'Background' }],
+      onSync: () => {
+        readLook();
+        legend();
+        paintSides();
+      },
+    });
 
     const num = (key: keyof EvolutionRules, o: { label: string; min: number; max: number; step: number; hint: string; format?: (v: number) => string }) => ({
       key,
@@ -198,6 +221,7 @@ export class EvolutionMode implements Mode {
       section('Population', field('Color by', color), legendEl, h('div', { class: 'metric' }, h('span', null, 'Alive'), popNow), popChart.el),
       this.inspectorSection,
       section('Average genes', sideKey, h('div', { class: 'gene-charts' }, genes.map(({ g, now, chart }) => h('div', null, h('div', { class: 'metric' }, h('span', null, GENE_INFO[g].label), now), chart.el)))),
+      appearance,
       section('Environment', sliders.map((s) => s.el)),
     );
   }
@@ -249,10 +273,11 @@ export class EvolutionMode implements Mode {
     const { ctx, scale: s, canvas } = this.dish;
     const { sim } = this;
     const { genes } = sim;
-    ctx.fillStyle = DISH_COLOR;
+    const look = looks.get('evolution');
+    ctx.fillStyle = look.background;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    ctx.fillStyle = '#8a9a6a';
+    ctx.fillStyle = look.food;
     ctx.beginPath();
     const fr = 1.5 * s;
     for (let i = 0; i < sim.foodN; i++) {
@@ -264,7 +289,7 @@ export class EvolutionMode implements Mode {
     ctx.fill();
 
     if (sim.wall) {
-      ctx.fillStyle = '#c9d4d0';
+      ctx.fillStyle = '#93a09c';
       const w = WALL_HALF * 0.8 * s;
       ctx.beginPath();
       ctx.roundRect((sim.rules.width / 2) * s - w / 2, 6 * s, w, canvas.height - 12 * s, w / 2);
@@ -278,12 +303,28 @@ export class EvolutionMode implements Mode {
       if (id === this.selected) picked = i;
       const x = sim.x[i]! * s;
       const y = sim.y[i]! * s;
-      const r = genes.size[i]! * s;
+      const r = genes.size[i]! * s * look.size;
       let color: string;
       if (by === 'side') color = SIDE_COLORS[sim.side[i]!]!;
       else {
         const [lo, hi] = GENE_RANGE[by];
         color = RAMP[Math.min(23, Math.max(0, Math.round(((genes[by][i]! - lo) / (hi - lo)) * 23)))]!;
+      }
+      const fullness = Math.min(1, sim.energy[i]! / genes.birth[i]!);
+      if (look.body !== 'microbe') {
+        ctx.translate(x, y);
+        ctx.rotate(sim.heading[i]! + Math.PI / 2);
+        ctx.beginPath();
+        shapePath(ctx, look.body, r);
+        ctx.fillStyle = ctx.strokeStyle = color;
+        ctx.globalAlpha = 0.25 + 0.55 * fullness;
+        ctx.fill('evenodd');
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = Math.max(1, s * 0.9);
+        ctx.stroke();
+        ctx.resetTransform();
+        if (this.kin.has(id)) this.ring(x, y, r * 1.35 + 3 * s, s);
+        continue;
       }
       const cos = Math.cos(sim.heading[i]!);
       const sin = Math.sin(sim.heading[i]!);
@@ -301,7 +342,7 @@ export class EvolutionMode implements Mode {
       ctx.beginPath();
       ctx.ellipse(x, y, r * 1.15, r * 0.88, sim.heading[i]!, 0, Math.PI * 2);
       ctx.fillStyle = color;
-      ctx.globalAlpha = 0.22 + 0.5 * Math.min(1, sim.energy[i]! / genes.birth[i]!);
+      ctx.globalAlpha = 0.22 + 0.5 * fullness;
       ctx.fill();
       ctx.globalAlpha = 1;
       ctx.lineWidth = Math.max(1, s * 0.9);
@@ -309,23 +350,13 @@ export class EvolutionMode implements Mode {
       ctx.beginPath();
       ctx.arc(x + cos * r * 0.3, y + sin * r * 0.3, r * 0.26, 0, Math.PI * 2);
       ctx.fill();
-      if (this.kin.has(id)) {
-        ctx.strokeStyle = '#fff';
-        ctx.lineWidth = s;
-        ctx.beginPath();
-        ctx.arc(x, y, r * 1.15 + 3 * s, 0, Math.PI * 2);
-        ctx.stroke();
-      }
+      if (this.kin.has(id)) this.ring(x, y, r * 1.15 + 3 * s, s);
     }
 
     if (picked >= 0) {
       const x = sim.x[picked]! * s;
       const y = sim.y[picked]! * s;
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 2 * s;
-      ctx.beginPath();
-      ctx.arc(x, y, genes.size[picked]! * 1.15 * s + 4 * s, 0, Math.PI * 2);
-      ctx.stroke();
+      this.ring(x, y, genes.size[picked]! * 1.25 * s * look.size + 4 * s, 2 * s);
       ctx.lineWidth = s;
       ctx.setLineDash([4 * s, 5 * s]);
       ctx.globalAlpha = 0.5;
@@ -336,6 +367,16 @@ export class EvolutionMode implements Mode {
       ctx.globalAlpha = 1;
     }
     this.dish.drawCursor();
+  }
+
+  /** A marker that shows up on light and dark backgrounds alike. */
+  private ring(x: number, y: number, r: number, width: number): void {
+    const { ctx } = this.dish;
+    ctx.strokeStyle = inkOn(looks.get('evolution').background);
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.stroke();
   }
 
   refresh(): void {
@@ -363,7 +404,7 @@ export class EvolutionMode implements Mode {
     const before = this.history.undo();
     if (!before) return;
     this.name = before.name;
-    this.preset = before.name in EVOLUTION_PRESETS ? before.name : null;
+    this.preset = before.preset;
     this.sim.setRules(before.rules);
     this.sync();
   }
@@ -375,10 +416,11 @@ export class EvolutionMode implements Mode {
       title: this.name,
       note: this.preset ? EVOLUTION_PRESETS[this.preset]!.about : '',
       meta: `${fmt(this.sim.n)} alive · ${fmt(this.sim.births)} born · seed ${this.seed} · step ${fmt(this.sim.steps)}`,
+      rename: this.preset ? undefined : (name: string) => this.rename(name),
     };
   }
   specimen(): Specimen {
-    return { mode: 'evolution', name: this.name, seed: this.seed, rules: structuredClone(this.rules) };
+    return { mode: 'evolution', name: this.name, seed: this.seed, rules: structuredClone(this.rules), look: looks.custom('evolution') };
   }
   thumbnail(): string {
     return this.dish.thumbnail();

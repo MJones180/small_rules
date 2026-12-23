@@ -21,7 +21,7 @@ export class LineChart {
 
   constructor(
     label: string,
-    private o: { height: number; format?: (v: number) => string; /** Fixed range, otherwise fitted. */ range?: readonly [number, number]; fromZero?: boolean; /** Show the scale beside the plot. */ axis?: boolean },
+    private o: { height: number; format?: (v: number) => string; /** Fixed range, otherwise fitted. */ range?: readonly [number, number]; fromZero?: boolean; /** Show the scale beside the plot. */ axis?: boolean; /** What x counts. */ unit?: string },
   ) {
     this.el = h('div', { class: 'chart', style: `height:${o.height}px`, role: 'img', 'aria-label': label }, this.canvas, this.tip);
     new ResizeObserver(() => this.draw()).observe(this.el);
@@ -138,7 +138,7 @@ export class LineChart {
     ctx.stroke();
     fill(
       this.tip,
-      h('span', { class: 'chart-tip-step' }, `step ${this.x[i]!.toLocaleString('en-US')}`),
+      h('span', { class: 'chart-tip-step' }, `${this.o.unit ?? 'step'} ${this.x[i]!.toLocaleString('en-US')}`),
       this.series
         .filter((s) => Number.isFinite(s.values[i]!))
         .map((s) => h('span', { class: 'chart-tip-row' }, h('i', { style: `background:${s.color}` }), s.name, h('b', null, format(s.values[i]!)))),

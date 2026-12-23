@@ -2,15 +2,17 @@ import { specimenName } from '../sim/names';
 import { chaseMatrix, defaultParticleRules, ParticleSim, randomMatrix, resizeMatrix, type ParticleRules } from '../sim/particles';
 import { Rng } from '../sim/rng';
 import { encodeSpecimen, type Specimen } from '../store/codec';
-import { button, field, presets, section, segmented, slider, toggle } from '../ui/controls';
+import { particleAppearance } from '../ui/appearance';
+import { button, field, presets, section, segmented, slider } from '../ui/controls';
 import { Dish } from '../ui/dish';
 import { fmt, h } from '../ui/dom';
+import { looks } from '../ui/looks';
 import { MatrixEditor } from '../ui/matrix';
 import { drawParticles, drawPointer } from '../ui/particle-view';
 import { openBreeder } from './breeder';
 import { freshSeed, History, type App, type Mode } from './mode';
 
-type Preset = { name: string; about: string; seed: number; rules: () => ParticleRules };
+type Preset = { name: string; about: string; detail: string; seed: number; rules: () => ParticleRules };
 
 const own = (matrix: number[], extra: Partial<ParticleRules> = {}) => (): ParticleRules => ({
   ...defaultParticleRules(),
@@ -20,11 +22,11 @@ const own = (matrix: number[], extra: Partial<ParticleRules> = {}) => (): Partic
 });
 
 export const PARTICLE_PRESETS: Preset[] = [
-  { name: 'Chase', about: 'Each species hunts the next and flees the last.', seed: 7, rules: defaultParticleRules },
-  { name: 'Cells', about: 'Cores gather a skin around themselves.', seed: 12, rules: own([0.7, 0.25, -0.2, 0.6, -0.3, 0.1, -0.2, 0.35, 0.3], { reach: 45, count: 900 }) },
-  { name: 'Food chain', about: 'Six species in a ring, each after the next.', seed: 3, rules: own(chaseMatrix(6), { count: 780 }) },
-  { name: 'Truce', about: 'Everyone keeps to their own kind.', seed: 5, rules: own([0.8, -0.4, -0.4, -0.4, 0.8, -0.4, -0.4, -0.4, 0.8]) },
-  { name: 'Lattice', about: 'Mutual distaste settles into order.', seed: 9, rules: own([-0.6, 0.4, 0.4, -0.6], { count: 700, friction: 0.25 }) },
+  { name: 'Chase', about: 'Each species hunts the next and flees the last.', detail: 'Four species stand in a ring. Each is strongly drawn to the next one (+1), backs away from the one behind it (−0.5), and likes its own kind (+0.5). So the hunter wants to close in on something that wants to get away. Those two pulls never cancel out, which is why the clumps keep running instead of settling.', seed: 7, rules: defaultParticleRules },
+  { name: 'Cells', about: 'Cores gather a skin around themselves.', detail: 'The first species clings to itself (+0.7) and packs into cores. The second is drawn to those cores (+0.6) but dislikes its own kind (−0.3), so it spreads over them like a skin. The third likes the skin but avoids the core, so it gathers on the outside. Nothing says “build a cell”. The layers fall out of who likes whom.', seed: 12, rules: own([0.7, 0.25, -0.2, 0.6, -0.3, 0.1, -0.2, 0.35, 0.3], { reach: 45, count: 900 }) },
+  { name: 'Food chain', about: 'Six species in a ring, each after the next.', detail: 'The same rule as Chase, with six species in place of four: love the next, avoid the last, like your own. Every species now ignores three of the others, so chases can pass through each other. Look for trains, where one species follows a second that is itself following a third.', seed: 3, rules: own(chaseMatrix(6), { count: 780 }) },
+  { name: 'Truce', about: 'Everyone keeps to their own kind.', detail: 'Each species is strongly drawn to itself (+0.8) and pushed away by everyone else (−0.4). The mix sorts itself into single-species clumps that hold each other at a distance. Feelings are mutual here, so nobody chases anybody, and the dish slowly goes quiet.', seed: 5, rules: own([0.8, -0.4, -0.4, -0.4, 0.8, -0.4, -0.4, -0.4, 0.8]) },
+  { name: 'Lattice', about: 'Mutual distaste settles into order.', detail: 'Two species that each dislike their own kind (−0.6) but like the other (+0.4). The best place to stand is next to a stranger and far from your own, so they take turns and settle into an even, alternating pattern. Higher friction helps it hold still, much as salt forms a crystal.', seed: 9, rules: own([-0.6, 0.4, 0.4, -0.6], { count: 700, friction: 0.25 }) },
 ];
 
 const WORLDS = [
@@ -42,9 +44,8 @@ export class ParticleMode implements Mode {
   private name = PARTICLE_PRESETS[0]!.name;
   private preset: Preset | null = PARTICLE_PRESETS[0]!;
   private sim = new ParticleSim(this.seed, defaultParticleRules());
-  private history = new History<{ rules: ParticleRules; name: string }>();
+  private history = new History<{ rules: ParticleRules; name: string; preset: string | null }>();
   private dish = new Dish('Particle dish', 'Arrow keys move a cursor, Enter attracts, Shift Enter repels.');
-  private style = { trails: false, shapes: false };
   private tool: 1 | -1 = 1;
   private fresh = true;
   private sync: () => void = () => {};
@@ -63,13 +64,13 @@ export class ParticleMode implements Mode {
     this.sim.pointer = { x, y, strength: sign * 0.9, radius: 130 };
   }
 
-  private get rules(): ParticleRules {
+  get rules(): ParticleRules {
     return this.sim.rules;
   }
 
   /** Apply an edit to the running dish. */
   private change(patch: Partial<ParticleRules>, key: string): void {
-    this.history.record({ rules: this.rules, name: this.name }, key);
+    this.history.record({ rules: this.rules, name: this.name, preset: this.preset?.name ?? null }, key);
     if (this.preset) {
       this.preset = null;
       this.name = specimenName(this.seed + this.history.size);
@@ -79,7 +80,7 @@ export class ParticleMode implements Mode {
   }
 
   private show(rules: ParticleRules, seed: number, name: string, preset: Preset | null): void {
-    this.history.record({ rules: this.rules, name: this.name }, `load ${name} ${seed}`);
+    this.history.record({ rules: this.rules, name: this.name, preset: this.preset?.name ?? null }, `load ${name} ${seed}`);
     this.seed = seed;
     this.name = name;
     this.preset = preset;
@@ -88,7 +89,14 @@ export class ParticleMode implements Mode {
     this.sync();
   }
 
+  private rename(name: string): void {
+    this.history.record({ rules: this.rules, name: this.name, preset: null }, 'rename');
+    this.name = name;
+    this.app.changed();
+  }
+
   load(s: Specimen & { mode: 'particles' }): void {
+    if (s.look) looks.wear('particles', s.look);
     this.show(s.rules, s.seed, s.name, null);
   }
 
@@ -121,6 +129,8 @@ export class ParticleMode implements Mode {
       num('friction', { label: 'Friction', min: 0.02, max: 0.6, step: 0.01, format: (v) => v.toFixed(2), hint: 'How quickly motion dies away' }),
       num('force', { label: 'Force', min: 0.01, max: 0.3, step: 0.01, format: (v) => v.toFixed(2), hint: 'How strongly feelings turn into motion' }),
     ];
+    const appearance = particleAppearance({ species: () => this.rules.species, trails: true });
+    looks.on('particles', () => (this.fresh = true));
     const world = segmented({
       label: 'Dish size',
       options: WORLDS,
@@ -140,6 +150,7 @@ export class ParticleMode implements Mode {
       more.disabled = r.species >= 6;
       for (const s of sliders) s.set(r[s.key]);
       world.set(`${r.width}x${r.height}`);
+      appearance.sync();
       this.dish.setWorld(r.width, r.height);
       this.app.changed();
     };
@@ -149,12 +160,11 @@ export class ParticleMode implements Mode {
       { class: 'panel-inner' },
       section('Presets', picker.el, button({ icon: 'dna', label: 'Breed two universes', onClick: () => this.breed() })),
       section('Attraction', matrix.el, field('Species', h('div', { class: 'stepper' }, fewer, count, more))),
+      appearance.el,
       section('Physics', sliders.map((s) => s.el), field('Dish size', world.el)),
       section(
-        'Pointer and view',
+        'Pointer',
         field('Drag to', segmented<1 | -1>({ label: 'Drag to', options: [{ value: 1, label: 'Attract' }, { value: -1, label: 'Repel' }], value: 1, onChange: (v) => (this.tool = v) }).el),
-        toggle({ label: 'Leave trails', value: false, onChange: (v) => (this.style.trails = v) }).el,
-        toggle({ label: 'Show species as shapes', value: false, onChange: (v) => { this.style.shapes = v; this.fresh = true; } }).el,
         h('p', { class: 'hint' }, 'Hold Shift while dragging to do the opposite.'),
       ),
     );
@@ -170,7 +180,7 @@ export class ParticleMode implements Mode {
     this.sim.step();
   }
   render(): void {
-    drawParticles(this.dish.ctx, this.sim, this.dish.scale, this.style, this.fresh);
+    drawParticles(this.dish.ctx, this.sim, this.dish.scale, this.fresh, looks.get('particles').trails);
     this.fresh = false;
     drawPointer(this.dish.ctx, this.sim, this.dish.scale);
     this.dish.drawCursor();
@@ -191,7 +201,7 @@ export class ParticleMode implements Mode {
     const before = this.history.undo();
     if (!before) return;
     this.name = before.name;
-    this.preset = PARTICLE_PRESETS.find((p) => p.name === before.name) ?? null;
+    this.preset = PARTICLE_PRESETS.find((p) => p.name === before.preset) ?? null;
     this.sim.setRules(before.rules);
     this.sync();
   }
@@ -199,10 +209,10 @@ export class ParticleMode implements Mode {
     return this.history.size > 0;
   }
   caption() {
-    return { title: this.name, note: this.preset?.about ?? '', meta: `${fmt(this.sim.n)} particles · seed ${this.seed} · step ${fmt(this.sim.steps)}` };
+    return { title: this.name, note: this.preset?.about ?? '', meta: `${fmt(this.sim.n)} particles · seed ${this.seed} · step ${fmt(this.sim.steps)}`, rename: this.preset ? undefined : (name: string) => this.rename(name) };
   }
   specimen(): Specimen {
-    return { mode: 'particles', name: this.name, seed: this.seed, rules: structuredClone(this.rules) };
+    return { mode: 'particles', name: this.name, seed: this.seed, rules: structuredClone(this.rules), look: looks.custom('particles') };
   }
   thumbnail(): string {
     return this.dish.thumbnail();

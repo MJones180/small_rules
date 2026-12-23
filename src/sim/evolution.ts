@@ -42,11 +42,11 @@ export const defaultEvolutionRules = (): EvolutionRules => ({
   food: 170, foodEnergy: 30, mutation: 0.1, hardship: 1, slope: 0.4, founders: 60, width: 960, height: 594,
 });
 
-export const EVOLUTION_PRESETS: Record<string, { about: string; rules: Partial<EvolutionRules> }> = {
-  Meadow: { about: 'Steady food, gentle living.', rules: {} },
-  Desert: { about: 'Scarce, rich meals reward those who can find them.', rules: { food: 32, foodEnergy: 70, hardship: 0.9 } },
-  Bloom: { about: 'Food everywhere. Crowds follow, then hunters.', rules: { food: 260, foodEnergy: 22, founders: 40 } },
-  Divide: { about: 'One rich side, one poor. Raise the wall and wait.', rules: { slope: 1 } },
+export const EVOLUTION_PRESETS: Record<string, { about: string; detail: string; rules: Partial<EvolutionRules> }> = {
+  Meadow: { about: 'Steady food, gentle living.', detail: 'The baseline. 170 pieces of food grow every 100 steps, about two thirds of them on the left. Organisms spend energy to live, move, and sense, and split in two when they have saved enough. Children copy their parent with changes of around 10%. Nobody is told what a good body is: genes that waste energy simply leave fewer copies.', rules: {} },
+  Desert: { about: 'Scarce, rich meals reward those who can find them.', detail: 'Only 32 pieces of food grow every 100 steps, less than a fifth of Meadow, but each holds more than twice the energy. Most of the time is spent searching, so the question is whether seeing farther is worth what it costs. Watch the sense range and population charts. The population stays small, so luck matters more here.', rules: { food: 32, foodEnergy: 70, hardship: 0.9 } },
+  Bloom: { about: 'Food everywhere. Crowds follow, then hunters.', detail: 'Food grows quickly, but each piece holds less energy. Crowds build up, and a crowd is itself a food source: any organism can eat another that is under 72% of its size. That makes being big pay twice, as a hunter and as something too large to hunt. Watch the size chart.', rules: { food: 260, foodEnergy: 22, founders: 40 } },
+  Divide: { about: 'One rich side, one poor. Raise the wall and wait.', detail: 'Three quarters of the food that would land on the right is moved to the left, so the left is seven times richer. With no wall, organisms wander across and their genes stay mixed. Press Raise wall and nobody can cross. Each side adapts to its own conditions, and the gene charts split into two lines.', rules: { slope: 1 } },
 };
 
 export const CAPACITY = 1600;

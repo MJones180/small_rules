@@ -246,9 +246,10 @@ const when = (from: number, state: number, min: number, max: number, to: number,
   from, neighbor: { state, min, max }, to, chance,
 });
 
-export const AUTOMATA_PRESETS: Record<string, { about: string; make: () => AutomataRules }> = {
+export const AUTOMATA_PRESETS: Record<string, { about: string; detail: string; make: () => AutomataRules }> = {
   'Game of Life': {
     about: 'Three neighbors make a birth. Crowds and loneliness kill.',
+    detail: 'Every cell counts the live cells among its 8 neighbors. A dead cell with exactly 3 comes alive. A live cell with 0 or 1 dies of loneliness, and one with 4 or more dies of crowding. There is no chance involved: the starting pattern decides everything. Random soup burns down to still blocks, blinkers that flip back and forth, and gliders that crawl across the grid.',
     make: () => ({
       ...size,
       neighborhood: 8,
@@ -261,6 +262,7 @@ export const AUTOMATA_PRESETS: Record<string, { about: string; make: () => Autom
   },
   "Brian's Brain": {
     about: 'Cells fire, tire, and rest. Nothing ever holds still.',
+    detail: 'An off cell turns on when exactly 2 neighbors are on. An on cell always starts dying on the next step, and a dying cell always switches off. That forced rest stops a cell from firing twice in a row, so activity can only move forward. The result is waves and gliders that collide and make more of themselves.',
     make: () => ({
       ...size,
       neighborhood: 8,
@@ -274,6 +276,7 @@ export const AUTOMATA_PRESETS: Record<string, { about: string; make: () => Autom
   },
   'Forest fire': {
     about: 'Trees fill in slowly until lightning finds them.',
+    detail: 'Empty ground grows a tree 1% of the time. A tree catches fire if any neighbor is burning, or from lightning, which has a 0.01% chance per tree per step. Fire burns out in one step. Slow growth and fast fire keep the forest near a tipping point: most fires are small, but once trees touch all the way across, one strike can clear the grid.',
     make: () => ({
       ...size,
       neighborhood: 8,
@@ -292,6 +295,7 @@ export const AUTOMATA_PRESETS: Record<string, { about: string; make: () => Autom
   },
   'Rock paper scissors': {
     about: 'Each state is eaten by the next. Look for spirals.',
+    detail: 'A cell is taken over when at least 3 of its neighbors are in the state that beats it: paper covers rock, scissors cut paper, rock breaks scissors. No state can win outright, because whatever eats it is itself being chased. Fronts sweep after each other, and wherever all three meet, they wind into a spiral.',
     make: () => ({
       ...size,
       neighborhood: 8,

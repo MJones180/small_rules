@@ -12,8 +12,10 @@ npm run levels     # search for new campaign levels
 ```
 
 - `src/sim` holds the simulations. It is compiled without DOM types, so any browser access is a type error.
+- `src/sim/genetics.ts` is a small genetic algorithm: swimmers whose genomes are lists of directions, scored on reaching food.
 - `src/modes` connects each simulation to a canvas and a control panel.
-- `src/ui` holds shared controls, charts, and drawing. `src/store` holds the gallery and share link validation.
+- `src/ui` holds shared controls, charts, and drawing. `src/store` holds the gallery, appearance settings, and share link validation.
+- `src/explain` is the How it works popup. Its code samples are cut from the source at build time; a test fails if one stops matching.
 - `src/app.ts` is the shell: fixed timestep loop, transport bar, routing, and shortcuts.
 - `scripts/perf.ts`, `scripts/ecology.ts`, and `scripts/daily.ts` check speed, population stability, and daily puzzles. Run them with `npx vite-node`.
 

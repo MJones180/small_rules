@@ -1,5 +1,6 @@
 import { AutomataMode } from './modes/automata';
 import { EvolutionMode } from './modes/evolution';
+import { GeneticsMode } from './modes/genetics';
 import type { App as Services, Mode, ModeId } from './modes/mode';
 import { freshSeed } from './modes/mode';
 import { ParticleMode } from './modes/particles';
@@ -16,6 +17,7 @@ const TABS: { id: ModeId; label: string }[] = [
   { id: 'particles', label: 'Particles' },
   { id: 'automata', label: 'Automata' },
   { id: 'evolution', label: 'Evolution' },
+  { id: 'genetics', label: 'Genetics' },
   { id: 'puzzle', label: 'Puzzles' },
 ];
 const SPEEDS = [0.25, 0.5, 1, 2, 4] as const;
@@ -25,7 +27,7 @@ const THEMES = ['auto', 'light', 'dark'] as const;
 
 const SHORTCUTS: [string, string][] = [
   ['Space', 'Play or pause'], ['.', 'Single step'], ['[ and ]', 'Slower, faster'], ['R', 'Restart with the same seed'], ['N', 'New seed'], ['X', 'Randomize rules'],
-  ['Z', 'Undo rule change'], ['S', 'Save to gallery'], ['L', 'Copy share link'], ['G', 'Open gallery'], ['1 to 4', 'Switch mode'], ['Arrows, Enter', 'Move and press inside a focused dish'],
+  ['Z', 'Undo rule change'], ['S', 'Save to gallery'], ['L', 'Copy share link'], ['G', 'Open gallery'], ['H', 'How it works'], ['1 to 5', 'Switch mode'], ['Arrows, Enter', 'Move and press inside a focused dish'],
 ];
 
 export class App implements Services {
@@ -41,6 +43,8 @@ export class App implements Services {
   private tabbing = false;
 
   private title = h('h1', null);
+  private nameInput = h('input', { type: 'text', class: 'title-input', maxlength: 60, 'aria-label': 'Name of this dish', title: 'Rename', hidden: true, spellcheck: 'false' });
+  private pen = h('button', { type: 'button', class: 'btn quiet icon-only pen', title: 'Rename', 'aria-label': 'Rename', hidden: true, onclick: () => { this.nameInput.focus(); this.nameInput.select(); } }, icon('pen', 16));
   private note = h('p', { class: 'note' });
   private meta = h('p', { class: 'meta' });
   private stage = h('div', { class: 'stage' });
@@ -56,6 +60,7 @@ export class App implements Services {
 
   constructor(root: HTMLElement) {
     this.applyTheme();
+    this.listenForNames();
     root.append(this.layout());
     this.setPlaying(this.playing);
     addEventListener('pointerdown', () => (this.tabbing = false), true);
@@ -106,12 +111,13 @@ export class App implements Services {
         h('span', { class: 'brand' }, h('img', { src: `${import.meta.env.BASE_URL}favicon.svg`, alt: '', width: 24, height: 24 }), 'Petri'),
         h('nav', { 'aria-label': 'Modes' }, [...this.tabs.values()]),
         h('div', { class: 'topbar-end' },
+          button({ icon: 'sigma', label: 'How it works', kind: 'quiet', key: 'H', onClick: () => void this.explain() }),
           button({ icon: 'gallery', label: 'Gallery', kind: 'quiet', key: 'G', onClick: () => this.openGallery() }),
           soundBtn, themeBtn,
           button({ icon: 'help', label: 'Shortcuts', iconOnly: true, kind: 'quiet', key: '?', onClick: () => this.helpBox.open() }),
           panelBtn)),
       h('main', null,
-        h('div', { class: 'heading' }, h('div', null, this.title, this.note), this.meta),
+        h('div', { class: 'heading' }, h('div', { class: 'names' }, h('div', { class: 'name-row' }, this.title, this.nameInput, this.pen), this.note), this.meta),
         this.stage,
         h('div', { class: 'transport', role: 'toolbar', 'aria-label': 'Simulation' },
           h('div', { class: 'group' },
@@ -134,7 +140,7 @@ export class App implements Services {
   private getMode(id: ModeId): Mode {
     let m = this.modes.get(id);
     if (!m) {
-      m = { particles: () => new ParticleMode(this), automata: () => new AutomataMode(this), evolution: () => new EvolutionMode(this), puzzle: () => new PuzzleMode(this) }[id]();
+      m = { particles: () => new ParticleMode(this), automata: () => new AutomataMode(this), evolution: () => new EvolutionMode(this), genetics: () => new GeneticsMode(this), puzzle: () => new PuzzleMode(this) }[id]();
       this.modes.set(id, m);
     }
     return m;
@@ -180,7 +186,8 @@ export class App implements Services {
     const m = this.getMode(s.mode);
     if (s.mode === 'particles') (m as ParticleMode).load(s);
     else if (s.mode === 'automata') (m as AutomataMode).load(s);
-    else (m as EvolutionMode).load(s);
+    else if (s.mode === 'evolution') (m as EvolutionMode).load(s);
+    else (m as GeneticsMode).load(s);
     this.switchTo(s.mode);
   }
 
@@ -198,6 +205,13 @@ export class App implements Services {
   private paintCaption(): void {
     const c = this.mode.caption();
     if (this.title.textContent !== c.title) this.title.textContent = c.title;
+    // Presets have fixed names. Anything else is the player's to name.
+    this.title.hidden = !!c.rename;
+    this.nameInput.hidden = this.pen.hidden = !c.rename;
+    if (document.activeElement !== this.nameInput && this.nameInput.value !== c.title) {
+      this.nameInput.value = c.title;
+      this.nameInput.size = Math.max(4, c.title.length);
+    }
     if (this.note.textContent !== c.note) this.note.textContent = c.note;
     this.meta.textContent = c.meta;
     const savable = this.mode.id !== 'puzzle' || this.mode.specimen() !== null;
@@ -207,6 +221,31 @@ export class App implements Services {
       btn.disabled = !enabled;
     }
     this.saveBtn.title = savable ? 'Save to gallery (S)' : 'Solve the puzzle to save its creature';
+  }
+
+  private listenForNames(): void {
+    const el = this.nameInput;
+    el.addEventListener('input', () => (el.size = Math.max(4, el.value.length)));
+    el.addEventListener('change', () => {
+      const name = el.value.trim();
+      const c = this.mode.caption();
+      if (name && name !== c.title) c.rename?.(name);
+      else el.value = c.title;
+    });
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') el.value = this.mode.caption().title;
+      if (e.key === 'Enter' || e.key === 'Escape') el.blur();
+    });
+  }
+
+  /** The math and the code behind the current screen. Loaded on first use. */
+  private async explain(): Promise<void> {
+    try {
+      const { openExplain } = await import('./explain');
+      openExplain(this.mode.id, (this.getMode('particles') as ParticleMode).rules);
+    } catch {
+      toast('That page could not be loaded. Check your connection and try again.');
+    }
   }
 
   setPlaying(on: boolean): void {
@@ -296,8 +335,8 @@ export class App implements Services {
     };
     const action: Record<string, () => void> = {
       '.': () => this.stepOnce(), '[': () => by(-1), ']': () => by(1), r: () => this.mode.reset(), n: () => this.mode.reset(freshSeed()), x: () => this.mode.randomize(),
-      z: () => this.mode.undo(), s: () => this.saveCurrent(), l: () => this.copyLink(this.mode.link()), g: () => this.openGallery(), '?': () => this.helpBox.open(),
-      1: () => this.switchTo('particles'), 2: () => this.switchTo('automata'), 3: () => this.switchTo('evolution'), 4: () => this.switchTo('puzzle'),
+      z: () => this.mode.undo(), s: () => this.saveCurrent(), l: () => this.copyLink(this.mode.link()), g: () => this.openGallery(), h: () => void this.explain(), '?': () => this.helpBox.open(),
+      1: () => this.switchTo('particles'), 2: () => this.switchTo('automata'), 3: () => this.switchTo('evolution'), 4: () => this.switchTo('genetics'), 5: () => this.switchTo('puzzle'),
     };
     const run = action[e.key.toLowerCase()];
     if (!run) return;

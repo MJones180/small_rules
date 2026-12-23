@@ -1,0 +1,126 @@
+/** How things are drawn. Looks never touch a simulation: the same seed runs the same in any colors. */
+export const SHAPES = ['circle', 'triangle', 'square', 'diamond', 'hexagon', 'star', 'cross', 'ring'] as const;
+export type Shape = (typeof SHAPES)[number];
+export const CELL_SHAPES = ['square', 'tile', 'circle', 'diamond'] as const;
+export type CellShape = (typeof CELL_SHAPES)[number];
+export const BODIES = ['microbe', ...SHAPES] as const;
+export type Body = (typeof BODIES)[number];
+export const SWIMMER_COLORS = ['family', 'score', 'single'] as const;
+
+export interface ParticleLook {
+  /** One entry per possible species, so colors survive adding and removing species. */
+  species: { color: string; shape: Shape }[];
+  background: string;
+  size: number;
+  glow: boolean;
+  trails: boolean;
+}
+export interface AutomataLook {
+  shape: CellShape;
+}
+export interface EvolutionLook {
+  body: Body;
+  low: string;
+  high: string;
+  left: string;
+  right: string;
+  food: string;
+  background: string;
+  size: number;
+}
+export interface GeneticsLook {
+  body: Body;
+  colorBy: (typeof SWIMMER_COLORS)[number];
+  color: string;
+  food: string;
+  wall: string;
+  background: string;
+  size: number;
+  path: boolean;
+}
+export interface Looks {
+  particles: ParticleLook;
+  automata: AutomataLook;
+  evolution: EvolutionLook;
+  genetics: GeneticsLook;
+}
+
+/** Order checked for color vision deficiency on the dish background. */
+const DYES = ['#2f9be6', '#f0644f', '#1fa97c', '#cc950f', '#9a7bf0', '#d9559b'];
+const DARK = '#0c1316';
+const species = (colors: string[], shapes: readonly Shape[] = ['circle']) => colors.map((color, i) => ({ color, shape: shapes[i % shapes.length]! }));
+
+export const DEFAULT_LOOKS: Looks = {
+  particles: { species: species(DYES), background: DARK, size: 1, glow: true, trails: false },
+  automata: { shape: 'square' },
+  evolution: { body: 'microbe', low: '#0a83a8', high: '#e3ee9b', left: '#2f9be6', right: '#cc950f', food: '#8a9a6a', background: DARK, size: 1 },
+  genetics: { body: 'microbe', colorBy: 'family', color: '#7be0b0', food: '#f0c85a', wall: '#7f8f8b', background: DARK, size: 1, path: true },
+};
+
+/** Ready-made starting points for each screen. Each one lists only what it changes. */
+export const STYLES: { [K in keyof Looks]: Record<string, Partial<Looks[K]>> } = {
+  particles: {
+    Dye: { species: species(DYES), background: DARK, glow: true, size: 1 },
+    Shapes: { species: species(DYES, SHAPES), background: DARK, glow: false, size: 1.3 },
+    Ember: { species: species(['#ff6b35', '#ffc145', '#d7263d', '#fff1d0', '#a63a50', '#f79d84']), background: '#170d0b', glow: true, size: 1 },
+    Paper: { species: species(['#1f66b8', '#c2402b', '#14785a', '#8a6100', '#6b4fc4', '#a8326f'], SHAPES), background: '#f4f1e8', glow: false, size: 1.2 },
+  },
+  automata: { Pixels: { shape: 'square' }, Tiles: { shape: 'tile' }, Beads: { shape: 'circle' }, Diamonds: { shape: 'diamond' } },
+  evolution: {
+    Pond: { ...DEFAULT_LOOKS.evolution },
+    Ember: { low: '#a3324a', high: '#ffd98a', food: '#8c6a5a', background: '#170d0b', left: '#ff8a3d', right: '#e8d5b0' },
+    Ink: { low: '#9db0bf', high: '#12324a', food: '#a8a083', background: '#f4f1e8', left: '#1f66b8', right: '#b0541f' },
+  },
+  genetics: {
+    Pond: { ...DEFAULT_LOOKS.genetics },
+    Ember: { colorBy: 'score', color: '#ff8a3d', food: '#fff1d0', wall: '#6b4b43', background: '#170d0b' },
+    Ink: { colorBy: 'score', color: '#1f66b8', food: '#c2402b', wall: '#8d897b', background: '#f4f1e8' },
+  },
+};
+
+export const isColor = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+
+/** Read a look from a link or storage. Anything missing or unsafe falls back to the default. */
+export function checkLook<K extends keyof Looks>(mode: K, input: unknown): Looks[K] {
+  const v = (typeof input === 'object' && input !== null ? input : {}) as Record<string, unknown>;
+  const base = DEFAULT_LOOKS[mode] as unknown as Record<string, unknown>;
+  const allowed: Record<string, readonly unknown[]> = { shape: CELL_SHAPES, body: BODIES, colorBy: SWIMMER_COLORS };
+  const out: Record<string, unknown> = {};
+  for (const [key, fallback] of Object.entries(base)) {
+    const got = v[key];
+    if (key === 'species') {
+      const list = Array.isArray(got) ? got : [];
+      out[key] = DEFAULT_LOOKS.particles.species.map((d, i) => {
+        const s = (list[i] ?? {}) as Partial<typeof d>;
+        return { color: isColor(s.color) ? s.color : d.color, shape: SHAPES.find((x) => x === s.shape) ?? d.shape };
+      });
+    } else if (allowed[key]) out[key] = allowed[key].includes(got) ? got : fallback;
+    else if (typeof fallback === 'number') out[key] = typeof got === 'number' && Number.isFinite(got) ? Math.min(2.5, Math.max(0.5, got)) : fallback;
+    else if (typeof fallback === 'boolean') out[key] = typeof got === 'boolean' ? got : fallback;
+    else out[key] = isColor(got) ? got : fallback;
+  }
+  return out as unknown as Looks[K];
+}
+
+export const sameLook = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/** Hue, chroma-ish spread, and lightness, enough to name a color in plain words. */
+function colorWord(hex: string): string {
+  const known = ['Blue', 'Coral', 'Green', 'Amber', 'Violet', 'Rose'][DYES.indexOf(hex)];
+  if (known) return known;
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
+  const hi = Math.max(r, g, b);
+  const lo = Math.min(r, g, b);
+  const d = hi - lo;
+  if (d < 0.12) return hi > 0.85 ? 'White' : hi < 0.2 ? 'Black' : 'Gray';
+  if (lo > 0.75) return 'Cream';
+  const hue = 60 * (hi === r ? ((g - b) / d + 6) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4);
+  return ([[15, 'Red'], [42, 'Orange'], [68, 'Yellow'], [160, 'Green'], [190, 'Teal'], [250, 'Blue'], [290, 'Violet'], [335, 'Pink'], [361, 'Red']] as const).find(([top]) => hue < top)![1];
+}
+
+/** What to call each species, from how it looks. Look-alikes are told apart by shape, then by number. */
+export function speciesNames(look: ParticleLook): string[] {
+  const words = look.species.map((s) => colorWord(s.color));
+  const full = words.map((w, i) => (words.indexOf(w) === words.lastIndexOf(w) ? w : `${w} ${look.species[i]!.shape}`));
+  return full.map((w, i) => (full.indexOf(w) === full.lastIndexOf(w) ? w : `${words[i]!} ${full.slice(0, i + 1).filter((x) => x === w).length}`));
+}
