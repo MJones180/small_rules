@@ -5,7 +5,7 @@ import type { Moment } from '../sim/watch';
 import { encodeSpecimen, type Specimen } from '../store/codec';
 import { flatAppearance } from '../ui/appearance';
 import { LineChart } from '../ui/chart';
-import { button, field, presets, section, segmented, slider } from '../ui/controls';
+import { button, field, presets, section, segmented, slider, tip } from '../ui/controls';
 import { Dish } from '../ui/dish';
 import { fmt, h, inkOn } from '../ui/dom';
 import { looks } from '../ui/looks';
@@ -142,8 +142,9 @@ export class CreatureMode implements Mode {
       section('Presets', picker.el),
       section('Progress', metric('Generation', out.generation), h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Skip ahead'), h('div', { class: 'row' }, skips)), skipping, chart.el,
         h('div', { class: 'gene-charts tight' }, metric('Best', out.best, '--accent'), metric('Average', out.average, '--ink-3')),
+        tip('One generation is one round: everybody runs, then the best have children.'),
         h('div', { class: 'row' }, raceBtn), raceNote),
-      section('World', field('Score', goal.el), world.map((s) => s.el)),
+      section('World', field('Score', goal.el, 'What the creatures are bred for'), world.map((s) => s.el)),
       section('Breeding', breeding.map((s) => s.el)),
       flatAppearance('creatures', { sizeLabel: 'Joint size', colors: [{ key: 'high', label: 'Pushing' }, { key: 'low', label: 'Pulling' }, { key: 'joint', label: 'Joints' }, { key: 'ground', label: 'Ground' }, { key: 'background', label: 'Sky' }], extra: [h('p', { class: 'hint' }, 'Muscles change color as they beat. A solid joint grips the ground, and a hollow one slides.')] }),
     );

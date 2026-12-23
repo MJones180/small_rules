@@ -72,7 +72,7 @@ export function forceFigure(rules: ParticleRules): HTMLElement {
   return figure(
     h('div', { class: 'figure-bar' }, pick('First species', a, (v) => (a = v)), h('span', null, 'meets'), pick('Second species', b, (v) => (b = v))),
     plot.el, scene.el,
-    slider({ label: 'Distance between them', min: 1, max: rules.reach, step: 1, value: d, format: (v) => `${v} px`, onInput: (v) => { d = v; paint(); } }).el, words);
+    slider({ hint: null, label: 'Distance between them', min: 1, max: rules.reach, step: 1, value: d, format: (v) => `${v} px`, onInput: (v) => { d = v; paint(); } }).el, words);
 }
 
 /** How much work the grid saves, for the dish on screen. */
@@ -127,7 +127,7 @@ export function costFigure(): HTMLElement {
     fill(words, 'This body burns ', h('strong', null, total.toFixed(3)), ' energy per step while heading for food. One 30-energy meal lasts ', h('strong', null, `${fmt(Math.round(30 / total))} steps`), '.');
   };
   paint();
-  const s = (key: 'size' | 'speed' | 'sense', label: string, min: number, max: number, step: number) => slider({ label, min, max, step, value: g[key], format: (v) => String(+v.toFixed(1)), onInput: (v) => { g[key] = v; paint(); } }).el;
+  const s = (key: 'size' | 'speed' | 'sense', label: string, min: number, max: number, step: number) => slider({ hint: null, label, min, max, step, value: g[key], format: (v) => String(+v.toFixed(1)), onInput: (v) => { g[key] = v; paint(); } }).el;
   return figure(bar, key, h('div', { class: 'three' }, s('size', 'Size', 2, 14, 0.5), s('speed', 'Speed', 0.2, 3.5, 0.1), s('sense', 'Sense range', 8, 160, 1)), words);
 }
 
@@ -148,7 +148,7 @@ export function crossoverFigure(): HTMLElement {
     strand('Child', genomeStrip(A.map((v, g) => changed.get(g) ?? (g < cut ? v : B[g]!)), { label: 'Child', marked: (g) => changed.has(g) })));
   paint();
   return figure(strips,
-    slider({ label: 'Cut after gene', min: 0, max: N, step: 1, value: cut, onInput: (v) => { cut = v; paint(); } }).el,
+    slider({ hint: null, label: 'Cut after gene', min: 0, max: N, step: 1, value: cut, onInput: (v) => { cut = v; paint(); } }).el,
     h('div', { class: 'figure-bar' }, button({ icon: 'dice', label: 'Mutate', onClick: () => { changed = new Map(Array.from({ length: 3 }, () => [Math.floor(Math.random() * N), Math.random() * TAU])); paint(); } }), directionKey()));
 }
 

@@ -1,5 +1,5 @@
 import { BODIES, DEFAULT_LOOKS, sameLook, SHAPES, STYLES, type Body, type Looks, type Shape } from '../store/look';
-import { button, field, section, slider, toggle } from './controls';
+import { button, field, section, slider, tip, toggle } from './controls';
 import { fill, h } from './dom';
 import { icon } from './icons';
 import { looks } from './looks';
@@ -35,9 +35,9 @@ export function particleAppearance(o: { species: () => number; trails?: boolean 
   const styles = styleChips('particles');
   const rows = h('div', { class: 'species-rows' });
   const background = colorInput('Background color', '#000000', (v) => looks.change('particles', { background: v }));
-  const size = slider({ label: 'Particle size', min: 0.5, max: 2.5, step: 0.1, value: 1, format: (v) => `${v.toFixed(1)}×`, onInput: (v) => looks.change('particles', { size: v }) });
-  const glow = toggle({ label: 'Glow', value: true, onChange: (v) => looks.change('particles', { glow: v }) });
-  const trails = toggle({ label: 'Leave trails', value: false, onChange: (v) => looks.change('particles', { trails: v }) });
+  const size = slider({ label: 'Particle size', hint: 'Only changes the drawing', min: 0.5, max: 2.5, step: 0.1, value: 1, format: (v) => `${v.toFixed(1)}×`, onInput: (v) => looks.change('particles', { size: v }) });
+  const glow = toggle({ label: 'Glow', hint: 'A soft halo around each particle', value: true, onChange: (v) => looks.change('particles', { glow: v }) });
+  const trails = toggle({ label: 'Leave trails', hint: 'Shows where each particle has just been', value: false, onChange: (v) => looks.change('particles', { trails: v }) });
   let built = '';
   const set = (i: number, patch: Partial<Looks['particles']['species'][number]>) =>
     looks.change('particles', { species: looks.get('particles').species.map((s, k) => (k === i ? { ...s, ...patch } : s)) });
@@ -71,9 +71,9 @@ export function particleAppearance(o: { species: () => number; trails?: boolean 
 }
 
 /** Appearance controls for the screens whose look is a flat list of settings. */
-export function flatAppearance<K extends 'evolution' | 'genetics' | 'creatures'>(mode: K, o: {
+export function flatAppearance<K extends 'evolution' | 'genetics' | 'creatures' | 'flock' | 'sand'>(mode: K, o: {
   colors: { key: string; label: string; /** Settings that must change for this color to show. */ also?: () => Record<string, string> }[];
-  sizeLabel: string;
+  sizeLabel?: string;
   extra?: HTMLElement[];
   onSync?: () => void;
 }): HTMLElement {
@@ -83,7 +83,7 @@ export function flatAppearance<K extends 'evolution' | 'genetics' | 'creatures'>
   const styles = styleChips(mode);
   const bodies = h('div', null);
   const colors = o.colors.map(({ key, label, also }) => ({ key, label, input: colorInput(label, '#000000', (v) => set({ [key]: v, ...also?.() })) }));
-  const size = slider({ label: o.sizeLabel, min: 0.5, max: 2.5, step: 0.1, value: 1, format: (v) => `${v.toFixed(1)}×`, onInput: (v) => set({ size: v }) });
+  const size = o.sizeLabel && slider({ label: o.sizeLabel, hint: 'Only changes the drawing', min: 0.5, max: 2.5, step: 0.1, value: 1, format: (v) => `${v.toFixed(1)}×`, onInput: (v) => set({ size: v }) });
   let body = '';
   const sync = () => {
     const look = get();
@@ -96,12 +96,12 @@ export function flatAppearance<K extends 'evolution' | 'genetics' | 'creatures'>
       }));
     }
     for (const c of colors) c.input.value = look[c.key] as string;
-    size.set(look.size as number);
+    if (size) size.set(look.size as number);
     o.onSync?.();
   };
   looks.on(mode, sync);
   sync();
-  return section('Appearance', styles.el, 'body' in get() && field('Body', bodies), size.el, h('div', { class: 'swatches' }, colors.map((c) => h('label', null, c.input, c.label))), o.extra ?? [], h('div', { class: 'row' }, resetButton(mode)));
+  return section('Appearance', styles.el, 'body' in get() && field('Body', bodies), size && size.el, h('div', { class: 'swatches' }, colors.map((c) => h('label', null, c.input, c.label))), o.extra ?? [], h('div', { class: 'row' }, resetButton(mode)));
 }
 
 /** Three-color gradient for the screens that show amounts. */
@@ -117,7 +117,7 @@ export function fieldAppearance(mode: 'chemistry' | 'lenia' | 'slime'): HTMLElem
   };
   looks.on(mode, sync);
   sync();
-  return section('Appearance', styles.el, h('div', { class: 'legend' }, bar), h('div', { class: 'swatches thirds' }, inputs.map((c) => h('label', null, c.input, c.label))), h('div', { class: 'row' }, resetButton(mode)));
+  return section('Appearance', styles.el, h('div', { class: 'legend' }, bar), h('div', { class: 'swatches thirds' }, inputs.map((c) => h('label', null, c.input, c.label))), tip('Every amount in between is a blend of these.'), h('div', { class: 'row' }, resetButton(mode)));
 }
 
 export function automataAppearance(): { styles: HTMLElement } {

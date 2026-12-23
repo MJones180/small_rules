@@ -1,3 +1,5 @@
+import type { Material } from '../sim/sand';
+
 /** How things are drawn. Looks never touch a simulation: the same seed runs the same in any colors. */
 export const SHAPES = ['circle', 'triangle', 'square', 'diamond', 'hexagon', 'star', 'cross', 'ring'] as const;
 export type Shape = (typeof SHAPES)[number];
@@ -52,7 +54,19 @@ export interface CreatureLook {
   background: string;
   size: number;
 }
+export type SandLook = Record<Exclude<Material, 'air'> | 'background', string> & { grain: boolean };
+export interface FlockLook {
+  body: Body;
+  low: string;
+  high: string;
+  hawk: string;
+  background: string;
+  size: number;
+  trails: boolean;
+}
 export interface Looks {
+  sand: SandLook;
+  flock: FlockLook;
   slime: FieldLook;
   creatures: CreatureLook;
   chemistry: FieldLook;
@@ -75,7 +89,11 @@ const FIELD_STYLES: Record<string, FieldLook> = {
   Paper: { low: '#f4f1e8', middle: '#6f9bb0', high: '#12324a' },
 };
 
+const SAND_COLORS: SandLook = { sand: '#dcb56b', water: '#2f86c9', stone: '#77827f', wood: '#8a5a37', plant: '#4fae5a', fire: '#ff8a2b', oil: '#5b4a63', lava: '#e8442a', steam: '#aebfc6', ice: '#a9dcf2', powder: '#4d5359', spring: '#7be0e6', background: DARK, grain: true };
+
 export const DEFAULT_LOOKS: Looks = {
+  sand: SAND_COLORS,
+  flock: { body: 'triangle', low: '#2f9be6', high: '#f5c06a', hawk: '#f0644f', background: DARK, size: 1, trails: false },
   slime: { low: '#11110c', middle: '#a8861d', high: '#fff3b0' },
   creatures: { low: '#2f9be6', high: '#f0a13c', joint: '#eef4f1', ground: '#24322f', background: DARK, size: 1 },
   chemistry: FIELD_STYLES.Lagoon!,
@@ -93,6 +111,16 @@ export const STYLES: { [K in keyof Looks]: Record<string, Partial<Looks[K]>> } =
     Shapes: { species: species(DYES, SHAPES), background: DARK, glow: false, size: 1.3 },
     Ember: { species: species(['#ff6b35', '#ffc145', '#d7263d', '#fff1d0', '#a63a50', '#f79d84']), background: '#170d0b', glow: true, size: 1 },
     Paper: { species: species(['#1f66b8', '#c2402b', '#14785a', '#8a6100', '#6b4fc4', '#a8326f'], SHAPES), background: '#f4f1e8', glow: false, size: 1.2 },
+  },
+  sand: {
+    Natural: { ...SAND_COLORS },
+    Candy: { sand: '#ffd166', water: '#5ec8f2', stone: '#8d86c9', wood: '#c77d5b', plant: '#5fe0a0', fire: '#ff5d8f', oil: '#7a4fd0', lava: '#ff3864', steam: '#ffe3f1', ice: '#c9f2ff', powder: '#5a5478', spring: '#9bf6ff', background: '#1a1430' },
+    Paper: { sand: '#c9a24a', water: '#1f66b8', stone: '#a9a698', wood: '#7a4c2c', plant: '#2f7d4a', fire: '#e06a1b', oil: '#4a3b57', lava: '#c2402b', steam: '#c3d0d6', ice: '#7fc0dd', powder: '#33383c', spring: '#1ba3ad', background: '#f4f1e8' },
+  },
+  flock: {
+    Dusk: { ...DEFAULT_LOOKS.flock },
+    Ember: { low: '#c9402b', high: '#ffd98a', hawk: '#ffffff', background: '#170d0b' },
+    Paper: { low: '#1f66b8', high: '#12324a', hawk: '#c2402b', background: '#f4f1e8' },
   },
   slime: { Physarum: { low: '#11110c', middle: '#a8861d', high: '#fff3b0' }, ...FIELD_STYLES },
   creatures: {

@@ -3,7 +3,7 @@ import { gallery, type SavedSpecimen } from '../store/storage';
 import { button, dialog, toast } from './controls';
 import { fill, h } from './dom';
 
-const MODE_LABEL = { particles: 'Particles', automata: 'Automata', chemistry: 'Chemistry', lenia: 'Lenia', slime: 'Slime', creatures: 'Creatures', evolution: 'Evolution', genetics: 'Genetics' };
+const MODE_LABEL = { particles: 'Particles', automata: 'Automata', chemistry: 'Chemistry', lenia: 'Lenia', sand: 'Sand', flock: 'Flocks', slime: 'Slime', creatures: 'Creatures', evolution: 'Evolution', genetics: 'Genetics' };
 
 export function createGallery(o: { open: (s: Specimen) => void; copyLink: (s: Specimen) => void }): () => void {
   const box = dialog('Gallery', 'wide');
@@ -33,7 +33,7 @@ export function createGallery(o: { open: (s: Specimen) => void; copyLink: (s: Sp
 
   const paint = () => {
     const all = gallery.all();
-    fill(box.body, all.length ? h('ul', { class: 'cards' }, all.map(card)) : h('div', { class: 'blank' }, h('p', null, 'Nothing collected yet.'), h('p', { class: 'hint' }, 'When a dish does something you like, press Save. It keeps the rules and the seed, so you can grow it again.')));
+    fill(box.body, all.length ? h('ul', { class: 'cards' }, all.map(card)) : h('div', { class: 'blank' }, h('p', null, 'Nothing collected yet.'), h('p', { class: 'hint' }, 'When a dish does something you like, press Save. It keeps the rules and the seed, so you can grow it again from the start.')));
   };
   return () => {
     paint();

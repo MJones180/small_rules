@@ -4,6 +4,14 @@ import { LENIA_PRESETS } from '../src/modes/lenia';
 import { BRAIN_GENES, SENSES, think } from '../src/sim/brain';
 import { ChemistryMap } from '../src/sim/chemistry-map';
 import { CREATURE_PRESETS } from '../src/modes/creatures';
+import { PARTICLE_PRESETS } from '../src/modes/particles';
+import { AUTOMATA_PRESETS } from '../src/sim/automata';
+import { ABOUT } from '../src/modes/about';
+import { GROUPS } from '../src/ui/overview';
+import { FLOCK_PRESETS } from '../src/modes/flock';
+import { SAND_PRESETS } from '../src/modes/sand';
+import { defaultFlockRules, FlockSim } from '../src/sim/flock';
+import { defaultSandRules, M, MATERIALS, SandSim } from '../src/sim/sand';
 import { SLIME_PRESETS } from '../src/modes/slime';
 import { CreatureSim, defaultCreatureRules, SETTLE } from '../src/sim/creatures';
 import { defaultSlimeRules, SlimeSim } from '../src/sim/slime';
@@ -15,7 +23,7 @@ import { defaultLeniaRules, LeniaSim } from '../src/sim/lenia';
 import { ParticleSim } from '../src/sim/particles';
 import { enlarge, LIFETIME, UniverseBreeder } from '../src/sim/universe';
 import { ParticleWatcher } from '../src/sim/watch';
-import { decodePuzzle, decodeSpecimen, encodePuzzle, encodeSpecimen, type Specimen } from '../src/store/codec';
+import { decodePuzzle, decodeSpecimen, encodePuzzle, encodeSpecimen, linkFor, packCells, type Specimen } from '../src/store/codec';
 
 const run = (s: { step(): void }, n: number) => {
   for (let i = 0; i < n; i++) s.step();
@@ -167,6 +175,8 @@ test('the pattern map agrees with itself and lives only in the crescent', () => 
 
 test('new screens and made puzzles travel in links', () => {
   const all: Specimen[] = [
+    { mode: 'flock', name: 'f', seed: 7, rules: defaultFlockRules() },
+    { mode: 'sand', name: 'g', seed: 8, rules: defaultSandRules(), cells: packCells(new SandSim(8).cells, 4) },
     { mode: 'slime', name: 's', seed: 5, rules: defaultSlimeRules() },
     { mode: 'creatures', name: 'w', seed: 6, rules: defaultCreatureRules() },
     { mode: 'chemistry', name: 'a', seed: 1, rules: defaultChemistryRules() },
@@ -186,4 +196,72 @@ test('links from before brains and hunters still open', () => {
   const open = (mode: string, rules: object) => decodeSpecimen(encodeSpecimen({ mode, name: 'old', seed: 1, rules } as unknown as Specimen))?.rules;
   expect(open('genetics', oldGenetics)).toEqual(defaultGeneticsRules());
   expect(open('evolution', oldEvolution)).toEqual(defaultEvolutionRules());
+});
+
+test('sand is never created or destroyed, and settles into even slopes', () => {
+  const sim = new SandSim(5, { ...defaultSandRules(), scene: 'empty' });
+  sim.paint(120, 40, 14, M.sand);
+  const before = sim.count()[M.sand]!;
+  run(sim, 500);
+  expect(before).toBeGreaterThan(100);
+  expect(sim.count()[M.sand]).toBe(before);
+  const { width: w, height: h } = sim.rules;
+  const top = Array.from({ length: w }, (_, x) => {
+    for (let y = 0; y < h; y++) if (sim.cells[y * w + x] !== M.air) return y;
+    return h;
+  });
+  for (let x = 1; x < w; x++) expect(Math.abs(top[x]! - top[x - 1]!)).toBeLessThanOrEqual(1);
+});
+
+test('oil floats on water, and water returns after boiling', () => {
+  const box = new Uint8Array(240 * 148).fill(M.stone);
+  for (let y = 60; y < 100; y++) for (let x = 100; x < 140; x++) box[y * 240 + x] = y < 70 ? M.water : y < 80 ? M.oil : M.air;
+  const sim = new SandSim(1);
+  sim.reset(1, defaultSandRules(), box);
+  run(sim, 900);
+  const depth = (m: number) => {
+    const rows = [...sim.cells].flatMap((c, i) => (c === m ? [Math.floor(i / 240)] : []));
+    return rows.reduce((a, b) => a + b, 0) / rows.length;
+  };
+  expect(depth(M.oil)).toBeLessThan(depth(M.water) - 5);
+  sim.reset(1, defaultSandRules(), box.map((c) => (c === M.water ? M.steam : c === M.oil ? M.air : c)));
+  run(sim, 400);
+  expect(sim.count()[M.water]).toBe(400);
+});
+
+test('the fuse burns through every shelf', () => {
+  const sim = new SandSim(3, { ...defaultSandRules(), scene: 'fuse' });
+  const before = sim.count()[M.powder]!;
+  run(sim, 3000);
+  expect(sim.count()[M.powder]! / before).toBeLessThan(0.1);
+});
+
+test('birds agree when steady and disagree when shaky', () => {
+  const order = (noise: number) => {
+    const sim = new FlockSim(2, { ...defaultFlockRules(), noise });
+    run(sim, 1000);
+    return sim.order();
+  };
+  expect(order(0.05)).toBeGreaterThan(0.9);
+  expect(order(0.7)).toBeLessThan(0.25);
+});
+
+test('every screen is introduced, and introductions point at presets that exist', () => {
+  const list = (p: { name: string }[]) => p.map((x) => x.name);
+  const names: Record<string, string[]> = {
+    particles: list(PARTICLE_PRESETS), flock: list(FLOCK_PRESETS), automata: Object.keys(AUTOMATA_PRESETS), sand: list(SAND_PRESETS), chemistry: list(CHEMISTRY_PRESETS), lenia: list(LENIA_PRESETS),
+    slime: list(SLIME_PRESETS), evolution: Object.keys(EVOLUTION_PRESETS), genetics: Object.keys(GENETICS_PRESETS), creatures: list(CREATURE_PRESETS), puzzle: [],
+  };
+  for (const [mode, a] of Object.entries(ABOUT)) for (const t of a.tries) if (t.preset) expect(names[mode]).toContain(t.preset);
+  expect(GROUPS.flatMap((g) => g.screens).sort()).toEqual(Object.keys(ABOUT).sort());
+});
+
+test('a drawing too detailed for a link is left out, and an impossible one is refused', () => {
+  const noisy = new Uint8Array(240 * 148).map((_, i) => (i * 7919) % MATERIALS.length);
+  const s: Specimen = { mode: 'sand', name: 'n', seed: 1, rules: defaultSandRules(), cells: packCells(noisy, 4) };
+  const { hash, trimmed } = linkFor(s);
+  expect(trimmed).toBe(true);
+  expect(decodeSpecimen(hash.slice(2))).toEqual({ mode: 'sand', name: 'n', seed: 1, rules: defaultSandRules() });
+  const odd = { ...s, cells: packCells(new Uint8Array(240 * 148).fill(15), 4) };
+  expect(decodeSpecimen(encodeSpecimen(odd))).not.toHaveProperty('cells');
 });

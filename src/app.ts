@@ -2,6 +2,8 @@ import { AutomataMode } from './modes/automata';
 import { createChemistry } from './modes/chemistry';
 import { CreatureMode } from './modes/creatures';
 import { createSlime } from './modes/slime';
+import { FlockMode } from './modes/flock';
+import { SandMode } from './modes/sand';
 import { EvolutionMode } from './modes/evolution';
 import { GeneticsMode } from './modes/genetics';
 import type { FieldMode } from './modes/field';
@@ -10,20 +12,24 @@ import type { App as Services, Mode, ModeId, Twin } from './modes/mode';
 import { freshSeed } from './modes/mode';
 import { ParticleMode } from './modes/particles';
 import { isPuzzleKey, PuzzleMode } from './modes/puzzle';
-import { decodePuzzle, decodeSpecimen, encodeSpecimen, type Specimen } from './store/codec';
+import { decodePuzzle, decodeSpecimen, linkFor, type Specimen } from './store/codec';
 import { gallery, storage } from './store/storage';
+import { AboutCard } from './ui/about';
+import { createOverview } from './ui/overview';
 import { button, dialog, segmented, toast } from './ui/controls';
 import { recordClip } from './ui/clip';
 import { fill, fmt, h } from './ui/dom';
 import { createGallery } from './ui/gallery';
 import { LessonGuide } from './ui/lessons';
-import { icon } from './ui/icons';
+import { icon, type IconName } from './ui/icons';
 import { sound } from './ui/sound';
 import { Timeline } from './ui/timeline';
 
 const TABS: { id: ModeId; label: string }[] = [
   { id: 'particles', label: 'Particles' },
+  { id: 'flock', label: 'Flocks' },
   { id: 'automata', label: 'Automata' },
+  { id: 'sand', label: 'Sand' },
   { id: 'chemistry', label: 'Chemistry' },
   { id: 'lenia', label: 'Lenia' },
   { id: 'slime', label: 'Slime' },
@@ -44,7 +50,27 @@ const THEMES = ['auto', 'light', 'dark'] as const;
 
 const SHORTCUTS: [string, string][] = [
   ['Space', 'Play or pause'], ['.', 'Single step'], ['[ and ]', 'Slower, faster'], ['R', 'Restart with the same seed'], ['N', 'New seed'], ['X', 'Randomize rules'],
-  ['Z', 'Undo rule change'], ['S', 'Save to gallery'], ['L', 'Copy share link'], ['G', 'Open gallery'], ['T', 'Lessons'], ['H', 'How it works'], ['1 to 9', 'Switch mode'], ['F', 'Ambient mode'], ['C', 'Compare with a copy'], ['V', 'Record a clip'], ['Arrows, Enter', 'Move and press inside a focused dish'],
+  ['Z', 'Undo rule change'], ['S', 'Save to gallery'], ['L', 'Copy share link'], ['G', 'Open gallery'], ['T', 'Lessons'], ['H', 'How it works'], ['O', 'Overview of every screen'], ['1 to 0, -', 'Switch screen, in tab order'], ['F', 'Ambient mode'], ['C', 'Compare with a copy'], ['V', 'Record a clip'], ['Arrows, Enter', 'Move and press inside a focused dish'],
+];
+
+const UNDER_THE_DISH: [IconName, string, string][] = [
+  ['chevron', 'Timeline', 'Drag it back to an earlier moment, then press Play to go on from there.'],
+  ['split', 'Compare', 'Runs a copy with the old rules beside yours, so you can see what a change did. Nudge changes one thing in the copy by a hair.'],
+  ['captions', 'Live captions', 'Describes what just happened in the dish.'],
+  ['clip', 'Record a clip', 'Saves a short looping video to your downloads.'],
+  ['ambient', 'Ambient mode', 'Fills the screen and moves to a new world every 40 seconds.'],
+  ['reset', 'Restart', 'Goes back to the start with the same seed, so the same rules play out again.'],
+  ['dice', 'New seed', 'Keeps the rules but starts from a different random arrangement.'],
+  ['step', 'Single step', 'Pauses and moves forward one tick.'],
+  ['shuffle', 'Randomize', 'Makes up new rules. Undo brings the old ones back.'],
+  ['save', 'Save', 'Keeps this dish in your gallery, in this browser.'],
+  ['link', 'Share', 'Copies a link that rebuilds this dish for anyone who opens it.'],
+];
+const TOP_RIGHT: [IconName, string, string][] = [
+  ['sigma', 'How it works', 'The math and the real code behind each screen, and a list of words to know.'],
+  ['lesson', 'Lessons', 'Short experiments with a goal.'],
+  ['gallery', 'Gallery', 'Everything you have saved.'],
+  ['soundOn', 'Sound', 'Plays notes when things happen in the dish.'],
 ];
 
 export class App implements Services {
@@ -94,9 +120,14 @@ export class App implements Services {
     },
     won: () => this.chime('win'),
   });
+  private about = new AboutCard({ pick: (name) => { this.mode.pickPreset!(name); this.setPlaying(true); }, explain: () => void this.explain() });
+  private overview = createOverview({ open: (id) => this.switchTo(id), explain: (id) => { this.switchTo(id); void this.explain(); } });
+  private overviewTab = h('button', { type: 'button', onclick: () => this.showOverview() }, 'Overview');
+  /** The dashboard is up, and the dishes behind it are standing still. */
+  private onOverview = false;
   private live = h('p', { class: 'live', role: 'status' });
   private liveSince = -Infinity;
-  private openGallery = createGallery({ open: (s) => this.open(s), copyLink: (s) => this.copyLink(`s=${encodeSpecimen(s)}`) });
+  private openGallery = createGallery({ open: (s) => this.open(s), copyLink: (s) => this.shareSpecimen(s) });
   private saveBox = this.createSaveDialog();
   private helpBox = this.createHelp();
 
@@ -127,7 +158,12 @@ export class App implements Services {
     // Touch screens have no Escape key.
     this.stage.addEventListener('click', () => this.ambient && matchMedia('(pointer: coarse)').matches && this.toggleAmbient());
     addEventListener('hashchange', () => this.route());
-    if (!this.route()) this.switchTo(TABS.find((t) => t.id === storage.get('mode'))?.id ?? 'particles');
+    if (!this.route()) {
+      const last = TABS.find((t) => t.id === storage.get('mode'));
+      this.switchTo(last?.id ?? 'particles');
+      // A first visit starts with the tour of what is here.
+      if (!last) this.showOverview();
+    }
     requestAnimationFrame((t) => {
       this.last = t;
       this.frame(t);
@@ -166,14 +202,14 @@ export class App implements Services {
       'div',
       { class: 'shell' },
       h('header', { class: 'topbar' },
-        h('span', { class: 'brand' }, h('img', { src: `${import.meta.env.BASE_URL}favicon.svg`, alt: '', width: 24, height: 24 }), 'Petri'),
-        h('nav', { 'aria-label': 'Modes' }, [...this.tabs.values()]),
+        h('button', { type: 'button', class: 'brand', title: 'Overview (O)', onclick: () => this.showOverview() }, h('img', { src: `${import.meta.env.BASE_URL}favicon.svg`, alt: '', width: 24, height: 24 }), 'Petri'),
+        h('nav', { 'aria-label': 'Screens' }, this.overviewTab, [...this.tabs.values()]),
         h('div', { class: 'topbar-end' },
           button({ icon: 'sigma', label: 'How it works', kind: 'quiet', key: 'H', onClick: () => void this.explain() }),
           button({ icon: 'lesson', label: 'Lessons', kind: 'quiet', key: 'T', onClick: () => this.guide.open() }),
           button({ icon: 'gallery', label: 'Gallery', kind: 'quiet', key: 'G', onClick: () => this.openGallery() }),
           soundBtn, themeBtn,
-          button({ icon: 'help', label: 'Shortcuts', iconOnly: true, kind: 'quiet', key: '?', onClick: () => this.helpBox.open() }),
+          button({ icon: 'help', label: 'Help', iconOnly: true, kind: 'quiet', key: '?', onClick: () => this.helpBox.open() }),
           panelBtn)),
       h('main', null,
         h('div', { class: 'heading' }, h('div', { class: 'names' }, h('div', { class: 'name-row' }, this.title, this.nameInput, this.pen), this.note), this.meta),
@@ -190,8 +226,9 @@ export class App implements Services {
             button({ icon: 'shuffle', label: 'Randomize', key: 'X', onClick: () => this.mode.randomize() }),
             this.undoBtn,
             this.saveBtn,
-            button({ icon: 'link', label: 'Share', key: 'L', onClick: () => this.copyLink(this.mode.link()) })))),
+            button({ icon: 'link', label: 'Share', key: 'L', onClick: () => this.share() })))),
       this.panel,
+      this.overview,
     );
   }
 
@@ -200,13 +237,27 @@ export class App implements Services {
   private getMode(id: ModeId): Mode {
     let m = this.modes.get(id);
     if (!m) {
-      m = { particles: () => new ParticleMode(this), automata: () => new AutomataMode(this), chemistry: () => createChemistry(this), lenia: () => createLenia(this), slime: () => createSlime(this), creatures: () => new CreatureMode(this), evolution: () => new EvolutionMode(this), genetics: () => new GeneticsMode(this), puzzle: () => new PuzzleMode(this) }[id]();
+      m = { particles: () => new ParticleMode(this), automata: () => new AutomataMode(this), chemistry: () => createChemistry(this), lenia: () => createLenia(this), slime: () => createSlime(this), creatures: () => new CreatureMode(this), flock: () => new FlockMode(this), sand: () => new SandMode(this), evolution: () => new EvolutionMode(this), genetics: () => new GeneticsMode(this), puzzle: () => new PuzzleMode(this) }[id]();
       this.modes.set(id, m);
     }
     return m;
   }
 
+  private showOverview(): void {
+    this.endCompare();
+    this.onOverview = true;
+    document.body.classList.add('on-overview');
+    for (const el of this.tabs.values()) el.removeAttribute('aria-current');
+    this.overviewTab.setAttribute('aria-current', 'page');
+    this.overviewTab.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+    this.overview.scrollTop = 0;
+    scrollTo(0, 0);
+  }
+
   private switchTo(id: ModeId, begin = true): void {
+    this.onOverview = false;
+    document.body.classList.remove('on-overview');
+    this.overviewTab.removeAttribute('aria-current');
     const next = this.getMode(id);
     if (next !== this.mode) this.timeline.clear();
     this.mode = next;
@@ -216,7 +267,8 @@ export class App implements Services {
     this.mode.dishes.at(-1)!.overlay.append(this.live);
     this.say('');
     this.compareBtn.hidden = !this.mode.twin;
-    this.panel.replaceChildren(this.guide.card, this.mode.panel);
+    this.panel.replaceChildren(this.guide.card, this.about.el, this.mode.panel);
+    this.about.show(id);
     this.panel.scrollTop = 0;
     this.owed = 0;
     for (const [key, el] of this.tabs) {
@@ -263,6 +315,8 @@ export class App implements Services {
     else if (s.mode === 'automata') (m as AutomataMode).load(s);
     else if (s.mode === 'evolution') (m as EvolutionMode).load(s);
     else if (s.mode === 'genetics') (m as GeneticsMode).load(s);
+    else if (s.mode === 'flock') (m as FlockMode).load(s);
+    else if (s.mode === 'sand') (m as SandMode).load(s);
     else if (s.mode === 'creatures') (m as CreatureMode).load(s);
     else (m as unknown as FieldMode<{ width: number; height: number }>).load(s);
     this.switchTo(s.mode);
@@ -465,8 +519,18 @@ export class App implements Services {
     navigator.clipboard.writeText(text).then(() => toast(done), () => toast('The browser blocked copying. Allow clipboard access and try again.'));
   }
 
-  private copyLink(hash: string): void {
-    this.copy(`${location.origin}${location.pathname}#${hash}`, 'Link copied');
+  private copyLink(hash: string, done = 'Link copied'): void {
+    this.copy(`${location.origin}${location.pathname}#${hash}`, done);
+  }
+  private shareSpecimen(s: Specimen): void {
+    const { hash, trimmed } = linkFor(s);
+    this.copyLink(hash, trimmed ? 'Link copied without your drawing, which is too detailed to fit. It holds the rules and the seed.' : undefined);
+  }
+  private share(): void {
+    // Puzzles have links of their own.
+    const s = this.mode.id === 'puzzle' ? null : this.mode.specimen();
+    if (s) this.shareSpecimen(s);
+    else this.copyLink(this.mode.link());
   }
 
   save(specimen: Specimen, thumb: string): void {
@@ -500,8 +564,9 @@ export class App implements Services {
   }
 
   private createHelp() {
-    const box = dialog('Keyboard shortcuts', 'small');
-    fill(box.body, h('dl', { class: 'keys' }, SHORTCUTS.map(([k, what]) => h('div', null, h('dt', null, k.split(/( and | to |, )/).map((p, i) => (i % 2 ? p : h('kbd', null, p)))), h('dd', null, what)))));
+    const box = dialog('Help', 'wide help');
+    const list = (items: (readonly [IconName, string, string])[]) => h('ul', { class: 'help-list' }, items.map(([i, name, text]) => h('li', null, icon(i), h('p', null, h('strong', null, name), text))));
+    fill(box.body, h('div', null, h('h3', null, 'Under the dish'), list(UNDER_THE_DISH), h('h3', null, 'At the top right'), list(TOP_RIGHT)), h('div', null, h('h3', null, 'Keyboard shortcuts'), h('dl', { class: 'keys' }, SHORTCUTS.map(([k, what]) => h('div', null, h('dt', null, k.split(/( and | to |, )/).map((p, i) => (i % 2 ? p : h('kbd', null, p)))), h('dd', null, what))))));
     return box;
   }
 
@@ -528,6 +593,7 @@ export class App implements Services {
     }
     const undo = e.key.toLowerCase() === 'z';
     if (e.altKey || ((e.ctrlKey || e.metaKey) && !undo)) return;
+    if (e.key === ' ' && this.onOverview) return;
     if (e.key === ' ') {
       // Space belongs to a control reached by keyboard. After a mouse click it still means play or pause.
       if (el.closest('button, summary, input, a')) {
@@ -545,12 +611,15 @@ export class App implements Services {
     };
     const action: Record<string, () => void> = {
       '.': () => this.stepOnce(), '[': () => by(-1), ']': () => by(1), r: () => this.mode.reset(), n: () => this.mode.reset(freshSeed()), x: () => this.mode.randomize(),
-      z: () => this.mode.undo(), s: () => this.saveCurrent(), l: () => this.copyLink(this.mode.link()), g: () => this.openGallery(), h: () => void this.explain(), '?': () => this.helpBox.open(),
+      z: () => this.mode.undo(), s: () => this.saveCurrent(), l: () => this.share(), g: () => this.openGallery(), h: () => void this.explain(), '?': () => this.helpBox.open(),
       t: () => this.guide.open(), f: () => this.toggleAmbient(), c: () => this.toggleCompare(), v: () => void this.recordClip(),
-      ...Object.fromEntries(TABS.map((t, i) => [i + 1, () => this.switchTo(t.id)])),
+      ...Object.fromEntries(TABS.map((t, i) => ['1234567890-'[i]!, () => this.switchTo(t.id)])),
     };
-    const run = action[e.key.toLowerCase()];
-    if (!run) return;
+    action.o = () => this.showOverview();
+    const key = e.key.toLowerCase();
+    const run = action[key];
+    // With no dish on show, only the keys that lead somewhere work.
+    if (!run || (this.onOverview && !'1234567890-ghto?'.includes(key))) return;
     e.preventDefault();
     run();
   }
@@ -578,6 +647,10 @@ export class App implements Services {
   private frame(now: number): void {
     const dt = Math.min(100, now - this.last) / 1000;
     this.last = now;
+    if (this.onOverview) {
+      requestAnimationFrame((t) => this.frame(t));
+      return;
+    }
     if (this.playing) {
       this.owed += dt * this.mode.rate * this.speed;
       const start = performance.now();

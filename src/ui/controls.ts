@@ -22,6 +22,9 @@ export function button(o: ButtonOptions): HTMLButtonElement {
   );
 }
 
+/** A short explanation. The player can switch all of these off. */
+export const tip = (text: string, tag: 'p' | 'small' = 'p'): HTMLElement => h(tag, { class: 'hint tip' }, text);
+
 export interface Slider {
   el: HTMLElement;
   set(v: number): void;
@@ -34,7 +37,8 @@ export function slider(o: {
   step: number;
   value: number;
   format?: (v: number) => string;
-  hint?: string;
+  /** What it does, in a few plain words. Null only where the text beside it already says so. */
+  hint: string | null;
   onInput: (v: number) => void;
 }): Slider {
   const format = o.format ?? String;
@@ -54,7 +58,7 @@ export function slider(o: {
     show(v);
   };
   set(o.value);
-  return { el: h('label', { class: 'slider', title: o.hint }, h('span', { class: 'slider-label' }, o.label), out, input), set };
+  return { el: h('label', { class: 'slider' }, h('span', { class: 'slider-label' }, o.label), out, input, o.hint && tip(o.hint, 'small')), set };
 }
 
 export interface Segmented<T> {
@@ -83,14 +87,16 @@ export function segmented<T extends string | number>(o: {
   return { el, set };
 }
 
-export function toggle(o: { label: string; value: boolean; onChange: (v: boolean) => void }): { el: HTMLElement; set(v: boolean): void } {
+export function toggle(o: { label: string; value: boolean; hint: string | null; onChange: (v: boolean) => void }): { el: HTMLElement; set(v: boolean): void } {
   const input = h('input', { type: 'checkbox', role: 'switch', onchange: () => o.onChange(input.checked) });
   input.checked = o.value;
-  return { el: h('label', { class: 'toggle' }, h('span', null, o.label), input), set: (v) => (input.checked = v) };
+  return { el: h('label', { class: 'toggle' }, h('span', null, o.label, o.hint && tip(o.hint, 'small')), input), set: (v) => (input.checked = v) };
 }
 
-export const field = (label: string, control: HTMLElement): HTMLElement =>
-  h('div', { class: 'field' }, h('span', { class: 'field-label' }, label), control);
+export const field = (label: string, control: HTMLElement, hint?: string): HTMLElement => {
+  const row = h('div', { class: 'field' }, h('span', { class: 'field-label' }, label), control);
+  return hint ? h('div', { class: 'explained' }, row, tip(hint)) : row;
+};
 
 export function select<T extends string | number>(o: {
   label: string;

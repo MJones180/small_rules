@@ -6,7 +6,7 @@ import { encodeSpecimen, type Specimen } from '../store/codec';
 import type { GeneticsLook } from '../store/look';
 import { flatAppearance } from '../ui/appearance';
 import { LineChart } from '../ui/chart';
-import { button, field, presets, section, segmented, select, slider, toggle } from '../ui/controls';
+import { button, field, presets, section, segmented, select, slider, toggle, tip } from '../ui/controls';
 import { Dish } from '../ui/dish';
 import { fill, fmt, h, inkOn, plural } from '../ui/dom';
 import { BrainView } from '../ui/brain-view';
@@ -190,7 +190,7 @@ export class GeneticsMode implements Mode {
       // For brains the same setting only decides how long they live.
       num('genes', { label: 'Lifetime', min: 10, max: 90, step: 5, hint: 'How long each generation gets to swim' }),
     ];
-    const shuffle = toggle({ label: 'New course every generation', value: this.rules.shuffle, onChange: (v) => this.change({ shuffle: v }, 'shuffle') });
+    const shuffle = toggle({ label: 'New course every generation', hint: 'Rewards swimmers that can handle any course, not just one', value: this.rules.shuffle, onChange: (v) => this.change({ shuffle: v }, 'shuffle') });
     const choice = <K extends 'mind' | 'selection' | 'crossover' | 'yardstick'>(key: K, label: string, options: { value: GeneticsRules[K]; label: string }[]) => {
       const hint = h('p', { class: 'hint' });
       const seg = segmented<GeneticsRules[K]>({ label, options, value: this.rules[key], onChange: (v) => this.change({ [key]: v }, key) });
@@ -217,7 +217,7 @@ export class GeneticsMode implements Mode {
     const clear = button({ icon: 'eraser', label: 'Clear walls', onClick: () => this.change({ walls: [] }, 'clear') });
 
     const by = select<GeneticsLook['colorBy']>({ label: 'Color by', options: [{ value: 'family', label: 'Family' }, { value: 'score', label: 'Score so far' }, { value: 'single', label: 'One color' }], value: 'family', onChange: (v) => looks.change('genetics', { colorBy: v }) });
-    const path = toggle({ label: 'Show last best route', value: true, onChange: (v) => looks.change('genetics', { path: v }) });
+    const path = toggle({ label: 'Show last best route', hint: 'The path of the previous generation’s winner', value: true, onChange: (v) => looks.change('genetics', { path: v }) });
     const appearance = flatAppearance('genetics', {
       sizeLabel: 'Swimmer size',
       colors: [{ key: 'color', label: 'Swimmers', also: (): Record<string, string> => (looks.get('genetics').colorBy === 'family' ? { colorBy: 'single' } : {}) }, { key: 'food', label: 'Food' }, { key: 'wall', label: 'Walls' }, { key: 'background', label: 'Background' }],
@@ -274,7 +274,8 @@ export class GeneticsMode implements Mode {
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Skip ahead'), h('div', { class: 'row' }, skip(1), skip(10), skip(50))),
         scores.el,
         h('div', { class: 'gene-charts tight' }, metric('Best score', facts.best, '--accent'), metric('Average', facts.average, '--ink-3'), metric('Arrived', facts.arrived), metric('Diversity', facts.diversity)),
-        variety.el),
+        variety.el,
+        tip('A score of 50 or less means it never arrived. Diversity is how different the swimmers still are from each other, and at 0% they are all alike.')),
       this.brainSection,
       section('How a swimmer is made', this.made),
       section('The algorithm', choices.map((c) => c.el), sliders.map((s) => s.el)),

@@ -23,7 +23,7 @@ export const createLenia = (app: App): FieldMode<LeniaRules> =>
     extra: (change) => {
       const start = segmented<LeniaStart>({ label: 'Start with', options: [{ value: 'gliders', label: 'Gliders' }, { value: 'soup', label: 'Soup' }], value: 'gliders', onChange: (v) => change({ start: v }, 'start', true) });
       const count = slider({ label: 'How many', min: 1, max: 24, step: 1, value: 3, hint: 'Restarts the dish', onInput: (v) => change({ count: v }, 'count', true) });
-      return { el: h('div', { class: 'section-body flush' }, field('Start with', start.el), count.el), sync: (r) => { start.set(r.start); count.set(r.count); } };
+      return { el: h('div', { class: 'section-body flush' }, field('Start with', start.el, 'Gliders are ready-made swimmers. Soup is random patches'), count.el), sync: (r) => { start.set(r.start); count.set(r.count); } };
     },
     brush: { add: 'Grow', remove: 'Erase', size: 9 },
     random: (r, pick) => {

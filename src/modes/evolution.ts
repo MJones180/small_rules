@@ -5,7 +5,7 @@ import { encodeSpecimen, type Specimen } from '../store/codec';
 import { inkOn } from '../ui/dom';
 import { LineChart } from '../ui/chart';
 import { flatAppearance } from '../ui/appearance';
-import { button, field, presets, section, select, slider } from '../ui/controls';
+import { button, field, presets, section, select, slider, tip } from '../ui/controls';
 import { Dish } from '../ui/dish';
 import { fill, fmt, h, plural } from '../ui/dom';
 import { looks } from '../ui/looks';
@@ -260,12 +260,12 @@ export class EvolutionMode implements Mode {
       'div',
       { class: 'panel-inner' },
       section('Presets', picker.el),
-      section('World events', h('div', { class: 'row events' }, famine, boom, wall), eventNote),
-      section('Population', field('Color by', color), legendEl, h('div', { class: 'metric' }, h('span', null, 'Alive'), popNow), popChart.el),
-      section('Family tree', this.tree.el),
+      section('World events', h('div', { class: 'row events' }, famine, boom, wall), eventNote, tip('Famine cuts food for a while. Food boom adds more. The wall splits the world so the two halves evolve apart.')),
+      section('Population', field('Color by', color), legendEl, h('div', { class: 'metric' }, h('span', null, 'Alive'), popNow), popChart.el, tip('How many organisms are alive, over time.')),
+      section('Family tree', tip('Time runs from left to right. Each line is a species, thicker when it has more members, and a branch is a new species splitting off.'), this.tree.el),
       section('You’re in it', this.lifeBox),
       this.inspectorSection,
-      section('Average genes', sideKey, h('div', { class: 'gene-charts' }, genes.map(({ g, now, chart }) => h('div', null, h('div', { class: 'metric' }, h('span', null, GENE_INFO[g].label), now), chart.el)))),
+      section('Average genes', tip('Each chart follows one gene, averaged over everyone alive. A steady climb or fall is evolution in action.'), sideKey, h('div', { class: 'gene-charts' }, genes.map(({ g, now, chart }) => h('div', null, h('div', { class: 'metric' }, h('span', null, GENE_INFO[g].label), now), chart.el)))),
       appearance,
       section('Environment', sliders.map((s) => s.el)),
     );

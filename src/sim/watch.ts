@@ -125,7 +125,7 @@ export class EvolutionWatcher {
     const n = sim.n;
     if (n === 0 && this.mark > 0) out.push({ text: 'Everyone is gone.' });
     else if (n < this.mark * 0.6) out.push({ text: `The population is crashing: ${this.mark} to ${n}.` });
-    else if (n > this.mark * 1.6 && n > 40) out.push({ text: `The population is booming: ${this.mark} to ${n}.` });
+    else if (this.mark > 0 && n > this.mark * 1.6 && n > 40) out.push({ text: `The population is booming: ${this.mark} to ${n}.` });
     if (sim.rules.hunters) {
       const h = this.countHunters(sim);
       if (h < 8 && this.hunters >= 8) out.push({ text: `Hunters are nearly gone. Only ${h} left.` });

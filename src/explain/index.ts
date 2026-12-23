@@ -4,6 +4,8 @@ import automataSource from '../sim/automata.ts?raw';
 import brainSource from '../sim/brain.ts?raw';
 import creaturesSource from '../sim/creatures.ts?raw';
 import slimeSource from '../sim/slime.ts?raw';
+import flockSource from '../sim/flock.ts?raw';
+import sandSource from '../sim/sand.ts?raw';
 import chemistrySource from '../sim/chemistry.ts?raw';
 import leniaSource from '../sim/lenia.ts?raw';
 import universeSource from '../sim/universe.ts?raw';
@@ -21,7 +23,7 @@ import { cases, frac, gap, math, root, row, sub, sum, sup } from './math';
 import { cutSource, SNIPPETS, type SnippetId } from './snippets';
 
 const SOURCES: Record<string, string> = {
-  'src/sim/creatures.ts': creaturesSource, 'src/sim/slime.ts': slimeSource, 'src/sim/brain.ts': brainSource, 'src/sim/chemistry.ts': chemistrySource, 'src/sim/lenia.ts': leniaSource, 'src/sim/universe.ts': universeSource,
+  'src/sim/flock.ts': flockSource, 'src/sim/sand.ts': sandSource, 'src/sim/creatures.ts': creaturesSource, 'src/sim/slime.ts': slimeSource, 'src/sim/brain.ts': brainSource, 'src/sim/chemistry.ts': chemistrySource, 'src/sim/lenia.ts': leniaSource, 'src/sim/universe.ts': universeSource,
   'src/sim/particles.ts': particlesSource, 'src/sim/grid.ts': gridSource, 'src/sim/automata.ts': automataSource, 'src/sim/evolution.ts': evolutionSource,
   'src/sim/genetics.ts': geneticsSource, 'src/sim/fingerprint.ts': fingerprintSource, 'src/sim/rng.ts': rngSource, 'src/app.ts': appSource,
 };
@@ -43,7 +45,7 @@ function code(id: SnippetId): HTMLElement {
   return h('figure', { class: 'code' }, h('figcaption', null, file), h('pre', { tabindex: 0 }, body));
 }
 
-type Topic = ModeId | 'design';
+type Topic = ModeId | 'design' | 'words';
 const TOPICS: { id: Topic; label: string; build: (rules: ParticleRules) => (Node | string)[] }[] = [
   {
     id: 'particles', label: 'Particles',
@@ -76,6 +78,30 @@ const TOPICS: { id: Topic; label: string; build: (rules: ParticleRules) => (Node
     ],
   },
   {
+    id: 'flock', label: 'Flocks',
+    build: () => [
+      p('Craig Reynolds wrote this model in 1986 and called its birds “boids”. His insight was that a flock needs no plan: three habits per bird are enough.'),
+      h3('The three rules'),
+      p('Each step, a bird looks at the neighbors within its sight. It cannot see those directly behind it. From them it works out three pushes.'),
+      h('ul', { class: 'bullets' },
+        h('li', null, h('strong', null, 'Spacing: '), 'away from anyone too close, harder the closer they are.'),
+        h('li', null, h('strong', null, 'Matching: '), 'toward the average velocity of the neighbors.'),
+        h('li', null, h('strong', null, 'Togetherness: '), 'toward the average position of the neighbors.')),
+      code('flock'),
+      p('The three are weighted by their sliders and added up:'),
+      formula('push', '=', sub('w', '1'), gap(), sum('too close'), gap(), 'away', '+', sub('w', '2'), '(', 'mean velocity', '−', 'v', ')', '+', sub('w', '3'), '(', 'mean position', '−', 'x', ')'),
+      code('steer'),
+      p('A random wobble turns the result a little, and the bird eases back to its cruising speed. All birds decide first and only then move, so nobody gets to react early.'),
+      h3('Measuring agreement'),
+      p('Give each bird an arrow of length 1 in the direction it flies, and average them all. Arrows that agree average to length 1. Arrows that point everywhere cancel out.'),
+      formula('agreement', '=', '|', frac('1', 'n'), sum('birds'), gap(), frac('v', row('|', 'v', '|')), '|'),
+      h3('The tipping point'),
+      p('You might expect agreement to fade gradually as birds wobble more. It does not. In our tests, a wobble of 3° ended near 100% agreement, 23° swung between about 5% and 60%, and 40° stayed under 10%. Sudden changes like this are called phase transitions, and freezing water is one too.'),
+      h3('How real birds differ'),
+      p('Studies of starlings over Rome found that each bird follows its nearest six or seven neighbors, however far away they are. The birds here follow everyone within a fixed distance, which is simpler and looks much the same.'),
+    ],
+  },
+  {
     id: 'automata', label: 'Automata',
     build: () => [
       p('A cellular automaton is a grid where every cell is in one of a few states. Each step, every cell looks at its neighbors and decides what to be next.'),
@@ -90,6 +116,29 @@ const TOPICS: { id: Topic; label: string; build: (rules: ParticleRules) => (Node
       h3('A small trick'),
       p('Counting six states separately for every cell would be slow. Instead all the counts live in a single number, four binary digits per state. Adding a neighbor adds 1 in the right place, and one shift reads any count back out.'),
       code('automataStep'),
+    ],
+  },
+  {
+    id: 'sand', label: 'Sand',
+    build: () => [
+      p('The tray is a grid, and each cell holds one material or air. On the Automata screen a cell changes its own state. Here, grains mostly trade places, so nothing is copied or lost as it moves.'),
+      h3('Falling'),
+      p('A loose grain looks at the cell below. If that holds something lighter, they swap. If not, it tries the two diagonals. That is the whole rule, and it is enough to make dunes and slopes.'),
+      code('fall'),
+      p('“Lighter” is what sorts materials. Oil is lighter than water and water is lighter than sand, so a mix settles into layers.'),
+      h3('Flowing'),
+      p('A liquid that cannot fall runs sideways, up to 5 cells per step, until it finds a drop. Lava runs 1 cell and moves only a quarter of the time, which is all that makes it look thick.'),
+      h3('Burning'),
+      p('Fire and lava check the four cells they touch. Each kind of fuel has its own chance of catching per step.'),
+      h('ul', { class: 'bullets' }, h('li', null, 'Gunpowder: 60%'), h('li', null, 'Oil: 12%'), h('li', null, 'Plants: 8%'), h('li', null, 'Wood: 2.2%')),
+      code('heat'),
+      p('A flame lasts 25 to 59 steps. If a piece of fuel has chance ', h('em', null, 'p'), ' per step, the chance that it lights before the flame dies is:'),
+      formula('1', '−', sup(row('(', '1', '−', 'p', ')'), 'steps')),
+      p('For wood that is about 60% per neighbor, near the edge between a fire that spreads and one that fizzles. That is why the same house may burn down or survive.'),
+      h3('Water goes around'),
+      p('Boiled water becomes steam, which rises, cools, and falls again as water. Plants are different: they turn water into more plant for good.'),
+      h3('Order matters'),
+      p('Cells are updated in place, from the bottom row up, so a falling column moves together. Each row is swept left to right or right to left at random. A fixed direction would make piles lean.'),
     ],
   },
   {
@@ -231,6 +280,31 @@ const TOPICS: { id: Topic; label: string; build: (rules: ParticleRules) => (Node
       formula('D', '=', '0.45', sub('D', 'spacing'), '+', '0.35', sub('D', 'motion'), '+', '0.20', sub('D', 'clumps'), '\u2003', 'match', '=', '100', sup('e', row('−', '1.1', 'D'))),
       p('An identical dish would score 100, and every bit of difference costs a share of what is left. The line is 85 because, in testing, the correct rules reached it in at least 98% of runs and random rules never did.'),
       code('compare'),
+    ],
+  },
+  {
+    id: 'words', label: 'Words to know',
+    build: () => [
+      p('The terms used around the app, in plain language.'),
+      h('dl', { class: 'terms' },
+        h('div', null, h('dt', null, 'Emergence'), h('dd', null, 'Order that appears from many small parts following simple rules, with nobody in charge. It is what this whole app is about.')),
+        h('div', null, h('dt', null, 'Seed'), h('dd', null, 'The number that decides every random choice. The same rules with the same seed always play out the same way. A new seed gives the same rules a different start.')),
+        h('div', null, h('dt', null, 'Step'), h('dd', null, 'One tick of the clock, in which everything in the dish is updated once. Speed changes how many steps run each second, not what happens in them.')),
+        h('div', null, h('dt', null, 'Preset'), h('dd', null, 'A ready-made set of rules worth looking at. Change anything and it becomes your own, and you can name it.')),
+        h('div', null, h('dt', null, 'Species'), h('dd', null, 'In Particles, everyone of one color, who all follow the same feelings. In Evolution, a family whose genes have drifted far enough from the rest.')),
+        h('div', null, h('dt', null, 'Cellular automaton'), h('dd', null, 'A grid of cells that each change by looking at their neighbors. Automata, Sand, and Lenia are all kinds of this.')),
+        h('div', null, h('dt', null, 'Gene and genome'), h('dd', null, 'A gene is one number that is passed on, such as a body’s size. The genome is the full list.')),
+        h('div', null, h('dt', null, 'Fitness'), h('dd', null, 'The score a genetic algorithm gives to each attempt. Evolution has no such score: whoever survives, survives.')),
+        h('div', null, h('dt', null, 'Generation'), h('dd', null, 'One full round of trying, scoring, and breeding.')),
+        h('div', null, h('dt', null, 'Selection'), h('dd', null, 'Choosing who gets to have children. The better the score, the better the odds.')),
+        h('div', null, h('dt', null, 'Crossover'), h('dd', null, 'Building a child out of two parents’ genes.')),
+        h('div', null, h('dt', null, 'Mutation'), h('dd', null, 'A small random change made when a gene is copied. It is the only source of anything truly new.')),
+        h('div', null, h('dt', null, 'Elites'), h('dd', null, 'The best few, copied into the next generation without any change so that they cannot be lost.')),
+        h('div', null, h('dt', null, 'Diversity'), h('dd', null, 'How different the members of a population still are. Without it, there is nothing left to select.')),
+        h('div', null, h('dt', null, 'Local optimum'), h('dd', null, 'A solution that beats everything close to it, yet is not the best. Breeding gets stuck there, because every small change looks worse.')),
+        h('div', null, h('dt', null, 'Chaos'), h('dd', null, 'When tiny differences grow until two futures have nothing in common. The rules can be exact and the result still impossible to predict.')),
+        h('div', null, h('dt', null, 'Tipping point'), h('dd', null, 'A setting where a small push changes the whole picture, such as the moment a swarm becomes a flock.')),
+      ),
     ],
   },
   {

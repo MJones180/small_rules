@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest';
 import { AUTOMATA_PRESETS, AutomataSim } from '../src/sim/automata';
 import { CreatureSim } from '../src/sim/creatures';
+import { FlockSim, defaultFlockRules } from '../src/sim/flock';
+import { defaultSandRules, SandSim } from '../src/sim/sand';
 import { SlimeSim } from '../src/sim/slime';
 import { ChemistrySim } from '../src/sim/chemistry';
 import { defaultEvolutionRules, EvolutionSim } from '../src/sim/evolution';
@@ -18,6 +20,8 @@ const cases: [string, () => Rewindable, number][] = [
   ['particles', () => new ParticleSim(3), 200],
   ['automata', () => new AutomataSim(3, AUTOMATA_PRESETS['Forest fire']!.make()), 80],
   ['chemistry', () => new ChemistrySim(3), 40],
+  ['flock', () => new FlockSim(3, { ...defaultFlockRules(), hawks: 2 }), 150],
+  ['sand', () => new SandSim(3, { ...defaultSandRules(), scene: 'volcano', rain: 0.4, wind: 0.5 }), 200],
   ['slime', () => new SlimeSim(3), 60],
   ['creatures', () => new CreatureSim(3), 700],
   ['lenia', () => new LeniaSim(3), 60],

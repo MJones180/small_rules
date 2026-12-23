@@ -1,10 +1,10 @@
 import { AUTOMATA_PRESETS, AutomataSim, randomRules, type AutomataRules, type CellRule } from '../sim/automata';
 import { specimenName } from '../sim/names';
 import { Rng } from '../sim/rng';
-import { encodeSpecimen, MAX_LINK, packCells, unpackCells, type Specimen } from '../store/codec';
+import { linkFor, packCells, unpackCells, type Specimen } from '../store/codec';
 import { LineChart } from '../ui/chart';
 import { automataAppearance } from '../ui/appearance';
-import { button, field, presets, section, segmented, select, slider } from '../ui/controls';
+import { button, field, presets, section, segmented, select, slider, tip } from '../ui/controls';
 import { Dish, type DishPress } from '../ui/dish';
 import { fill, fmt, h, plural } from '../ui/dom';
 import { icon } from '../ui/icons';
@@ -262,8 +262,9 @@ export class AutomataMode implements Mode {
         'States',
         this.stateList,
         h('div', { class: 'row' }, addState),
-        field('Tool', tool.el),
-        slider({ label: 'Brush size', min: 0, max: 8, step: 1, value: this.radius, format: (v) => String(v * 2 + 1), onInput: (v) => (this.radius = v) }).el,
+        tip('The brush paints with the state you select here. The percentage is its share of the grid.'),
+        field('Tool', tool.el, 'Paint draws in the dish. Inspect tells you what a cell will do next, and why.'),
+        slider({ label: 'Brush size', min: 0, max: 8, step: 1, value: this.radius, hint: 'Width of the brush, in cells', format: (v) => String(v * 2 + 1), onInput: (v) => (this.radius = v) }).el,
         h(
           'div',
           { class: 'row' },
@@ -279,7 +280,7 @@ export class AutomataMode implements Mode {
           }),
         ),
       ),
-      section('Rules', h('p', { class: 'hint' }, 'Checked from the top. The first one that matches and wins its roll applies.'), this.ruleList, h('div', { class: 'row' }, addRule), field('Neighbors', hood.el), field('Grid', size.el)),
+      section('Rules', h('p', { class: 'hint' }, 'Each cell checks these from the top and follows the first one that fits. If none fits, it stays as it is. A percentage means the rule only sometimes applies.'), this.ruleList, h('div', { class: 'row' }, addRule), field('Neighbors', hood.el, '8 counts the diagonals. 4 counts only up, down, left, and right.'), field('Grid', size.el, 'A finer grid has more, smaller cells.')),
       section(
         'Appearance',
         automataAppearance().styles,
@@ -287,7 +288,7 @@ export class AutomataMode implements Mode {
           h('button', { type: 'button', class: 'palette', title: name, 'aria-label': `${name} colors`, onclick: () => this.change({ ...this.rules, states: this.rules.states.map((s, i) => ({ ...s, color: colors[i]! })) }, `color set ${name}`) }, colors.slice(0, 4).map((c) => h('i', { style: `background:${c}` })))))),
         h('p', { class: 'hint' }, 'Click the square beside a state above to pick its exact color.'),
       ),
-      section('Population', this.chart.el),
+      section('Population', this.chart.el, tip('How many cells are in each state over time, in that state’s color.')),
     );
   }
 
@@ -639,10 +640,7 @@ export class AutomataMode implements Mode {
     return this.dish.thumbnail();
   }
   link(): string {
-    const full = encodeSpecimen(this.specimen());
-    if (full.length <= MAX_LINK) return `s=${full}`;
-    // Very busy hand-painted patterns do not fit in a URL. Share the rules and seed.
-    return `s=${encodeSpecimen({ mode: 'automata', name: this.name, seed: this.seed, rules: this.rules })}`;
+    return linkFor(this.specimen()).hash;
   }
 }
 

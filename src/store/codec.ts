@@ -1,6 +1,8 @@
 import { AUTOMATA_LIMITS, type AutomataRules, type CellRule } from '../sim/automata';
 import { CHEMISTRY_LIMITS, type ChemistryRules } from '../sim/chemistry';
 import { CREATURE_LIMITS, type CreatureRules } from '../sim/creatures';
+import { FLOCK_LIMITS, type FlockRules } from '../sim/flock';
+import { MATERIALS, SAND_LIMITS, SAND_SCENES, type SandRules } from '../sim/sand';
 import { SLIME_LIMITS, type SlimeRules } from '../sim/slime';
 import { EVOLUTION_LIMITS, type EvolutionRules } from '../sim/evolution';
 import { GENETICS_LIMITS, type GeneticsRules } from '../sim/genetics';
@@ -18,6 +20,8 @@ export type Specimen = { name: string; seed: number } & (
   | { mode: 'chemistry'; rules: ChemistryRules; look?: Looks['chemistry'] }
   | { mode: 'slime'; rules: SlimeRules; look?: Looks['slime'] }
   | { mode: 'creatures'; rules: CreatureRules; look?: Looks['creatures'] }
+  | { mode: 'sand'; rules: SandRules; cells?: string; look?: Looks['sand'] }
+  | { mode: 'flock'; rules: FlockRules; look?: Looks['flock'] }
   | { mode: 'lenia'; rules: LeniaRules; look?: Looks['lenia'] }
 );
 export type LabMode = Specimen['mode'];
@@ -140,6 +144,21 @@ export function checkSlime(input: unknown): SlimeRules {
   };
 }
 
+export function checkSand(input: unknown): SandRules {
+  const v = dict(input);
+  const L = SAND_LIMITS;
+  return { scene: oneOf(v.scene, SAND_SCENES), wind: num(v.wind, L.wind), rain: num(v.rain, L.rain), burn: num(v.burn, L.burn), growth: num(v.growth, L.growth), width: num(v.width, L.width, true), height: num(v.height, L.height, true) };
+}
+
+export function checkFlock(input: unknown): FlockRules {
+  const v = dict(input);
+  const L = FLOCK_LIMITS;
+  return {
+    count: num(v.count, L.count, true), sight: num(v.sight, L.sight), space: num(v.space, L.space), separate: num(v.separate, L.separate), align: num(v.align, L.align), cohere: num(v.cohere, L.cohere),
+    noise: num(v.noise, L.noise), speed: num(v.speed, L.speed), hawks: num(v.hawks, L.hawks, true), width: num(v.width, L.width, true), height: num(v.height, L.height, true),
+  };
+}
+
 export function checkCreatures(input: unknown): CreatureRules {
   const v = dict(input);
   const L = CREATURE_LIMITS;
@@ -193,6 +212,14 @@ export function checkSpecimen(input: unknown): Specimen {
       return { ...base, mode: 'chemistry', rules: checkChemistry(v.rules), ...look('chemistry') };
     case 'lenia':
       return { ...base, mode: 'lenia', rules: checkLenia(v.rules), ...look('lenia') };
+    case 'flock':
+      return { ...base, mode: 'flock', rules: checkFlock(v.rules), ...look('flock') };
+    case 'sand': {
+      const rules = checkSand(v.rules);
+      const out: Specimen = { ...base, mode: 'sand', rules, ...look('sand') };
+      if (typeof v.cells === 'string' && unpackCells(v.cells, rules.width * rules.height, 4)?.every((c) => c < MATERIALS.length)) out.cells = v.cells;
+      return out;
+    }
     case 'slime':
       return { ...base, mode: 'slime', rules: checkSlime(v.rules), ...look('slime') };
     case 'creatures':
@@ -218,6 +245,14 @@ export function encodeSpecimen(s: Specimen): string {
   return toUrl(btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join('')));
 }
 
+/** The part of a link after the #. A painted picture that is too detailed for a link is left out, and `trimmed` says so. */
+export function linkFor(s: Specimen): { hash: string; trimmed: boolean } {
+  const full = encodeSpecimen(s);
+  if (full.length <= MAX_LINK || !('cells' in s)) return { hash: `s=${full}`, trimmed: false };
+  const { cells: _, ...rest } = s;
+  return { hash: `s=${encodeSpecimen(rest as Specimen)}`, trimmed: true };
+}
+
 /** Returns null for anything malformed, oversized, or out of bounds. */
 export function decodeSpecimen(code: string): Specimen | null {
   if (code.length > MAX_LINK) return null;
@@ -229,28 +264,29 @@ export function decodeSpecimen(code: string): Specimen | null {
   }
 }
 
-/** Run-length encoding: 3 bits of state, 5 bits of run length. */
-export function packCells(cells: Uint8Array): string {
+/** Run-length encoding, one byte per run: `bits` for the state and the rest for the length. */
+export function packCells(cells: Uint8Array, bits = 3): string {
+  const longest = 1 << (8 - bits);
   let out = '';
   for (let i = 0; i < cells.length; ) {
     let run = 1;
-    while (run < 32 && cells[i + run] === cells[i]) run++;
-    out += String.fromCharCode((cells[i]! << 5) | (run - 1));
+    while (run < longest && cells[i + run] === cells[i]) run++;
+    out += String.fromCharCode((cells[i]! << (8 - bits)) | (run - 1));
     i += run;
   }
   return toUrl(btoa(out));
 }
 
-export function unpackCells(code: string, size: number): Uint8Array | null {
+export function unpackCells(code: string, size: number, bits = 3): Uint8Array | null {
   try {
     const raw = atob(fromUrl(code));
     const cells = new Uint8Array(size);
     let at = 0;
     for (let i = 0; i < raw.length; i++) {
       const byte = raw.charCodeAt(i);
-      const run = (byte & 31) + 1;
+      const run = (byte & ((1 << (8 - bits)) - 1)) + 1;
       if (at + run > size) return null;
-      cells.fill(byte >> 5, at, at + run);
+      cells.fill(byte >> (8 - bits), at, at + run);
       at += run;
     }
     return at === size ? cells : null;

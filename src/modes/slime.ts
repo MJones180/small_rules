@@ -26,7 +26,7 @@ export const createSlime = (app: App): FieldMode<SlimeRules> =>
     extra: (change) => {
       const start = segmented<SlimeStart>({ label: 'Start as', options: [{ value: 'scatter', label: 'Scattered' }, { value: 'disc', label: 'One blob' }], value: 'scatter', onChange: (v) => change({ start: v }, 'start', true) });
       const food = slider({ label: 'Food at the start', min: 0, max: 30, step: 1, value: 0, hint: 'Restarts the dish', onInput: (v) => change({ food: v }, 'food', true) });
-      return { el: h('div', { class: 'section-body flush' }, field('Start as', start.el), food.el), sync: (r) => { start.set(r.start); food.set(r.food); } };
+      return { el: h('div', { class: 'section-body flush' }, field('Start as', start.el, 'Where the crawlers begin'), food.el), sync: (r) => { start.set(r.start); food.set(r.food); } };
     },
     brush: { add: 'Food', remove: 'Erase', size: 3 },
     random: (_, pick) => ({ spread: Math.round(pick(15, 70)), reach: Math.round(pick(6, 20)), turn: Math.round(pick(15, 60)), speed: +pick(0.8, 2).toFixed(1), fade: +pick(0.05, 0.16).toFixed(2), crawlers: Math.round(pick(12, 30)) * 500, food: Math.random() < 0.5 ? 0 : Math.round(pick(4, 14)) }),

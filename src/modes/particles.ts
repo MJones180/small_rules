@@ -3,7 +3,7 @@ import { chaseMatrix, defaultParticleRules, ParticleSim, randomMatrix, resizeMat
 import { Rng } from '../sim/rng';
 import { encodeSpecimen, type Specimen } from '../store/codec';
 import { particleAppearance } from '../ui/appearance';
-import { button, field, presets, section, segmented, slider } from '../ui/controls';
+import { button, field, presets, section, segmented, slider, tip } from '../ui/controls';
 import { Dish } from '../ui/dish';
 import { fmt, h } from '../ui/dom';
 import { looks } from '../ui/looks';
@@ -166,9 +166,9 @@ export class ParticleMode implements Mode {
       'div',
       { class: 'panel-inner' },
       section('Presets', picker.el, h('div', { class: 'row' }, button({ icon: 'goal', label: 'Evolve a universe', onClick: () => openUniverse((rules, seed) => this.show(rules, seed, specimenName(seed), null)) }), button({ icon: 'dna', label: 'Breed two', onClick: () => this.breed() }))),
-      section('Attraction', matrix.el, field('Species', h('div', { class: 'stepper' }, fewer, count, more))),
+      section('Attraction', tip('Pick a square, then drag it up or down or use the slider. The two directions are separate: A can chase B while B runs away.'), matrix.el, field('Species', h('div', { class: 'stepper' }, fewer, count, more), 'How many kinds of particle there are')),
       appearance.el,
-      section('Physics', sliders.map((s) => s.el), field('Dish size', world.el)),
+      section('Physics', sliders.map((s) => s.el), field('Dish size', world.el, 'A larger dish gives everyone more room')),
       section(
         'Pointer',
         field('Drag to', segmented<1 | -1>({ label: 'Drag to', options: [{ value: 1, label: 'Attract' }, { value: -1, label: 'Repel' }], value: 1, onChange: (v) => (this.tool = v) }).el),
