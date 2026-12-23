@@ -1,0 +1,6 @@
+{
+  // Compiles the simulation folder without DOM types, so any DOM access is a build error.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023"], "types": [] },
+  "include": ["src/sim"]
+}

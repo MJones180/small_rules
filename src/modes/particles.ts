@@ -1,0 +1,213 @@
+import { specimenName } from '../sim/names';
+import { chaseMatrix, defaultParticleRules, ParticleSim, randomMatrix, resizeMatrix, type ParticleRules } from '../sim/particles';
+import { Rng } from '../sim/rng';
+import { encodeSpecimen, type Specimen } from '../store/codec';
+import { button, field, presets, section, segmented, slider, toggle } from '../ui/controls';
+import { Dish } from '../ui/dish';
+import { fmt, h } from '../ui/dom';
+import { MatrixEditor } from '../ui/matrix';
+import { drawParticles, drawPointer } from '../ui/particle-view';
+import { openBreeder } from './breeder';
+import { freshSeed, History, type App, type Mode } from './mode';
+
+type Preset = { name: string; about: string; seed: number; rules: () => ParticleRules };
+
+const own = (matrix: number[], extra: Partial<ParticleRules> = {}) => (): ParticleRules => ({
+  ...defaultParticleRules(),
+  species: Math.sqrt(matrix.length),
+  matrix,
+  ...extra,
+});
+
+export const PARTICLE_PRESETS: Preset[] = [
+  { name: 'Chase', about: 'Each species hunts the next and flees the last.', seed: 7, rules: defaultParticleRules },
+  { name: 'Cells', about: 'Cores gather a skin around themselves.', seed: 12, rules: own([0.7, 0.25, -0.2, 0.6, -0.3, 0.1, -0.2, 0.35, 0.3], { reach: 45, count: 900 }) },
+  { name: 'Food chain', about: 'Six species in a ring, each after the next.', seed: 3, rules: own(chaseMatrix(6), { count: 780 }) },
+  { name: 'Truce', about: 'Everyone keeps to their own kind.', seed: 5, rules: own([0.8, -0.4, -0.4, -0.4, 0.8, -0.4, -0.4, -0.4, 0.8]) },
+  { name: 'Lattice', about: 'Mutual distaste settles into order.', seed: 9, rules: own([-0.6, 0.4, 0.4, -0.6], { count: 700, friction: 0.25 }) },
+];
+
+const WORLDS = [
+  { value: '680x420', label: 'Small' },
+  { value: '960x594', label: 'Medium' },
+  { value: '1280x792', label: 'Large' },
+];
+
+export class ParticleMode implements Mode {
+  readonly id = 'particles';
+  readonly rate = 60;
+  readonly stage: HTMLElement;
+  readonly panel: HTMLElement;
+  private seed = PARTICLE_PRESETS[0]!.seed;
+  private name = PARTICLE_PRESETS[0]!.name;
+  private preset: Preset | null = PARTICLE_PRESETS[0]!;
+  private sim = new ParticleSim(this.seed, defaultParticleRules());
+  private history = new History<{ rules: ParticleRules; name: string }>();
+  private dish = new Dish('Particle dish', 'Arrow keys move a cursor, Enter attracts, Shift Enter repels.');
+  private style = { trails: false, shapes: false };
+  private tool: 1 | -1 = 1;
+  private fresh = true;
+  private sync: () => void = () => {};
+
+  constructor(private app: App) {
+    this.stage = this.dish.el;
+    this.dish.onPress = (p) => this.pull(p.x, p.y, p.alt ? -this.tool : this.tool);
+    this.dish.onDrag = (p) => this.pull(p.x, p.y, this.sim.pointer.strength < 0 ? -1 : 1);
+    this.dish.onRelease = () => (this.sim.pointer.strength = 0);
+    this.dish.onResize = () => (this.fresh = true);
+    this.panel = this.buildPanel();
+    this.sync();
+  }
+
+  private pull(x: number, y: number, sign: number): void {
+    this.sim.pointer = { x, y, strength: sign * 0.9, radius: 130 };
+  }
+
+  private get rules(): ParticleRules {
+    return this.sim.rules;
+  }
+
+  /** Apply an edit to the running dish. */
+  private change(patch: Partial<ParticleRules>, key: string): void {
+    this.history.record({ rules: this.rules, name: this.name }, key);
+    if (this.preset) {
+      this.preset = null;
+      this.name = specimenName(this.seed + this.history.size);
+    }
+    this.sim.setRules({ ...this.rules, ...patch });
+    this.sync();
+  }
+
+  private show(rules: ParticleRules, seed: number, name: string, preset: Preset | null): void {
+    this.history.record({ rules: this.rules, name: this.name }, `load ${name} ${seed}`);
+    this.seed = seed;
+    this.name = name;
+    this.preset = preset;
+    this.sim.reset(seed, structuredClone(rules));
+    this.fresh = true;
+    this.sync();
+  }
+
+  load(s: Specimen & { mode: 'particles' }): void {
+    this.show(s.rules, s.seed, s.name, null);
+  }
+
+  private buildPanel(): HTMLElement {
+    const picker = presets({
+      items: PARTICLE_PRESETS,
+      onPick: (name) => {
+        const p = PARTICLE_PRESETS.find((x) => x.name === name)!;
+        this.show(p.rules(), p.seed, p.name, p);
+      },
+    });
+    const matrix = new MatrixEditor((i, v) => {
+      const next = [...this.rules.matrix];
+      next[i] = v;
+      this.change({ matrix: next }, `m${i}`);
+    });
+    const count = h('output', null);
+    const setSpecies = (n: number) =>
+      this.change({ species: n, matrix: resizeMatrix(this.rules.matrix, this.rules.species, n) }, 'species');
+    const fewer = button({ icon: 'minus', label: 'Remove a species', iconOnly: true, onClick: () => setSpecies(this.rules.species - 1) });
+    const more = button({ icon: 'plus', label: 'Add a species', iconOnly: true, onClick: () => setSpecies(this.rules.species + 1) });
+
+    const num = (key: 'count' | 'reach' | 'friction' | 'force', o: { label: string; min: number; max: number; step: number; hint: string; format?: (v: number) => string }) => {
+      const s = slider({ ...o, value: this.rules[key], onInput: (v) => this.change({ [key]: v }, key) });
+      return { key, ...s };
+    };
+    const sliders = [
+      num('count', { label: 'Particles', min: 50, max: 2000, step: 10, format: fmt, hint: 'How many particles share the dish' }),
+      num('reach', { label: 'Reach', min: 20, max: 120, step: 1, hint: 'How far each particle can feel others' }),
+      num('friction', { label: 'Friction', min: 0.02, max: 0.6, step: 0.01, format: (v) => v.toFixed(2), hint: 'How quickly motion dies away' }),
+      num('force', { label: 'Force', min: 0.01, max: 0.3, step: 0.01, format: (v) => v.toFixed(2), hint: 'How strongly feelings turn into motion' }),
+    ];
+    const world = segmented({
+      label: 'Dish size',
+      options: WORLDS,
+      value: '680x420',
+      onChange: (v) => {
+        const [width, height] = v.split('x').map(Number) as [number, number];
+        this.change({ width, height }, 'world');
+      },
+    });
+
+    this.sync = () => {
+      const r = this.rules;
+      picker.set(this.preset?.name ?? null);
+      matrix.set(r.species, r.matrix);
+      count.textContent = String(r.species);
+      fewer.disabled = r.species <= 1;
+      more.disabled = r.species >= 6;
+      for (const s of sliders) s.set(r[s.key]);
+      world.set(`${r.width}x${r.height}`);
+      this.dish.setWorld(r.width, r.height);
+      this.app.changed();
+    };
+
+    return h(
+      'div',
+      { class: 'panel-inner' },
+      section('Presets', picker.el, button({ icon: 'dna', label: 'Breed two universes', onClick: () => this.breed() })),
+      section('Attraction', matrix.el, field('Species', h('div', { class: 'stepper' }, fewer, count, more))),
+      section('Physics', sliders.map((s) => s.el), field('Dish size', world.el)),
+      section(
+        'Pointer and view',
+        field('Drag to', segmented<1 | -1>({ label: 'Drag to', options: [{ value: 1, label: 'Attract' }, { value: -1, label: 'Repel' }], value: 1, onChange: (v) => (this.tool = v) }).el),
+        toggle({ label: 'Leave trails', value: false, onChange: (v) => (this.style.trails = v) }).el,
+        toggle({ label: 'Show species as shapes', value: false, onChange: (v) => { this.style.shapes = v; this.fresh = true; } }).el,
+        h('p', { class: 'hint' }, 'Hold Shift while dragging to do the opposite.'),
+      ),
+    );
+  }
+
+  private breed(): void {
+    openBreeder({ name: this.name, rules: this.rules }, PARTICLE_PRESETS.map((p) => ({ name: p.name, rules: p.rules() })), (rules, seed) =>
+      this.show(rules, seed, specimenName(seed), null),
+    );
+  }
+
+  step(): void {
+    this.sim.step();
+  }
+  render(): void {
+    drawParticles(this.dish.ctx, this.sim, this.dish.scale, this.style, this.fresh);
+    this.fresh = false;
+    drawPointer(this.dish.ctx, this.sim, this.dish.scale);
+    this.dish.drawCursor();
+  }
+  refresh(): void {}
+
+  reset(seed = this.seed): void {
+    this.seed = seed;
+    this.sim.reset(seed, this.rules);
+    this.fresh = true;
+    this.app.changed();
+  }
+  randomize(): void {
+    const seed = freshSeed();
+    this.show({ ...this.rules, matrix: randomMatrix(this.rules.species, new Rng(seed)) }, seed, specimenName(seed), null);
+  }
+  undo(): void {
+    const before = this.history.undo();
+    if (!before) return;
+    this.name = before.name;
+    this.preset = PARTICLE_PRESETS.find((p) => p.name === before.name) ?? null;
+    this.sim.setRules(before.rules);
+    this.sync();
+  }
+  canUndo(): boolean {
+    return this.history.size > 0;
+  }
+  caption() {
+    return { title: this.name, note: this.preset?.about ?? '', meta: `${fmt(this.sim.n)} particles · seed ${this.seed} · step ${fmt(this.sim.steps)}` };
+  }
+  specimen(): Specimen {
+    return { mode: 'particles', name: this.name, seed: this.seed, rules: structuredClone(this.rules) };
+  }
+  thumbnail(): string {
+    return this.dish.thumbnail();
+  }
+  link(): string {
+    return `s=${encodeSpecimen(this.specimen())}`;
+  }
+}

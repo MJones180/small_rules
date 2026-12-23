@@ -1,0 +1,159 @@
+import { fill, h } from './dom';
+import { icon, type IconName } from './icons';
+
+export interface ButtonOptions {
+  icon?: IconName;
+  label: string;
+  /** Show only the icon. The label becomes the accessible name and tooltip. */
+  iconOnly?: boolean;
+  kind?: 'plain' | 'primary' | 'quiet' | 'danger';
+  /** Keyboard shortcut, shown in the tooltip. */
+  key?: string;
+  onClick: () => void;
+}
+
+export function button(o: ButtonOptions): HTMLButtonElement {
+  const tip = o.key ? `${o.label} (${o.key})` : o.iconOnly ? o.label : undefined;
+  return h(
+    'button',
+    { type: 'button', class: `btn ${o.kind ?? 'plain'}${o.iconOnly ? ' icon-only' : ''}`, title: tip, 'aria-label': o.iconOnly ? o.label : undefined, onclick: o.onClick },
+    o.icon && icon(o.icon),
+    !o.iconOnly && h('span', null, o.label),
+  );
+}
+
+export interface Slider {
+  el: HTMLElement;
+  set(v: number): void;
+}
+
+export function slider(o: {
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  format?: (v: number) => string;
+  hint?: string;
+  onInput: (v: number) => void;
+}): Slider {
+  const format = o.format ?? String;
+  const out = h('output', null);
+  const input = h('input', { type: 'range', min: o.min, max: o.max, step: o.step, 'aria-label': o.label });
+  const show = (v: number) => {
+    out.textContent = format(v);
+    input.setAttribute('aria-valuetext', format(v));
+    input.style.setProperty('--fill', `${((v - o.min) / (o.max - o.min)) * 100}%`);
+  };
+  input.addEventListener('input', () => {
+    show(input.valueAsNumber);
+    o.onInput(input.valueAsNumber);
+  });
+  const set = (v: number) => {
+    input.valueAsNumber = v;
+    show(v);
+  };
+  set(o.value);
+  return { el: h('label', { class: 'slider', title: o.hint }, h('span', { class: 'slider-label' }, o.label), out, input), set };
+}
+
+export interface Segmented<T> {
+  el: HTMLElement;
+  set(v: T): void;
+}
+
+/** A small set of exclusive choices, as native radio buttons. */
+export function segmented<T extends string | number>(o: {
+  label: string;
+  options: readonly { value: T; label: string; icon?: IconName }[];
+  value: T;
+  onChange: (v: T) => void;
+}): Segmented<T> {
+  const name = `seg-${Math.random().toString(36).slice(2)}`;
+  const inputs = o.options.map((opt) =>
+    h('input', { type: 'radio', name, 'aria-label': opt.label, onchange: () => o.onChange(opt.value) }),
+  );
+  const set = (v: T) => o.options.forEach((opt, i) => (inputs[i]!.checked = opt.value === v));
+  set(o.value);
+  const el = h(
+    'div',
+    { class: 'segmented', role: 'radiogroup', 'aria-label': o.label },
+    o.options.map((opt, i) => h('label', null, inputs[i]!, h('span', null, opt.icon && icon(opt.icon, 16), opt.label))),
+  );
+  return { el, set };
+}
+
+export function toggle(o: { label: string; value: boolean; onChange: (v: boolean) => void }): { el: HTMLElement; set(v: boolean): void } {
+  const input = h('input', { type: 'checkbox', role: 'switch', onchange: () => o.onChange(input.checked) });
+  input.checked = o.value;
+  return { el: h('label', { class: 'toggle' }, h('span', null, o.label), input), set: (v) => (input.checked = v) };
+}
+
+export const field = (label: string, control: HTMLElement): HTMLElement =>
+  h('div', { class: 'field' }, h('span', { class: 'field-label' }, label), control);
+
+export function select<T extends string | number>(o: {
+  label: string;
+  options: readonly { value: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+}): HTMLSelectElement {
+  const el = h(
+    'select',
+    { 'aria-label': o.label, onchange: () => o.onChange(o.options[el.selectedIndex]!.value) },
+    o.options.map((opt) => h('option', { value: opt.value }, opt.label)),
+  );
+  el.selectedIndex = Math.max(0, o.options.findIndex((opt) => opt.value === o.value));
+  return el;
+}
+
+/** Collapsible panel section. */
+export function section(title: string, ...children: Parameters<typeof h>[2][]): HTMLDetailsElement {
+  return h('details', { class: 'section', open: true }, h('summary', null, h('h2', null, title), icon('chevron', 16)), h('div', { class: 'section-body' }, ...children));
+}
+
+/** Preset picker: a row of choices with a description of the current one. */
+export function presets(o: { items: { name: string; about: string }[]; onPick: (name: string) => void }): { el: HTMLElement; set(name: string | null): void } {
+  const buttons = o.items.map((p) => h('button', { type: 'button', class: 'chip', title: p.about, onclick: () => o.onPick(p.name) }, p.name));
+  return {
+    el: h('div', { class: 'chips', role: 'group', 'aria-label': 'Presets' }, buttons),
+    set: (name) => buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(o.items[i]!.name === name))),
+  };
+}
+
+export function dialog(title: string, className = ''): { el: HTMLDialogElement; body: HTMLElement; open(): void; close(): void; onClose(fn: () => void): void } {
+  const body = h('div', { class: 'dialog-body' });
+  const el = h(
+    'dialog',
+    { class: `dialog ${className}`, 'aria-label': title },
+    h('header', null, h('h2', null, title), button({ icon: 'close', label: 'Close', iconOnly: true, kind: 'quiet', onClick: () => el.close() })),
+    body,
+  );
+  // A press that starts and ends on the backdrop closes the dialog.
+  let pressed = false;
+  el.addEventListener('pointerdown', (e) => (pressed = e.target === el));
+  el.addEventListener('click', (e) => pressed && e.target === el && el.close());
+  document.body.append(el);
+  return { el, body, open: () => !el.open && el.showModal(), close: () => el.close(), onClose: (fn) => el.addEventListener('close', fn) };
+}
+
+let toastTimer = 0;
+export function toast(message: string, action?: { label: string; run: () => void }): void {
+  let host = document.querySelector<HTMLElement>('.toast');
+  if (!host) {
+    host = h('div', { class: 'toast', role: 'status', popover: 'manual' });
+    document.body.append(host);
+  }
+  const box = host;
+  const hide = () => box.matches(':popover-open') && box.hidePopover();
+  fill(
+    box,
+    h('span', null, message),
+    action && h('button', { type: 'button', onclick: () => { action.run(); hide(); } }, action.label),
+  );
+  // Reopening moves the toast above any dialog opened since.
+  hide();
+  box.showPopover();
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(hide, action ? 7000 : 3200);
+}

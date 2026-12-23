@@ -1,0 +1,22 @@
+# Petri
+
+An emergence lab and puzzle game. Change simple rules and watch what grows.
+
+```sh
+npm install
+npm run dev        # http://localhost:5173
+npm test           # about 20 seconds; scoring tests run in parallel
+npm run build      # typecheck and bundle to dist/
+npm run calibrate  # reprint the puzzle scoring distributions
+npm run levels     # search for new campaign levels
+```
+
+- `src/sim` holds the simulations. It is compiled without DOM types, so any browser access is a type error.
+- `src/modes` connects each simulation to a canvas and a control panel.
+- `src/ui` holds shared controls, charts, and drawing. `src/store` holds the gallery and share link validation.
+- `src/app.ts` is the shell: fixed timestep loop, transport bar, routing, and shortcuts.
+- `scripts/perf.ts`, `scripts/ecology.ts`, and `scripts/daily.ts` check speed, population stability, and daily puzzles. Run them with `npx vite-node`.
+
+## Puzzle scoring
+
+Dishes are compared by behavior: spacing between species, speed, who closes in on whom, and clumping. On screened rule sets, the correct rules reach 85% in 98 to 100% of fresh seeds and random rules never did, so 85% is the winning score. Rule sets that settle differently from seed to seed are rejected.
