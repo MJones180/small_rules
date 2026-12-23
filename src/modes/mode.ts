@@ -1,4 +1,6 @@
+import type { Moment } from '../sim/watch';
 import type { LabMode, Specimen } from '../store/codec';
+import type { Dish } from '../ui/dish';
 
 export type ModeId = LabMode | 'puzzle';
 
@@ -9,6 +11,16 @@ export interface Caption {
   meta: string;
   /** Set once the player has left a preset, when the name is theirs to choose. */
   rename?: (name: string) => void;
+}
+
+/** A copy of the dish that keeps its old rules, for running beside the real one. */
+export interface Twin {
+  dish: Dish;
+  steps(): number;
+  step(): void;
+  render(): void;
+  /** How much of the dish differs from the real one, from 0 to 1. */
+  apart(): number;
 }
 
 /** What the shell offers to modes. */
@@ -42,6 +54,22 @@ export interface Mode {
   thumbnail(): string;
   /** URL hash that reopens what is on screen. */
   link(): string;
+
+  /** The dishes on show, for captions and clips. */
+  readonly dishes: Dish[];
+  /** Steps since the dish was started. */
+  steps(): number;
+  /** Everything needed to return to this moment. */
+  snapshot(): unknown;
+  restore(snapshot: never): void;
+  /** Start a copy of the dish as it is now. Absent where there is nothing to compare. */
+  twin?(): Twin;
+  /** What has happened since this was last asked. */
+  moments(): Moment[];
+  /** Current measurements, for lessons. */
+  stats(): Record<string, number>;
+  /** First refusal on a key press or release. Returns true if it was used. */
+  handleKey?(key: string, down: boolean): boolean;
 }
 
 /** Undo stack for rules. Rapid edits to the same control collapse into one entry. */

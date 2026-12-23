@@ -95,6 +95,21 @@ main { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 
 .transport { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px 28px; }
 .group { display: flex; align-items: center; gap: 6px; }
 
+/* Timeline */
+.timeline { display: flex; align-items: center; gap: 14px; max-width: 760px; width: 100%; margin: 0 auto; }
+.timeline > output { min-width: 108px; color: var(--ink-2); font-size: 13px; }
+.timeline input { flex: 1; min-width: 60px; }
+.timeline .btn { height: 32px; }
+.timeline .btn.icon-only { width: 32px; }
+.timeline .btn.quiet[aria-pressed='true'] { background: var(--sunken); border-color: transparent; color: var(--ink); }
+.btn.recording, .btn.recording:hover { color: var(--repel) !important; animation: pulse 1s ease-in-out infinite alternate; }
+@keyframes pulse { to { opacity: 0.45; } }
+.pair.compare .dish-slot { aspect-ratio: auto; flex: 1; }
+.pair.compare figcaption { text-align: left; }
+.pair.compare figcaption span { font-weight: 400; color: var(--ink-3); margin-left: 6px; font-variant-numeric: tabular-nums; }
+.live { position: absolute; left: 14px; bottom: 14px; max-width: calc(100% - 28px); padding: 7px 13px; border-radius: 10px; background: rgb(12 19 22 / 0.78); color: #fff; font-size: 13.5px; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12); opacity: 0; translate: 0 4px; transition: opacity 0.25s, translate 0.25s; }
+.live.on { opacity: 1; translate: 0 0; }
+
 /* Buttons */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 13px; border: 1px solid var(--line-strong); border-radius: var(--r-s); background: var(--surface); font-weight: 550; white-space: nowrap; transition: background 0.12s, border-color 0.12s; }
 .btn:hover:not(:disabled) { background: var(--sunken); }
@@ -455,4 +470,22 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 7px; border: 1px soli
   .explain article { padding: 20px 18px 40px; }
   .three, .flow { grid-template-columns: 1fr; }
   .shapes button { width: 34px; height: 34px; }
+}
+
+/* Family tree and brain */
+.tree { max-height: 250px; overflow: hidden auto; scrollbar-width: thin; }
+.tree canvas, .brain { display: block; width: 100%; }
+.tree canvas { cursor: pointer; }
+.tree-box { display: grid; gap: 10px; }
+.section-body.flush { padding: 0; }
+.swatches.thirds { grid-template-columns: repeat(3, 1fr); }
+.metric .legend-item i[style] { flex: none; }
+
+@media (max-width: 860px) {
+  .timeline { padding: 6px 16px 8px; gap: 10px; }
+  .timeline > output { min-width: 0; }
+  .timeline .btn span { display: none; }
+  .timeline .btn { width: 40px; height: 40px; padding: 0; }
+  .timeline .btn.icon-only { width: 40px; }
+  .topbar nav button { flex: none; padding: 0 9px; }
 }

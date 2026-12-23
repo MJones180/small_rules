@@ -38,7 +38,15 @@ export interface GeneticsLook {
   size: number;
   path: boolean;
 }
+/** Three colors, blended from empty to full. */
+export interface FieldLook {
+  low: string;
+  middle: string;
+  high: string;
+}
 export interface Looks {
+  chemistry: FieldLook;
+  lenia: FieldLook;
   particles: ParticleLook;
   automata: AutomataLook;
   evolution: EvolutionLook;
@@ -50,7 +58,16 @@ const DYES = ['#2f9be6', '#f0644f', '#1fa97c', '#cc950f', '#9a7bf0', '#d9559b'];
 const DARK = '#0c1316';
 const species = (colors: string[], shapes: readonly Shape[] = ['circle']) => colors.map((color, i) => ({ color, shape: shapes[i % shapes.length]! }));
 
+const FIELD_STYLES: Record<string, FieldLook> = {
+  Lagoon: { low: '#0c1316', middle: '#1b7f8c', high: '#d9f5c4' },
+  Ember: { low: '#170d0b', middle: '#c9402b', high: '#ffd98a' },
+  Violet: { low: '#100d1c', middle: '#7a4fd0', high: '#ffd3ea' },
+  Paper: { low: '#f4f1e8', middle: '#6f9bb0', high: '#12324a' },
+};
+
 export const DEFAULT_LOOKS: Looks = {
+  chemistry: FIELD_STYLES.Lagoon!,
+  lenia: FIELD_STYLES.Violet!,
   particles: { species: species(DYES), background: DARK, size: 1, glow: true, trails: false },
   automata: { shape: 'square' },
   evolution: { body: 'microbe', low: '#0a83a8', high: '#e3ee9b', left: '#2f9be6', right: '#cc950f', food: '#8a9a6a', background: DARK, size: 1 },
@@ -65,6 +82,8 @@ export const STYLES: { [K in keyof Looks]: Record<string, Partial<Looks[K]>> } =
     Ember: { species: species(['#ff6b35', '#ffc145', '#d7263d', '#fff1d0', '#a63a50', '#f79d84']), background: '#170d0b', glow: true, size: 1 },
     Paper: { species: species(['#1f66b8', '#c2402b', '#14785a', '#8a6100', '#6b4fc4', '#a8326f'], SHAPES), background: '#f4f1e8', glow: false, size: 1.2 },
   },
+  chemistry: FIELD_STYLES,
+  lenia: FIELD_STYLES,
   automata: { Pixels: { shape: 'square' }, Tiles: { shape: 'tile' }, Beads: { shape: 'circle' }, Diamonds: { shape: 'diamond' } },
   evolution: {
     Pond: { ...DEFAULT_LOOKS.evolution },

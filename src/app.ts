@@ -1,33 +1,43 @@
 import { AutomataMode } from './modes/automata';
+import { createChemistry } from './modes/chemistry';
 import { EvolutionMode } from './modes/evolution';
 import { GeneticsMode } from './modes/genetics';
-import type { App as Services, Mode, ModeId } from './modes/mode';
+import type { FieldMode } from './modes/field';
+import { createLenia } from './modes/lenia';
+import type { App as Services, Mode, ModeId, Twin } from './modes/mode';
 import { freshSeed } from './modes/mode';
 import { ParticleMode } from './modes/particles';
 import { isPuzzleKey, PuzzleMode } from './modes/puzzle';
 import { decodeSpecimen, encodeSpecimen, type Specimen } from './store/codec';
 import { gallery, storage } from './store/storage';
 import { button, dialog, segmented, toast } from './ui/controls';
-import { fill, h } from './ui/dom';
+import { recordClip } from './ui/clip';
+import { fill, fmt, h } from './ui/dom';
 import { createGallery } from './ui/gallery';
 import { icon } from './ui/icons';
 import { sound } from './ui/sound';
+import { Timeline } from './ui/timeline';
 
 const TABS: { id: ModeId; label: string }[] = [
   { id: 'particles', label: 'Particles' },
   { id: 'automata', label: 'Automata' },
+  { id: 'chemistry', label: 'Chemistry' },
+  { id: 'lenia', label: 'Lenia' },
   { id: 'evolution', label: 'Evolution' },
   { id: 'genetics', label: 'Genetics' },
   { id: 'puzzle', label: 'Puzzles' },
 ];
 const SPEEDS = [0.25, 0.5, 1, 2, 4] as const;
+/** Captions stay up this long, and a new one waits at least as long as `CAPTION_GAP`. */
+const CAPTION_MS = 5000;
+const CAPTION_GAP = 2200;
 /** A slow frame may run at most this long before the simulation gives up catching up. */
 const BUDGET_MS = 14;
 const THEMES = ['auto', 'light', 'dark'] as const;
 
 const SHORTCUTS: [string, string][] = [
   ['Space', 'Play or pause'], ['.', 'Single step'], ['[ and ]', 'Slower, faster'], ['R', 'Restart with the same seed'], ['N', 'New seed'], ['X', 'Randomize rules'],
-  ['Z', 'Undo rule change'], ['S', 'Save to gallery'], ['L', 'Copy share link'], ['G', 'Open gallery'], ['H', 'How it works'], ['1 to 5', 'Switch mode'], ['Arrows, Enter', 'Move and press inside a focused dish'],
+  ['Z', 'Undo rule change'], ['S', 'Save to gallery'], ['L', 'Copy share link'], ['G', 'Open gallery'], ['H', 'How it works'], ['1 to 7', 'Switch mode'], ['C', 'Compare with a copy'], ['V', 'Record a clip'], ['Arrows, Enter', 'Move and press inside a focused dish'],
 ];
 
 export class App implements Services {
@@ -54,6 +64,17 @@ export class App implements Services {
   private undoBtn = button({ icon: 'undo', label: 'Undo', key: 'Z', onClick: () => this.mode.undo() });
   private saveBtn = button({ icon: 'save', label: 'Save', key: 'S', onClick: () => this.saveCurrent() });
   private speedSeg = segmented<number>({ label: 'Speed', options: SPEEDS.map((v) => ({ value: v, label: `${v}×`.replace('0.25', '¼').replace('0.5', '½') })), value: 1, onChange: (v) => (this.speed = v) });
+  private twin: { t: Twin; words: HTMLElement; split: number } | null = null;
+  private compareBtn = button({ icon: 'split', label: 'Compare', key: 'C', onClick: () => this.toggleCompare() });
+  private captionBtn = button({ icon: 'captions', label: 'Live captions', iconOnly: true, kind: 'quiet', onClick: () => this.toggleCaptions() });
+  private clipBtn = button({ icon: 'clip', label: 'Record a looping clip', iconOnly: true, kind: 'quiet', key: 'V', onClick: () => void this.recordClip() });
+  private recording = false;
+  private timeline = new Timeline(() => this.mode, () => {
+    this.setPlaying(false);
+    this.endCompare();
+  }, this.compareBtn, this.captionBtn, this.clipBtn);
+  private live = h('p', { class: 'live', role: 'status' });
+  private liveSince = -Infinity;
   private openGallery = createGallery({ open: (s) => this.open(s), copyLink: (s) => this.copyLink(`s=${encodeSpecimen(s)}`) });
   private saveBox = this.createSaveDialog();
   private helpBox = this.createHelp();
@@ -63,11 +84,21 @@ export class App implements Services {
     this.listenForNames();
     root.append(this.layout());
     this.setPlaying(this.playing);
+    this.captionBtn.setAttribute('aria-pressed', String(storage.get('captions') !== false));
     addEventListener('pointerdown', () => (this.tabbing = false), true);
     addEventListener('keydown', (e) => {
       if (e.key === 'Tab' || e.key.startsWith('Arrow')) this.tabbing = true;
       this.onKey(e);
     });
+    // The current screen gets first refusal, which is how steering an organism takes over the arrows and letters.
+    for (const type of ['keydown', 'keyup'] as const) {
+      addEventListener(type, (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]') || (e.target as HTMLElement).closest?.('input[type=text], select')) return;
+        if (!this.mode.handleKey?.(e.key, type === 'keydown')) return;
+        e.preventDefault();
+        e.stopPropagation();
+      }, true);
+    }
     addEventListener('hashchange', () => this.route());
     if (!this.route()) this.switchTo(TABS.find((t) => t.id === storage.get('mode'))?.id ?? 'particles');
     requestAnimationFrame((t) => {
@@ -119,6 +150,7 @@ export class App implements Services {
       h('main', null,
         h('div', { class: 'heading' }, h('div', { class: 'names' }, h('div', { class: 'name-row' }, this.title, this.nameInput, this.pen), this.note), this.meta),
         this.stage,
+        this.timeline.el,
         h('div', { class: 'transport', role: 'toolbar', 'aria-label': 'Simulation' },
           h('div', { class: 'group' },
             button({ icon: 'reset', label: 'Restart with same seed', iconOnly: true, key: 'R', onClick: () => this.mode.reset() }),
@@ -140,16 +172,22 @@ export class App implements Services {
   private getMode(id: ModeId): Mode {
     let m = this.modes.get(id);
     if (!m) {
-      m = { particles: () => new ParticleMode(this), automata: () => new AutomataMode(this), evolution: () => new EvolutionMode(this), genetics: () => new GeneticsMode(this), puzzle: () => new PuzzleMode(this) }[id]();
+      m = { particles: () => new ParticleMode(this), automata: () => new AutomataMode(this), chemistry: () => createChemistry(this), lenia: () => createLenia(this), evolution: () => new EvolutionMode(this), genetics: () => new GeneticsMode(this), puzzle: () => new PuzzleMode(this) }[id]();
       this.modes.set(id, m);
     }
     return m;
   }
 
   private switchTo(id: ModeId, begin = true): void {
-    this.mode = this.getMode(id);
+    const next = this.getMode(id);
+    if (next !== this.mode) this.timeline.clear();
+    this.mode = next;
     storage.set('mode', id);
+    this.endCompare();
     this.stage.replaceChildren(this.mode.stage);
+    this.mode.dishes.at(-1)!.overlay.append(this.live);
+    this.say('');
+    this.compareBtn.hidden = !this.mode.twin;
     this.panel.replaceChildren(this.mode.panel);
     this.panel.scrollTop = 0;
     this.owed = 0;
@@ -187,8 +225,85 @@ export class App implements Services {
     if (s.mode === 'particles') (m as ParticleMode).load(s);
     else if (s.mode === 'automata') (m as AutomataMode).load(s);
     else if (s.mode === 'evolution') (m as EvolutionMode).load(s);
-    else (m as GeneticsMode).load(s);
+    else if (s.mode === 'genetics') (m as GeneticsMode).load(s);
+    else (m as unknown as FieldMode<{ width: number; height: number }>).load(s);
     this.switchTo(s.mode);
+  }
+
+  // Compare, captions, clips --------------------------------------------------
+
+  private toggleCompare(): void {
+    if (this.twin) return this.endCompare();
+    const t = this.mode.twin?.();
+    if (!t) return;
+    const words = h('span', null);
+    this.twin = { t, words, split: -1 };
+    this.stage.replaceChildren(
+      h('div', { class: 'pair compare' },
+        h('figure', null, h('figcaption', null, 'Original rules'), t.dish.el),
+        h('figure', null, h('figcaption', null, 'Yours ', words), this.mode.stage)),
+    );
+    this.compareBtn.setAttribute('aria-pressed', 'true');
+    this.paintTwin();
+  }
+  private endCompare(): void {
+    if (!this.twin) return;
+    this.twin = null;
+    this.compareBtn.setAttribute('aria-pressed', 'false');
+    this.stage.replaceChildren(this.mode.stage);
+  }
+  private paintTwin(): void {
+    if (!this.twin) return;
+    const { t, words } = this.twin;
+    const apart = t.apart();
+    if (apart === 0) this.twin.split = -1;
+    else if (this.twin.split < 0) this.twin.split = this.mode.steps();
+    const share = apart * 100;
+    words.textContent = apart === 0 ? 'Identical so far. Change a rule.' : `${share < 1 ? 'Under 1' : Math.round(share)}% different, split at step ${fmt(this.twin.split)}`;
+  }
+
+  private toggleCaptions(): void {
+    const on = this.captionBtn.getAttribute('aria-pressed') !== 'true';
+    this.captionBtn.setAttribute('aria-pressed', String(on));
+    storage.set('captions', on);
+    if (!on) this.say('');
+  }
+  private say(text: string): void {
+    this.live.textContent = text;
+    this.live.classList.toggle('on', text !== '');
+    this.liveSince = text ? performance.now() : -Infinity;
+  }
+  /** Turn what just happened in the dish into words and notes. */
+  private narrate(now: number): void {
+    if (this.playing) {
+      const moments = this.mode.moments();
+      moments.flatMap((m) => (m.note ? [m.note] : [])).slice(0, 4).forEach((n, i) => sound.play(n, i));
+      const news = moments.find((m) => m.text)?.text;
+      if (news && this.captionBtn.getAttribute('aria-pressed') === 'true' && now - this.liveSince > CAPTION_GAP) return this.say(news);
+    }
+    if (this.live.textContent && now - this.liveSince > CAPTION_MS) this.say('');
+  }
+
+  private async recordClip(): Promise<void> {
+    if (this.recording) return;
+    const { mode, twin } = this;
+    this.recording = true;
+    this.setPlaying(true);
+    this.clipBtn.classList.add('recording');
+    const shown = twin ? [twin.t.dish, ...mode.dishes] : mode.dishes;
+    try {
+      const { blob, type } = await recordClip(() => (this.mode === mode && this.twin === twin ? shown : []), (left) => (this.clipBtn.title = `Recording, ${Math.ceil(left)} s left`));
+      const url = URL.createObjectURL(blob);
+      const name = `${mode.caption().title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'petri'}.${type.includes('mp4') ? 'mp4' : 'webm'}`;
+      h('a', { href: url, download: name }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      toast(`Saved ${name} to your downloads. It loops without a jump.`);
+    } catch (e) {
+      toast(e instanceof Error && e.message === 'unsupported' ? 'This browser cannot record video.' : 'The clip could not be recorded. Try again.');
+    }
+    this.recording = false;
+    this.clipBtn.classList.remove('recording');
+    this.clipBtn.title = 'Record a looping clip (V)';
   }
 
   // Services ------------------------------------------------------------------
@@ -336,7 +451,8 @@ export class App implements Services {
     const action: Record<string, () => void> = {
       '.': () => this.stepOnce(), '[': () => by(-1), ']': () => by(1), r: () => this.mode.reset(), n: () => this.mode.reset(freshSeed()), x: () => this.mode.randomize(),
       z: () => this.mode.undo(), s: () => this.saveCurrent(), l: () => this.copyLink(this.mode.link()), g: () => this.openGallery(), h: () => void this.explain(), '?': () => this.helpBox.open(),
-      1: () => this.switchTo('particles'), 2: () => this.switchTo('automata'), 3: () => this.switchTo('evolution'), 4: () => this.switchTo('genetics'), 5: () => this.switchTo('puzzle'),
+      c: () => this.toggleCompare(), v: () => void this.recordClip(),
+      ...Object.fromEntries(TABS.map((t, i) => [i + 1, () => this.switchTo(t.id)])),
     };
     const run = action[e.key.toLowerCase()];
     if (!run) return;
@@ -346,9 +462,19 @@ export class App implements Services {
 
   // Loop ----------------------------------------------------------------------
 
+  /** One step of everything on show. */
+  private advance(): void {
+    this.timeline.observe();
+    // A restart or a jump leaves the copy behind, and then there is nothing left to compare.
+    if (this.twin && this.twin.t.steps() !== this.mode.steps()) this.endCompare();
+    this.mode.step();
+    this.twin?.t.step();
+    this.timeline.observe();
+  }
+
   private stepOnce(): void {
     this.setPlaying(false);
-    this.mode.step();
+    this.advance();
     this.mode.refresh();
     this.changed();
   }
@@ -361,7 +487,7 @@ export class App implements Services {
       this.owed += dt * this.mode.rate * this.speed;
       const start = performance.now();
       while (this.owed >= 1) {
-        this.mode.step();
+        this.advance();
         this.owed--;
         if (performance.now() - start > BUDGET_MS) {
           this.owed = 0;
@@ -370,10 +496,14 @@ export class App implements Services {
       }
     }
     this.mode.render();
+    this.twin?.t.render();
     if (now - this.lastRefresh > 200) {
       this.lastRefresh = now;
       this.mode.refresh();
       this.paintCaption();
+      this.timeline.paint();
+      this.paintTwin();
+      this.narrate(now);
       sound.mood(this.playing ? Math.min(1, 0.3 + this.speed * 0.15) : 0);
     }
     requestAnimationFrame((t) => this.frame(t));

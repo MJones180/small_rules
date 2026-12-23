@@ -10,7 +10,10 @@ import { Dish } from '../ui/dish';
 import { fill, fmt, h, plural } from '../ui/dom';
 import { looks } from '../ui/looks';
 import { shapePath } from '../ui/species';
-import { freshSeed, History, type App, type Mode } from './mode';
+import { EvolutionWatcher } from '../sim/watch';
+import { storage } from '../store/storage';
+import { FamilyTree } from '../ui/family-tree';
+import { freshSeed, History, type App, type Mode, type Twin } from './mode';
 
 const GENE_INFO: Record<Gene, { label: string; format: (v: number) => string }> = {
   speed: { label: 'Speed', format: (v) => v.toFixed(2) },
@@ -18,15 +21,31 @@ const GENE_INFO: Record<Gene, { label: string; format: (v: number) => string }> 
   size: { label: 'Size', format: (v) => v.toFixed(1) },
   birth: { label: 'Birth threshold', format: (v) => v.toFixed(0) },
 };
-type ColorBy = Gene | 'side';
+type ColorBy = Gene | 'side' | 'species';
+
+/** The line of descent the player is steering. */
+interface Life {
+  root: number;
+  since: number;
+  /** Bodies used so far. */
+  bodies: number;
+}
+interface LifeScore {
+  steps: number;
+  bodies: number;
+}
 
 /** From the low color to the high one, blended so the steps look even. */
 let RAMP: string[] = [];
 let SIDE_COLORS: string[] = [];
+let DARK = true;
+/** Neighboring species numbers get hues far apart. Hunters stay in the warm half of the wheel. */
+const speciesColor = (id: number, hunter: boolean): string => `oklch(${DARK ? 0.76 : 0.55} 0.14 ${(hunter ? 5 + ((id * 23) % 55) : 95 + ((id * 97) % 215)).toFixed(0)})`;
 const readLook = () => {
   const { low, high, left, right } = looks.get('evolution');
   RAMP = Array.from({ length: 24 }, (_, i) => `color-mix(in oklab, ${high} ${((i / 23) * 100).toFixed(1)}%, ${low})`);
   SIDE_COLORS = ['#a9b7b4', left, right];
+  DARK = inkOn(looks.get('evolution').background) === '#ffffff';
 };
 readLook();
 
@@ -48,10 +67,26 @@ export class EvolutionMode implements Mode {
   private refreshPanel: () => void = () => {};
   private inspector = h('div', { class: 'inspector' });
   private inspectorSection!: HTMLDetailsElement;
+  private pickedSpecies = -1;
+  private tree = new FamilyTree((id) => {
+    this.pickedSpecies = this.pickedSpecies === id ? -1 : id;
+    this.refresh();
+  });
+  private life: Life | null = null;
+  private lifeBox = h('div', { class: 'inspector' });
+  private lifeNote = '';
+  private held = new Set<string>();
+  private watcher = new EvolutionWatcher();
 
   constructor(private app: App) {
     this.stage = this.dish.el;
-    this.dish.onPress = (p) => this.pick(p.x, p.y);
+    this.dish.onPress = (p) => (this.life ? this.steerTo(p.x, p.y) : this.pick(p.x, p.y));
+    this.dish.onDrag = (p) => this.life && this.steerTo(p.x, p.y);
+    this.dish.onRelease = () => this.steer();
+    addEventListener('blur', () => {
+      this.held.clear();
+      this.steer();
+    });
     this.panel = this.buildPanel();
     this.sync();
   }
@@ -111,7 +146,12 @@ export class EvolutionMode implements Mode {
   private buildPanel(): HTMLElement {
     const picker = presets({
       items: Object.entries(EVOLUTION_PRESETS).map(([name, p]) => ({ name, about: p.about, detail: p.detail })),
-      onPick: (name) => this.show({ ...defaultEvolutionRules(), ...EVOLUTION_PRESETS[name]!.rules }, 4, name, name),
+      onPick: (name) => {
+        this.show({ ...defaultEvolutionRules(), ...EVOLUTION_PRESETS[name]!.rules }, 4, name, name);
+        // Two kinds are easier to follow by species than by any one gene.
+        if (this.rules.hunters && this.colorBy !== 'species') setColor('species');
+        else if (!this.rules.hunters && this.colorBy === 'species') setColor('size');
+      },
     });
 
     const famine = button({ icon: 'famine', label: 'Famine', onClick: () => { this.sim.famine(); this.refresh(); } });
@@ -122,9 +162,7 @@ export class EvolutionMode implements Mode {
       onClick: () => {
         this.sim.setWall(!this.sim.wall);
         if (this.sim.wall) {
-          this.colorBy = 'side';
-          color.selectedIndex = 4;
-          legend();
+          setColor('side');
         }
         this.refresh();
       },
@@ -133,7 +171,8 @@ export class EvolutionMode implements Mode {
 
     const legendEl = h('div', { class: 'legend' });
     const legend = () => {
-      if (this.colorBy === 'side') {
+      if (this.colorBy === 'species') fill(legendEl, h('span', null, this.rules.hunters ? 'Same colors as the family tree. Hunters are the pointed ones, in warm colors.' : 'Same colors as the family tree.'));
+      else if (this.colorBy === 'side') {
         fill(legendEl, ['Before the wall', 'Left line', 'Right line'].map((t, i) => h('span', { class: 'legend-item' }, h('i', { style: `background:${SIDE_COLORS[i]}` }), t)));
       } else {
         const [lo, hi] = GENE_RANGE[this.colorBy];
@@ -142,13 +181,18 @@ export class EvolutionMode implements Mode {
     };
     const color = select<ColorBy>({
       label: 'Color by',
-      options: [...GENES.map((g) => ({ value: g as ColorBy, label: GENE_INFO[g].label })), { value: 'side', label: 'Side of the wall' }],
+      options: [...GENES.map((g) => ({ value: g as ColorBy, label: GENE_INFO[g].label })), { value: 'side', label: 'Side of the wall' }, { value: 'species', label: 'Species' }],
       value: this.colorBy,
       onChange: (v) => {
         this.colorBy = v;
         legend();
       },
     });
+    const setColor = (v: ColorBy) => {
+      this.colorBy = v;
+      color.selectedIndex = v === 'species' ? 5 : v === 'side' ? 4 : GENES.indexOf(v);
+      legend();
+    };
     legend();
 
     const popNow = h('output', null);
@@ -176,6 +220,7 @@ export class EvolutionMode implements Mode {
       num('foodEnergy', { label: 'Food energy', min: 5, max: 80, step: 1, hint: 'Energy in each piece of food' }),
       num('mutation', { label: 'Mutation', min: 0, max: 0.4, step: 0.01, format: pct, hint: 'How much children differ from their parent' }),
       num('hardship', { label: 'Cost of living', min: 0.4, max: 2.5, step: 0.05, format: (v) => `${v.toFixed(2)}×`, hint: 'Multiplies every energy cost' }),
+      num('hunters', { label: 'Hunters', min: 0, max: 40, step: 1, hint: 'Hunters at the start. With any hunters, grazers stop eating each other. Takes full effect on restart' }),
       num('slope', { label: 'Food favors the left', min: 0, max: 1, step: 0.05, format: pct, hint: 'How uneven the food supply is' }),
     ];
 
@@ -187,6 +232,7 @@ export class EvolutionMode implements Mode {
     };
 
     this.refreshPanel = () => {
+      this.tree.set(this.sim.tree, this.sim.steps, (id) => speciesColor(id, this.sim.tree[id]!.hunter), this.pickedSpecies);
       const { history: hist, weather, weatherLeft, wall: up } = this.sim;
       famine.setAttribute('aria-pressed', String(weather === 'famine'));
       boom.setAttribute('aria-pressed', String(weather === 'boom'));
@@ -213,12 +259,15 @@ export class EvolutionMode implements Mode {
 
     this.inspectorSection = section('Selected organism', this.inspector);
     this.updateInspector();
+    this.paintLife();
     return h(
       'div',
       { class: 'panel-inner' },
       section('Presets', picker.el),
       section('World events', h('div', { class: 'row events' }, famine, boom, wall), eventNote),
       section('Population', field('Color by', color), legendEl, h('div', { class: 'metric' }, h('span', null, 'Alive'), popNow), popChart.el),
+      section('Family tree', this.tree.el),
+      section('You’re in it', this.lifeBox),
       this.inspectorSection,
       section('Average genes', sideKey, h('div', { class: 'gene-charts' }, genes.map(({ g, now, chart }) => h('div', null, h('div', { class: 'metric' }, h('span', null, GENE_INFO[g].label), now), chart.el)))),
       appearance,
@@ -235,7 +284,7 @@ export class EvolutionMode implements Mode {
     }
     const i = sim.indexOf(id);
     const line = sim.ancestors(id);
-    const children = sim.livingDescendants(id);
+    const children = sim.livingDescendants(this.life?.root ?? id);
     for (const c of children) this.kin.add(sim.id[c]!);
     const parent = line[0];
     const row = (label: string, value: string | Node) => h('div', { class: 'fact' }, h('dt', null, label), h('dd', null, value));
@@ -254,7 +303,7 @@ export class EvolutionMode implements Mode {
         null,
         i >= 0 && row('Energy', `${Math.round(sim.energy[i]!)} of ${Math.round(sim.genes.birth[i]!)} to divide`),
         row(i >= 0 ? 'Age' : 'Lived', plural(i >= 0 ? sim.age[i]! : sim.registry.died[id]! - sim.registry.born[id]!, 'step')),
-        row('Living descendants', fmt(children.length)),
+        row('Living descendants', fmt(this.life ? sim.livingDescendants(id).length : children.length)),
         row('Ancestors', line.length ? `${plural(line.length, 'generation')}, back to founder ${fmt(line.at(-1)! + 1)}` : 'None, a founder'),
         parent !== undefined && row('Parent', `${fmt(parent + 1)}, ${alive(parent) ? 'alive' : 'dead'}`),
       ),
@@ -265,13 +314,163 @@ export class EvolutionMode implements Mode {
     );
   }
 
+  // Steering ------------------------------------------------------------------
+
+  private takeOver(): void {
+    const { sim } = this;
+    let at = sim.indexOf(this.selected);
+    // Nobody chosen: take the best-fed grazer.
+    if (at < 0) for (let i = 0; i < sim.n; i++) if (!sim.hunter[i] && (at < 0 || sim.energy[i]! > sim.energy[at]!)) at = i;
+    if (at < 0) return;
+    this.life = { root: sim.id[at]!, since: sim.steps, bodies: 1 };
+    this.lifeNote = '';
+    this.inhabit(at);
+    this.app.setPlaying(true);
+    this.dish.canvas.focus({ preventScroll: true });
+  }
+  private inhabit(i: number): void {
+    this.sim.pilot = { id: this.sim.id[i]!, angle: null };
+    this.selected = this.sim.id[i]!;
+    this.steer();
+    this.updateInspector();
+    this.paintLife();
+  }
+  private letGo(note = ''): void {
+    if (this.life) {
+      const score = { steps: this.sim.steps - this.life.since, bodies: this.life.bodies };
+      if (score.steps > this.best().steps) storage.set('lineage', score);
+    }
+    this.life = null;
+    this.lifeNote = note;
+    this.held.clear();
+    this.sim.pilot = null;
+    this.updateInspector();
+    this.paintLife();
+  }
+  private best(): LifeScore {
+    const b = storage.get('lineage') as LifeScore | null;
+    return Number.isFinite(b?.steps) && Number.isFinite(b?.bodies) ? b! : { steps: 0, bodies: 0 };
+  }
+  /** When the body dies, carry on as whichever descendant has the most energy. */
+  private follow(): void {
+    const { life, sim } = this;
+    if (!life || !sim.pilot || sim.indexOf(sim.pilot.id) >= 0) return;
+    const heirs = sim.livingDescendants(life.root);
+    if (!heirs.length) {
+      this.letGo(`Your line ended after ${plural(sim.steps - life.since, 'step')} and ${plural(life.bodies, 'body', 'bodies')}.`);
+      this.app.chime('tick');
+      return;
+    }
+    life.bodies++;
+    this.lifeNote = 'You died, and carry on as one of your descendants.';
+    this.inhabit(heirs.reduce((a, b) => (sim.energy[b]! > sim.energy[a]! ? b : a)));
+  }
+  handleKey(key: string, down: boolean): boolean {
+    if (!this.life) return false;
+    if (key === 'Escape') {
+      if (down) this.letGo();
+      return true;
+    }
+    const dir = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down' }[key.toLowerCase()];
+    if (!dir) return false;
+    if (down) this.held.add(dir);
+    else this.held.delete(dir);
+    this.steer();
+    return true;
+  }
+  private steer(): void {
+    const { pilot } = this.sim;
+    if (!pilot) return;
+    const on = (d: string) => Number(this.held.has(d));
+    const [dx, dy] = [on('right') - on('left'), on('down') - on('up')];
+    pilot.angle = dx || dy ? Math.atan2(dy, dx) : null;
+  }
+  private steerTo(x: number, y: number): void {
+    const { pilot } = this.sim;
+    const i = pilot ? this.sim.indexOf(pilot.id) : -1;
+    if (i >= 0) pilot!.angle = Math.atan2(y - this.sim.y[i]!, x - this.sim.x[i]!);
+  }
+  private paintLife(): void {
+    const { life, sim } = this;
+    const best = this.best();
+    const row = (label: string, value: string) => h('div', { class: 'fact' }, h('dt', null, label), h('dd', null, value));
+    if (!life) {
+      fill(this.lifeBox,
+        h('p', { class: 'hint' }, this.lifeNote || 'Steer one organism yourself. Eat, dodge anything bigger, and divide. When you die you carry on as a descendant, so the family is what you are really keeping alive.'),
+        h('div', { class: 'row' }, button({ icon: 'play_as', label: this.selected >= 0 && sim.indexOf(this.selected) >= 0 ? 'Become the selected one' : 'Take control', onClick: () => this.takeOver() })),
+        best.steps > 0 && h('dl', null, row('Longest line', `${plural(best.steps, 'step')}, ${plural(best.bodies, 'body', 'bodies')}`)));
+      return;
+    }
+    const i = sim.pilot ? sim.indexOf(sim.pilot.id) : -1;
+    const share = i < 0 ? 0 : Math.min(1, sim.energy[i]! / sim.genes.birth[i]!);
+    const hunter = i >= 0 && sim.hunter[i] === 1;
+    fill(this.lifeBox,
+      h('p', { class: 'hint' }, this.lifeNote || `Arrow keys or WASD, or drag in the dish. ${hunter ? 'You are a hunter: chase grazers.' : 'Eat food and keep away from anything bigger.'} Escape lets go.`),
+      h('div', { class: 'gene' }, h('span', null, 'Until you divide'), h('span', { class: 'bar' }, h('i', { style: `width:${share * 100}%` })), h('b', null, `${Math.round(share * 100)}%`)),
+      h('dl', null, row('Living family', fmt(sim.livingDescendants(life.root).length + (sim.indexOf(life.root) >= 0 ? 1 : 0))), row('Bodies used', fmt(life.bodies)), row('Line has lasted', plural(sim.steps - life.since, 'step'))),
+      h('div', { class: 'row' }, button({ label: 'Let go', onClick: () => this.letGo() })));
+  }
+
+  // Mode ----------------------------------------------------------------------
+
+  get dishes() {
+    return [this.dish];
+  }
+  steps(): number {
+    return this.sim.steps;
+  }
+  snapshot(): unknown {
+    return this.sim.snapshot();
+  }
+  restore(s: never): void {
+    if (this.life) this.letGo('Going back in time ended your turn.');
+    this.sim.restore(s);
+    this.pickedSpecies = -1;
+    this.watcher.reset(this.sim);
+    this.sync();
+    this.refresh();
+  }
+  twin(): Twin {
+    const sim = new EvolutionSim(1, this.rules);
+    sim.restore(this.sim.snapshot());
+    const dish = new Dish('The original world', 'It keeps the old rules.');
+    dish.setWorld(this.rules.width, this.rules.height);
+    return {
+      dish, steps: () => sim.steps, step: () => sim.step(), render: () => this.draw(dish, sim),
+      apart: () => {
+        const mine = new Map<number, number>();
+        for (let i = 0; i < this.sim.n; i++) mine.set(this.sim.id[i]!, i);
+        let same = 0;
+        for (let i = 0; i < sim.n; i++) {
+          const j = mine.get(sim.id[i]!);
+          if (j !== undefined && Math.hypot(sim.x[i]! - this.sim.x[j]!, sim.y[i]! - this.sim.y[j]!) < 12) same++;
+        }
+        return 1 - same / Math.max(1, sim.n, this.sim.n);
+      },
+    };
+  }
+  moments() {
+    return this.watcher.look(this.sim);
+  }
+  stats(): Record<string, number> {
+    const sides = this.sim.history.at(-1)?.sides;
+    const [a, b] = [sides?.[0].size ?? NaN, sides?.[1].size ?? NaN];
+    const gap = Math.abs(a - b) / Math.min(a, b);
+    return { ...this.sim.stats(), sizeGap: Number.isFinite(gap) ? gap : 0 };
+  }
+
   step(): void {
     this.sim.step();
+    this.follow();
   }
 
   render(): void {
-    const { ctx, scale: s, canvas } = this.dish;
-    const { sim } = this;
+    this.draw(this.dish, this.sim);
+  }
+
+  private draw(dish: Dish, sim: EvolutionSim): void {
+    const { ctx, scale: s, canvas } = dish;
+    const main = sim === this.sim;
     const { genes } = sim;
     const look = looks.get('evolution');
     ctx.fillStyle = look.background;
@@ -304,26 +503,31 @@ export class EvolutionMode implements Mode {
       const x = sim.x[i]! * s;
       const y = sim.y[i]! * s;
       const r = genes.size[i]! * s * look.size;
+      const hunts = sim.hunter[i] === 1;
+      const body = hunts ? 'triangle' : look.body;
+      const fade = main && this.pickedSpecies >= 0 && sim.species[i] !== this.pickedSpecies ? 0.2 : 1;
       let color: string;
-      if (by === 'side') color = SIDE_COLORS[sim.side[i]!]!;
+      if (by === 'species') color = speciesColor(sim.species[i]!, hunts);
+      else if (by === 'side') color = SIDE_COLORS[sim.side[i]!]!;
       else {
         const [lo, hi] = GENE_RANGE[by];
         color = RAMP[Math.min(23, Math.max(0, Math.round(((genes[by][i]! - lo) / (hi - lo)) * 23)))]!;
       }
       const fullness = Math.min(1, sim.energy[i]! / genes.birth[i]!);
-      if (look.body !== 'microbe') {
+      if (body !== 'microbe') {
         ctx.translate(x, y);
         ctx.rotate(sim.heading[i]! + Math.PI / 2);
         ctx.beginPath();
-        shapePath(ctx, look.body, r);
+        shapePath(ctx, body, r);
         ctx.fillStyle = ctx.strokeStyle = color;
-        ctx.globalAlpha = 0.25 + 0.55 * fullness;
+        ctx.globalAlpha = (0.25 + 0.55 * fullness) * fade;
         ctx.fill('evenodd');
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha = fade;
         ctx.lineWidth = Math.max(1, s * 0.9);
         ctx.stroke();
         ctx.resetTransform();
-        if (this.kin.has(id)) this.ring(x, y, r * 1.35 + 3 * s, s);
+        ctx.globalAlpha = 1;
+        if (this.kin.has(id)) this.ring(ctx, x, y, r * 1.35 + 3 * s, s);
         continue;
       }
       const cos = Math.cos(sim.heading[i]!);
@@ -332,7 +536,7 @@ export class EvolutionMode implements Mode {
       const len = r * (0.7 + genes.speed[i]! * 0.55);
       const wave = Math.sin(sim.age[i]! * 0.25 + id) * r * 0.55;
       ctx.strokeStyle = color;
-      ctx.globalAlpha = 0.55;
+      ctx.globalAlpha = 0.55 * fade;
       ctx.lineWidth = Math.max(1, r * 0.2);
       ctx.beginPath();
       ctx.moveTo(x - cos * r, y - sin * r);
@@ -342,21 +546,22 @@ export class EvolutionMode implements Mode {
       ctx.beginPath();
       ctx.ellipse(x, y, r * 1.15, r * 0.88, sim.heading[i]!, 0, Math.PI * 2);
       ctx.fillStyle = color;
-      ctx.globalAlpha = 0.22 + 0.5 * fullness;
+      ctx.globalAlpha = (0.22 + 0.5 * fullness) * fade;
       ctx.fill();
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = fade;
       ctx.lineWidth = Math.max(1, s * 0.9);
       ctx.stroke();
       ctx.beginPath();
       ctx.arc(x + cos * r * 0.3, y + sin * r * 0.3, r * 0.26, 0, Math.PI * 2);
       ctx.fill();
-      if (this.kin.has(id)) this.ring(x, y, r * 1.15 + 3 * s, s);
+      ctx.globalAlpha = 1;
+      if (this.kin.has(id)) this.ring(ctx, x, y, r * 1.15 + 3 * s, s);
     }
 
     if (picked >= 0) {
       const x = sim.x[picked]! * s;
       const y = sim.y[picked]! * s;
-      this.ring(x, y, genes.size[picked]! * 1.25 * s * look.size + 4 * s, 2 * s);
+      this.ring(ctx, x, y, genes.size[picked]! * 1.25 * s * look.size + 4 * s, 2 * s);
       ctx.lineWidth = s;
       ctx.setLineDash([4 * s, 5 * s]);
       ctx.globalAlpha = 0.5;
@@ -366,12 +571,11 @@ export class EvolutionMode implements Mode {
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;
     }
-    this.dish.drawCursor();
+    if (!this.life) dish.drawCursor();
   }
 
   /** A marker that shows up on light and dark backgrounds alike. */
-  private ring(x: number, y: number, r: number, width: number): void {
-    const { ctx } = this.dish;
+  private ring(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, width: number): void {
     ctx.strokeStyle = inkOn(looks.get('evolution').background);
     ctx.lineWidth = width;
     ctx.beginPath();
@@ -379,16 +583,28 @@ export class EvolutionMode implements Mode {
     ctx.stroke();
   }
 
+  /** The idle box holds a button, which must not be rebuilt while someone is pressing it. */
+  private paintLifeIfChanged(): void {
+    const key = this.life ? 'live' : `${this.selected >= 0 && this.sim.indexOf(this.selected) >= 0}`;
+    if (this.life ? !this.lifeBox.matches(':active') : key !== this.lifeKey) this.paintLife();
+    this.lifeKey = key;
+  }
+  private lifeKey = '';
+
   refresh(): void {
     this.refreshPanel();
     if (this.selected >= 0) this.updateInspector();
+    this.paintLifeIfChanged();
   }
 
   reset(seed = this.seed): void {
     this.seed = seed;
-    this.selected = -1;
+    this.selected = this.pickedSpecies = -1;
+    if (this.life) this.letGo('Your turn ended when the world restarted.');
     this.sim.reset(seed, this.rules);
+    this.watcher.reset(this.sim);
     this.updateInspector();
+    this.paintLife();
     this.app.changed();
   }
   randomize(): void {

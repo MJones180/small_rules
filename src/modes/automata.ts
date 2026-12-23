@@ -10,7 +10,8 @@ import { fill, fmt, h, plural } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { looks } from '../ui/looks';
 import { shapePath } from '../ui/species';
-import { freshSeed, History, type App, type Mode } from './mode';
+import type { Moment } from '../sim/watch';
+import { freshSeed, History, type App, type Mode, type Twin } from './mode';
 
 const NEW_COLORS = ['#7be0b0', '#f0c85a', '#e0567a', '#4a7fe0', '#b98cf0', '#ff8a3d'];
 /** Whole-grid color sets. The first color is the background state. */
@@ -296,16 +297,7 @@ export class AutomataMode implements Mode {
       this.buildRules();
     }
     this.syncControls();
-    const { width, height, states } = this.rules;
-    if (this.image.width !== width || this.image.height !== height || !this.pixels) {
-      this.image.width = width;
-      this.image.height = height;
-      this.pixels = this.image.getContext('2d')!.createImageData(width, height);
-    }
-    states.forEach((s, i) => {
-      const c = parseInt(s.color.slice(1), 16);
-      this.palette[i] = 0xff000000 | ((c & 255) << 16) | (c & 0xff00) | (c >> 16);
-    });
+    const { width, height } = this.rules;
     this.dish.setWorld(width, height);
     this.dish.cursorStep = 1;
     this.app.changed();
@@ -446,40 +438,54 @@ export class AutomataMode implements Mode {
   }
 
   render(): void {
+    this.draw(this.dish, this.sim);
+  }
+
+  private draw(dish: Dish, sim: AutomataSim): void {
+    const { width, height, states } = sim.rules;
+    if (this.image.width !== width || this.image.height !== height || !this.pixels) {
+      this.image.width = width;
+      this.image.height = height;
+      this.pixels = this.image.getContext('2d')!.createImageData(width, height);
+    }
+    states.forEach((s, i) => {
+      const c = parseInt(s.color.slice(1), 16);
+      this.palette[i] = 0xff000000 | ((c & 255) << 16) | (c & 0xff00) | (c >> 16);
+    });
     const px = new Uint32Array(this.pixels.data.buffer);
-    const { cells } = this.sim;
+    const { cells } = sim;
     for (let i = 0; i < cells.length; i++) px[i] = this.palette[cells[i]!]!;
     this.image.getContext('2d')!.putImageData(this.pixels, 0, 0);
-    const { ctx, canvas } = this.dish;
+    const { ctx, canvas } = dish;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.image, 0, 0, canvas.width, canvas.height);
-    const mask = this.cellMask();
+    const mask = this.cellMask(dish, sim.rules);
     if (mask) ctx.drawImage(mask, 0, 0);
     const mark = this.inspected;
     if (mark) {
-      const s = this.dish.scale;
+      const s = dish.scale;
       ctx.strokeStyle = '#fff';
       ctx.lineWidth = 2;
       ctx.strokeRect(mark.x * s - 2, mark.y * s - 2, s + 4, s + 4);
     }
-    this.dish.drawCursor();
+    dish.drawCursor();
   }
 
-  private mask = document.createElement('canvas');
-  private maskKey = '';
+  private masks = new Map<string, HTMLCanvasElement>();
 
   /** Everything outside the cell shape, in the background state's color. Drawn once, then laid over each frame. */
-  private cellMask(): HTMLCanvasElement | null {
+  private cellMask(dish: Dish, rules: AutomataRules): HTMLCanvasElement | null {
     const { shape } = looks.get('automata');
     if (shape === 'square') return null;
-    const { width, height, states } = this.rules;
-    const { canvas, scale } = this.dish;
+    const { width, height, states } = rules;
+    const { canvas, scale } = dish;
     const key = [shape, width, height, canvas.width, canvas.height, states[0]!.color].join();
-    if (key === this.maskKey) return this.mask;
-    this.maskKey = key;
-    this.mask.width = canvas.width;
-    this.mask.height = canvas.height;
-    const ctx = this.mask.getContext('2d')!;
+    const made = this.masks.get(key);
+    if (made) return made;
+    if (this.masks.size > 3) this.masks.clear();
+    const mask = h('canvas', { width: canvas.width, height: canvas.height });
+    this.masks.set(key, mask);
+    const ctx = mask.getContext('2d')!;
     ctx.fillStyle = states[0]!.color;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.globalCompositeOperation = 'destination-out';
@@ -497,7 +503,67 @@ export class AutomataMode implements Mode {
       }
     }
     ctx.fill();
-    return this.mask;
+    return mask;
+  }
+
+  get dishes() {
+    return [this.dish];
+  }
+  steps(): number {
+    return this.sim.steps;
+  }
+  snapshot(): unknown {
+    return { sim: this.sim.snapshot(), pattern: this.pattern };
+  }
+  restore(s: never): void {
+    const { sim, pattern } = s as { sim: ReturnType<AutomataSim['snapshot']>; pattern: Uint8Array | null };
+    this.sim.restore(sim);
+    this.pattern = pattern;
+    this.brush = Math.min(this.brush, sim.rules.states.length - 1);
+    this.samples = this.samples.filter((p) => p.step <= sim.steps && p.pop.length === sim.rules.states.length);
+    this.hideCard();
+    this.sync();
+  }
+  twin(): Twin {
+    const sim = new AutomataSim(1, this.rules);
+    sim.restore(this.sim.snapshot());
+    const dish = new Dish('The original grid', 'It keeps the old rules.');
+    dish.setWorld(this.rules.width, this.rules.height);
+    return {
+      dish, steps: () => sim.steps, step: () => sim.step(), render: () => this.draw(dish, sim),
+      apart: () => {
+        const [a, b] = [sim.cells, this.sim.cells];
+        return a.length === b.length ? a.reduce((n, c, i) => n + (c === b[i] ? 0 : 1), 0) / a.length : 1;
+      },
+    };
+  }
+  private shares: number[] = [];
+  private told = 0;
+  moments(): Moment[] {
+    const out: Moment[] = [];
+    const { states } = this.rules;
+    const now = this.sim.population.map((p) => p / this.sim.cells.length);
+    if (this.sim.steps < this.told) this.shares = [];
+    if (this.sim.steps - this.told < 8 && this.shares.length) return out;
+    if (this.shares.length === now.length) {
+      now.forEach((v, i) => {
+        const was = this.shares[i]!;
+        const name = states[i]!.name;
+        if (v === 0 && was > 0) out.push({ text: `The last ${name} cell is gone.`, note: { pitch: 0, pan: 0.5, level: 0.8 } });
+        else if (was === 0 && v > 0) out.push({ text: `The first ${name} has appeared.`, note: { pitch: 0.9, pan: 0.5, level: 0.6 } });
+        else if (v > 0.5 && was <= 0.5 && i > 0) out.push({ text: `More than half the grid is now ${name}.` });
+        else if (was > 0.08 && v < was * 0.6) out.push({ text: `A sudden drop in ${name}: ${percent(was)} to ${percent(v)}.` });
+      });
+      const change = now.reduce((a, v, i) => a + Math.abs(v - this.shares[i]!), 0);
+      const lead = now.indexOf(Math.max(...now.slice(1)));
+      out.push({ note: { pitch: Math.min(1, now[lead]! * 1.4), pan: lead / states.length, level: Math.min(0.7, 0.1 + change * 4) } });
+    }
+    this.shares = now;
+    this.told = this.sim.steps;
+    return out;
+  }
+  stats(): Record<string, number> {
+    return this.sim.stats();
   }
 
   refresh(): void {

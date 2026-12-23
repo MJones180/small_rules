@@ -104,6 +104,22 @@ export function flatAppearance<K extends 'evolution' | 'genetics'>(mode: K, o: {
   return section('Appearance', styles.el, field('Body', bodies), size.el, h('div', { class: 'swatches' }, colors.map((c) => h('label', null, c.input, c.label))), o.extra ?? [], h('div', { class: 'row' }, resetButton(mode)));
 }
 
+/** Three-color gradient for the screens that show amounts. */
+export function fieldAppearance(mode: 'chemistry' | 'lenia'): HTMLElement {
+  const styles = styleChips(mode);
+  const inputs = ([['low', 'Empty'], ['middle', 'Halfway'], ['high', 'Full']] as const).map(([key, label]) => ({ key, label, input: colorInput(label, '#000000', (v) => looks.change(mode, { [key]: v })) }));
+  const bar = h('i', { class: 'ramp' });
+  const sync = () => {
+    const look = looks.get(mode);
+    styles.sync();
+    for (const i of inputs) i.input.value = look[i.key];
+    bar.style.background = `linear-gradient(90deg, ${look.low}, ${look.middle}, ${look.high})`;
+  };
+  looks.on(mode, sync);
+  sync();
+  return section('Appearance', styles.el, h('div', { class: 'legend' }, bar), h('div', { class: 'swatches thirds' }, inputs.map((c) => h('label', null, c.input, c.label))), h('div', { class: 'row' }, resetButton(mode)));
+}
+
 export function automataAppearance(): { styles: HTMLElement } {
   const styles = styleChips('automata');
   looks.on('automata', styles.sync);

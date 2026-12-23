@@ -212,6 +212,17 @@ export class AutomataSim implements Simulation<AutomataRules> {
     this.count();
   }
 
+  /** Cell histories are left out, so inspecting right after a jump starts fresh. */
+  snapshot() {
+    return { rules: this.rules, steps: this.steps, rng: this.rng.state, cells: this.cells.slice() };
+  }
+  restore(s: ReturnType<AutomataSim['snapshot']>): void {
+    this.setRules(s.rules);
+    this.setCells(s.cells);
+    this.steps = s.steps;
+    this.rng.state = s.rng;
+  }
+
   explain(x: number, y: number): CellHistory {
     const i = y * this.rules.width + x;
     const id = this.lastRule[i]!;

@@ -3,6 +3,7 @@ import { LEVELS } from '../sim/levels';
 import { specimenName } from '../sim/names';
 import { ParticleSim } from '../sim/particles';
 import { blankGuess, hintFor, PASS, PUZZLE_DISH, puzzleRules, type Puzzle } from '../sim/puzzle';
+import { ParticleWatcher, type Moment } from '../sim/watch';
 import type { Specimen } from '../store/codec';
 import { storage } from '../store/storage';
 import { particleAppearance } from '../ui/appearance';
@@ -290,6 +291,35 @@ export class PuzzleMode implements Mode {
     const upTo = this.trials.slice(0, this.trials.findIndex((t) => t.match.total >= PASS) + 1);
     const bars = upTo.map((t) => (t.match.total >= PASS ? '🟩' : t.match.total >= 60 ? '🟨' : '⬜')).join('');
     return `Petri ${n ? `level ${n}` : this.key}\n${bars} ${Math.floor(upTo.at(-1)?.match.total ?? 0)}%, ${plural(this.hints, 'hint')}\n${location.origin}${location.pathname}#${this.link()}`;
+  }
+
+  get dishes() {
+    return [this.targetDish, this.myDish];
+  }
+  steps(): number {
+    return this.mySim.steps;
+  }
+  snapshot(): unknown {
+    return { target: this.targetSim.snapshot(), mine: this.mySim.snapshot(), puzzle: this.puzzle };
+  }
+  restore(s: never): void {
+    const { target, mine, puzzle } = s as { target: ReturnType<ParticleSim['snapshot']>; mine: ReturnType<ParticleSim['snapshot']>; puzzle: Puzzle };
+    if (puzzle !== this.puzzle || !puzzle) return;
+    this.targetSim.restore(target);
+    // Going back in time does not undo the player's guess.
+    this.mySim.restore({ ...mine, rules: puzzleRules(puzzle, this.guess) });
+    this.app.changed();
+  }
+  private watcher = new ParticleWatcher();
+  private heard = 0;
+  /** Notes only. Working out what is happening is the puzzle. */
+  moments(): Moment[] {
+    if (Math.abs(this.mySim.steps - this.heard) < 40) return [];
+    this.heard = this.mySim.steps;
+    return this.watcher.look(this.mySim, looks.names()).flatMap((m) => (m.note ? [{ note: m.note }] : []));
+  }
+  stats(): Record<string, number> {
+    return this.mySim.stats();
   }
 
   step(): void {

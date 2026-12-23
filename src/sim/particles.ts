@@ -234,6 +234,21 @@ export class ParticleSim implements Simulation<ParticleRules> {
     }
   }
 
+  snapshot() {
+    const { n } = this;
+    return { rules: this.rules, n, steps: this.steps, rng: this.rng.state, x: this.x.slice(0, n), y: this.y.slice(0, n), vx: this.vx.slice(0, n), vy: this.vy.slice(0, n) };
+  }
+  restore(s: ReturnType<ParticleSim['snapshot']>): void {
+    this.setRules(s.rules);
+    this.x.set(s.x);
+    this.y.set(s.y);
+    this.vx.set(s.vx);
+    this.vy.set(s.vy);
+    this.steps = s.steps;
+    this.rng.state = s.rng;
+    this.pointer.strength = 0;
+  }
+
   /** Indices within reach of particle i, found through the grid. */
   neighborsOf(i: number): number[] {
     const { x, y, grid, cells } = this;

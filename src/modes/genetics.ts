@@ -1,4 +1,5 @@
-import { defaultGeneticsRules, FOOD_RADIUS, GENETICS_PRESETS, GeneticsSim, randomWalls, type Crossover, type GeneticsRules, type Selection, type Wall, type Yardstick } from '../sim/genetics';
+import { BRAIN_GENES, SENSES } from '../sim/brain';
+import { defaultGeneticsRules, FEELERS, FOOD_RADIUS, GENETICS_PRESETS, GeneticsSim, randomCourse, SIGHT, type Crossover, type GeneticsRules, type Mind, type Selection, type Wall, type Yardstick } from '../sim/genetics';
 import { specimenName } from '../sim/names';
 import { Rng } from '../sim/rng';
 import { encodeSpecimen, type Specimen } from '../store/codec';
@@ -8,15 +9,21 @@ import { LineChart } from '../ui/chart';
 import { button, field, presets, section, segmented, select, slider, toggle } from '../ui/controls';
 import { Dish } from '../ui/dish';
 import { fill, fmt, h, inkOn, plural } from '../ui/dom';
-import { directionKey, genomeStrip } from '../ui/genome';
+import { BrainView } from '../ui/brain-view';
+import { directionKey, genomeStrip, weightColor, weightKey } from '../ui/genome';
 import { looks } from '../ui/looks';
 import { shapePath } from '../ui/species';
-import { freshSeed, History, type App, type Mode } from './mode';
+import type { Moment } from '../sim/watch';
+import { freshSeed, History, type App, type Mode, type Twin } from './mode';
 
 type Tool = 'inspect' | 'wall' | 'erase' | 'food';
 type Kept = { rules: GeneticsRules; name: string; preset: string | null };
 
 const HINTS = {
+  mind: {
+    list: 'A fixed list of moves, followed blindly. Quick to evolve, but it only fits the course it was bred on.',
+    brain: 'A small neural network that feels for walls and smells the food, then decides. The genes are its connections, so it can handle places it has never been.',
+  } satisfies Record<Mind, string>,
   selection: {
     tournament: 'Draw three swimmers at random and let the best one breed. Steady pressure that still gives average swimmers a chance.',
     roulette: 'Every swimmer gets a slice of the wheel as wide as its score. Gentle: when scores are close, it hardly chooses at all.',
@@ -50,6 +57,9 @@ export class GeneticsMode implements Mode {
   private note = h('p', { class: 'hint', role: 'status' });
   private made = h('div', { class: 'inspector' });
   private madeFor = '';
+  private brain = new BrainView();
+  private brainWords = h('p', { class: 'hint' });
+  private brainSection!: HTMLDetailsElement;
   private colors: string[] = [];
   private sync: () => void = () => {};
   private refreshPanel: () => void = () => {};
@@ -177,14 +187,18 @@ export class GeneticsMode implements Mode {
       num('elite', { label: 'Elites', min: 0, max: 10, step: 1, hint: 'How many of the best are copied unchanged' }),
       num('population', { label: 'Population', min: 10, max: 400, step: 10, hint: 'Swimmers per generation. Takes hold next generation' }),
       num('genes', { label: 'Genes', min: 10, max: 90, step: 5, hint: 'Moves per swimmer. More genes also means a longer life' }),
+      // For brains the same setting only decides how long they live.
+      num('genes', { label: 'Lifetime', min: 10, max: 90, step: 5, hint: 'How long each generation gets to swim' }),
     ];
-    const choice = <K extends 'selection' | 'crossover' | 'yardstick'>(key: K, label: string, options: { value: GeneticsRules[K]; label: string }[]) => {
+    const shuffle = toggle({ label: 'New course every generation', value: this.rules.shuffle, onChange: (v) => this.change({ shuffle: v }, 'shuffle') });
+    const choice = <K extends 'mind' | 'selection' | 'crossover' | 'yardstick'>(key: K, label: string, options: { value: GeneticsRules[K]; label: string }[]) => {
       const hint = h('p', { class: 'hint' });
       const seg = segmented<GeneticsRules[K]>({ label, options, value: this.rules[key], onChange: (v) => this.change({ [key]: v }, key) });
       const texts = HINTS[key] as Record<string, string>;
       return { el: h('div', { class: 'choice' }, h('span', { class: 'field-label' }, label), seg.el, hint), sync: () => { seg.set(this.rules[key]); hint.textContent = texts[this.rules[key]]!; } };
     };
     const choices = [
+      choice('mind', 'What the genes describe', [{ value: 'list', label: 'A list of moves' }, { value: 'brain', label: 'A brain' }]),
       choice('selection', 'Who gets to breed', [{ value: 'tournament', label: 'Tournament' }, { value: 'roulette', label: 'Roulette' }, { value: 'top', label: 'Top fifth' }]),
       choice('crossover', 'How parents combine', [{ value: 'cut', label: 'One cut' }, { value: 'mix', label: 'Coin flips' }, { value: 'clone', label: 'Clone' }]),
       choice('yardstick', 'Yardstick', [{ value: 'path', label: 'Around walls' }, { value: 'straight', label: 'Straight line' }]),
@@ -199,6 +213,7 @@ export class GeneticsMode implements Mode {
       },
     });
     this.note.textContent = 'Click a swimmer to see its parents.';
+    const fresh = button({ icon: 'dice', label: 'Try a new course', onClick: () => this.change(randomCourse(this.rules, new Rng(freshSeed())), 'course') });
     const clear = button({ icon: 'eraser', label: 'Clear walls', onClick: () => this.change({ walls: [] }, 'clear') });
 
     const by = select<GeneticsLook['colorBy']>({ label: 'Color by', options: [{ value: 'family', label: 'Family' }, { value: 'score', label: 'Score so far' }, { value: 'single', label: 'One color' }], value: 'family', onChange: (v) => looks.change('genetics', { colorBy: v }) });
@@ -218,13 +233,18 @@ export class GeneticsMode implements Mode {
       picker.set(this.preset);
       for (const s of sliders) s.set(this.rules[s.key]);
       for (const c of choices) c.sync();
-      clear.disabled = this.rules.walls.length === 0;
+      const brains = this.rules.mind === 'brain';
+      sliders[3]!.el.hidden = brains;
+      sliders[4]!.el.hidden = !brains;
+      this.brainSection.hidden = !brains;
+      shuffle.set(this.rules.shuffle);
       this.dish.setWorld(this.rules.width, this.rules.height);
       this.madeFor = '';
       this.app.changed();
     };
 
     this.refreshPanel = () => {
+      clear.disabled = this.rules.walls.length === 0;
       const past = this.sim.history;
       const last = past.at(-1);
       const pct = (v: number | undefined) => (v === undefined ? '–' : `${Math.round(v * 100)}%`);
@@ -243,6 +263,7 @@ export class GeneticsMode implements Mode {
       this.paintMade();
     };
 
+    this.brainSection = section('Inside a brain', this.brainWords, this.brain.el, weightKey());
     const metric = (label: string, out: HTMLElement, color?: string) => h('div', { class: 'metric' }, h('span', { class: 'legend-item' }, color && h('i', { style: `background:var(${color})` }), label), out);
     return h(
       'div',
@@ -254,9 +275,10 @@ export class GeneticsMode implements Mode {
         scores.el,
         h('div', { class: 'gene-charts tight' }, metric('Best score', facts.best, '--accent'), metric('Average', facts.average, '--ink-3'), metric('Arrived', facts.arrived), metric('Diversity', facts.diversity)),
         variety.el),
+      this.brainSection,
       section('How a swimmer is made', this.made),
       section('The algorithm', choices.map((c) => c.el), sliders.map((s) => s.el)),
-      section('Course', field('Tool', tool.el), this.note, h('div', { class: 'row' }, clear)),
+      section('Course', field('Tool', tool.el), this.note, h('div', { class: 'row' }, fresh, clear), shuffle.el),
       appearance,
     );
   }
@@ -268,14 +290,17 @@ export class GeneticsMode implements Mode {
     const key = `${i} ${sim.generation} ${this.selected >= 0} ${sim.origin !== null}`;
     if (key === this.madeFor) return;
     this.madeFor = key;
-    const { genes } = this.rules;
+    const genes = sim.genomeLength;
+    const brains = this.rules.mind === 'brain';
+    const color = brains ? weightColor : undefined;
+    const key_ = brains ? weightKey : directionKey;
     const own = sim.dna.subarray(i * genes, (i + 1) * genes);
     const o = sim.origin;
     const row = (label: string, detail: string, strip: HTMLElement) => h('div', { class: 'strand' }, h('div', { class: 'metric' }, h('span', null, label), h('b', null, detail)), strip);
     if (!o) {
       fill(this.made,
-        h('p', { class: 'hint' }, 'Each swimmer is a list of moves, read left to right. In the first generation every move is random.'),
-        row(`Swimmer ${i + 1}`, plural(genes, 'gene'), genomeStrip(own, { label: 'Genome of random directions' })), directionKey());
+        h('p', { class: 'hint' }, brains ? 'Each swimmer is a list of connection strengths. In the first generation they are all random.' : 'Each swimmer is a list of moves, read left to right. In the first generation every move is random.'),
+        row(`Swimmer ${i + 1}`, plural(genes, 'gene'), genomeStrip(own, { label: 'Random genome', color })), key_());
       return;
     }
     const [a, b] = [o.a[i]!, o.b[i]!];
@@ -289,10 +314,10 @@ export class GeneticsMode implements Mode {
         elite ? 'An elite: one of last generation’s best, copied without any change.'
         : a === b ? `One parent, copied with ${plural(count, 'mutation')}.`
         : `The bright stretches of each parent were passed on. ${count ? `Then ${plural(count, 'gene')} mutated, marked below.` : 'Nothing mutated this time.'}`),
-      row(a === b ? 'Parent' : 'First parent', `scored ${Math.round(o.scores[a]!)}`, genomeStrip(parent(a), { label: 'Genome of the first parent', dim: fromB })),
-      a !== b && row('Second parent', `scored ${Math.round(o.scores[b]!)}`, genomeStrip(parent(b), { label: 'Genome of the second parent', dim: (g) => !fromB(g) })),
-      row(`Swimmer ${i + 1}${elite ? ', elite' : ''}`, count ? plural(count, 'mutation') : 'exact copies', genomeStrip(own, { label: 'Genome of this swimmer', marked: mutated })),
-      directionKey(),
+      row(a === b ? 'Parent' : 'First parent', `scored ${Math.round(o.scores[a]!)}`, genomeStrip(parent(a), { label: 'Genome of the first parent', color, dim: fromB })),
+      a !== b && row('Second parent', `scored ${Math.round(o.scores[b]!)}`, genomeStrip(parent(b), { label: 'Genome of the second parent', color, dim: (g) => !fromB(g) })),
+      row(`Swimmer ${i + 1}${elite ? ', elite' : ''}`, count ? plural(count, 'mutation') : 'exact copies', genomeStrip(own, { label: 'Genome of this swimmer', color, marked: mutated })),
+      key_(),
     );
   }
 
@@ -305,16 +330,87 @@ export class GeneticsMode implements Mode {
     else this.colors = Array.from({ length: 21 }, (_, i) => `color-mix(in oklab, ${look.color} ${look.colorBy === 'single' ? 100 : 35 + i * 3.25}%, ${dark ? '#4a5658' : '#c9c5b8'})`);
   }
 
+  get dishes() {
+    return [this.dish];
+  }
+  steps(): number {
+    return this.sim.steps;
+  }
+  snapshot(): unknown {
+    return this.sim.snapshot();
+  }
+  restore(s: never): void {
+    this.sim.restore(s);
+    this.told = this.sim.generation;
+    if (this.selected >= this.sim.n) this.selected = -1;
+    this.sync();
+    this.refresh();
+  }
+  twin(): Twin {
+    const sim = new GeneticsSim(1, this.rules);
+    sim.restore(this.sim.snapshot());
+    const dish = new Dish('The original population', 'It keeps the old rules.');
+    dish.setWorld(this.rules.width, this.rules.height);
+    return {
+      dish, steps: () => sim.steps, step: () => sim.step(), render: () => this.draw(dish, sim),
+      apart: () => {
+        const n = Math.min(sim.n, this.sim.n);
+        let far = 0;
+        for (let i = 0; i < n; i++) if (Math.hypot(sim.x[i]! - this.sim.x[i]!, sim.y[i]! - this.sim.y[i]!) > 12) far++;
+        return far / Math.max(1, n);
+      },
+    };
+  }
+  private told = 1;
+  private arrivals = 0;
+  moments(): Moment[] {
+    const out: Moment[] = [];
+    const { sim } = this;
+    const pan = 0.5;
+    const home = sim.fate.reduce((a, f) => a + Number(f === 2), 0);
+    if (home > this.arrivals) out.push({ note: { pitch: 0.4 + 0.6 * (sim.clock / sim.life), pan: this.rules.food.x / this.rules.width, level: Math.min(0.7, 0.2 + (home - this.arrivals) * 0.05) } });
+    this.arrivals = home;
+    if (sim.generation < this.told) this.told = sim.generation;
+    if (sim.generation === this.told) return out;
+    this.told = sim.generation;
+    const [prev, last] = [sim.history.at(-2), sim.history.at(-1)];
+    if (!last) return out;
+    out.push({ note: { pitch: last.average / 100, pan, level: 0.5 } });
+    if (last.arrived > 0 && !sim.history.slice(0, -1).some((r) => r.arrived > 0)) out.push({ text: `Generation ${last.generation} is the first to reach the food.`, note: { pitch: 1, pan, level: 0.8 } });
+    else if (prev && last.best > prev.best + 8) out.push({ text: `A breakthrough: the best score jumped from ${Math.round(prev.best)} to ${Math.round(last.best)}.` });
+    else if (prev && prev.average - last.average > 12) out.push({ text: `The average fell from ${Math.round(prev.average)} to ${Math.round(last.average)}.` });
+    else if (prev && last.diversity < 0.15 && prev.diversity >= 0.15) out.push({ text: 'Almost everyone is alike now. Progress will be slow from here.' });
+    else if (prev && last.arrived > 0.5 && prev.arrived <= 0.5) out.push({ text: 'More than half of them now reach the food.' });
+    return out;
+  }
+  stats(): Record<string, number> {
+    return this.sim.stats();
+  }
+
   step(): void {
     this.sim.step();
   }
 
+  /** The swimmer whose brain is on show: the selected one, or an elite. */
+  private get subject(): number {
+    return this.selected >= 0 && this.selected < this.sim.n ? this.selected : 0;
+  }
+
   render(): void {
-    const { ctx, canvas, scale: s } = this.dish;
-    const { sim } = this;
+    this.draw(this.dish, this.sim);
+    if (this.rules.mind !== 'brain') return;
+    const i = this.subject;
+    this.brain.draw(this.sim.dna, i * BRAIN_GENES, this.sim.senses, i * SENSES);
+    const words = `Swimmer ${i + 1}${this.selected < 0 && this.sim.origin && this.sim.origin.elite > 0 ? ', last generation’s best' : ''}. ${this.selected < 0 ? 'Click any swimmer to look inside it.' : 'Its feelers are drawn in the dish.'}`;
+    if (this.brainWords.textContent !== words) this.brainWords.textContent = words;
+  }
+
+  private draw(dish: Dish, sim: GeneticsSim): void {
+    const { ctx, canvas, scale: s } = dish;
+    const main = sim === this.sim;
     const look = looks.get('genetics');
     const ink = inkOn(look.background);
-    const { walls, start, food } = this.rules;
+    const { walls, start, food } = sim.rules;
     ctx.globalAlpha = 1;
     ctx.fillStyle = look.background;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -324,7 +420,7 @@ export class GeneticsMode implements Mode {
     for (const w of walls) ctx.roundRect(w.x * s, w.y * s, w.w * s, w.h * s, 4 * s);
     ctx.fill();
     const draft = this.draftWall();
-    if (draft) {
+    if (draft && main) {
       ctx.globalAlpha = 0.5;
       ctx.fillRect(draft.x * s, draft.y * s, draft.w * s, draft.h * s);
       ctx.globalAlpha = 1;
@@ -386,14 +482,31 @@ export class GeneticsMode implements Mode {
     }
     ctx.resetTransform();
     ctx.globalAlpha = 1;
-    if (this.selected >= 0 && this.selected < sim.n) {
+    if (main && sim.rules.mind === 'brain' && sim.fate[this.subject] === 0) {
+      const i = this.subject;
+      const [x, y] = [sim.x[i]! * s, sim.y[i]! * s];
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = s;
+      FEELERS.forEach((turn, k) => {
+        const felt = sim.senses[i * SENSES + k]!;
+        const reach = (1 - felt) * SIGHT * s;
+        const a = sim.heading[i]! + turn;
+        ctx.globalAlpha = 0.15 + felt * 0.75;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + Math.cos(a) * reach, y + Math.sin(a) * reach);
+        ctx.stroke();
+      });
+      ctx.globalAlpha = 1;
+    }
+    if (main && this.selected >= 0 && this.selected < sim.n) {
       ctx.strokeStyle = ink;
       ctx.lineWidth = 2 * s;
       ctx.beginPath();
       ctx.arc(sim.x[this.selected]! * s, sim.y[this.selected]! * s, r * 1.6 + 4 * s, 0, Math.PI * 2);
       ctx.stroke();
     }
-    this.dish.drawCursor();
+    dish.drawCursor();
   }
 
   refresh(): void {
@@ -405,15 +518,15 @@ export class GeneticsMode implements Mode {
     this.selected = -1;
     this.madeFor = '';
     this.sim.reset(seed, this.rules);
+    this.told = 1;
+    this.arrivals = 0;
     this.app.changed();
   }
   randomize(): void {
     const seed = freshSeed();
     const rng = new Rng(seed);
-    const rules = { ...this.rules, genes: 60, food: { x: 610, y: Math.round(rng.range(60, 360)) } };
-    // Keep the food itself clear of walls.
-    const walls = randomWalls(rules, rng).filter((w) => !touches(w, rules.food, 24));
-    this.show({ ...rules, walls }, seed, specimenName(seed), null);
+    const rules = { ...this.rules, genes: 60 };
+    this.show({ ...rules, ...randomCourse(rules, rng) }, seed, specimenName(seed), null);
   }
   undo(): void {
     const before = this.history.undo();

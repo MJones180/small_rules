@@ -1,0 +1,47 @@
+import { expect, test } from 'vitest';
+import { AUTOMATA_PRESETS, AutomataSim } from '../src/sim/automata';
+import { ChemistrySim } from '../src/sim/chemistry';
+import { defaultEvolutionRules, EvolutionSim } from '../src/sim/evolution';
+import { defaultGeneticsRules, GENETICS_PRESETS, GeneticsSim } from '../src/sim/genetics';
+import { LeniaSim } from '../src/sim/lenia';
+import { ParticleSim } from '../src/sim/particles';
+
+interface Rewindable {
+  step(): void;
+  stats(): Record<string, number>;
+  snapshot(): unknown;
+  restore(s: never): void;
+}
+const cases: [string, () => Rewindable, number][] = [
+  ['particles', () => new ParticleSim(3), 200],
+  ['automata', () => new AutomataSim(3, AUTOMATA_PRESETS['Forest fire']!.make()), 80],
+  ['chemistry', () => new ChemistrySim(3), 40],
+  ['lenia', () => new LeniaSim(3), 60],
+  ['evolution', () => new EvolutionSim(3, { ...defaultEvolutionRules(), hunters: 8 }), 700],
+  ['move lists', () => new GeneticsSim(3), 900],
+  ['brains', () => new GeneticsSim(3, { ...defaultGeneticsRules(), ...GENETICS_PRESETS['Unseen mazes']!.rules }), 900],
+];
+
+test.each(cases)('%s: going back and running again gives the same future', (_, make, steps) => {
+  const run = (s: Rewindable, n: number) => {
+    for (let i = 0; i < n; i++) s.step();
+  };
+  const sim = make();
+  run(sim, steps);
+  const saved = sim.snapshot();
+  const then = sim.stats();
+  run(sim, steps);
+  const future = sim.stats();
+  const after = sim.snapshot();
+  sim.restore(saved as never);
+  expect(sim.stats()).toEqual(then);
+  run(sim, steps);
+  expect(sim.stats()).toEqual(future);
+  // A separate dish given the same moment follows the same path.
+  const other = make();
+  other.restore(saved as never);
+  run(other, steps);
+  expect(other.stats()).toEqual(future);
+  const strip = (s: unknown) => JSON.stringify(s, (k, v) => (k === 'registry' ? undefined : ArrayBuffer.isView(v) ? Array.from(v as Float32Array) : v));
+  expect(strip(other.snapshot())).toBe(strip(after));
+});

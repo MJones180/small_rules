@@ -1,6 +1,8 @@
 import { AUTOMATA_LIMITS, type AutomataRules, type CellRule } from '../sim/automata';
+import { CHEMISTRY_LIMITS, type ChemistryRules } from '../sim/chemistry';
 import { EVOLUTION_LIMITS, type EvolutionRules } from '../sim/evolution';
 import { GENETICS_LIMITS, type GeneticsRules } from '../sim/genetics';
+import { LENIA_LIMITS, type LeniaRules } from '../sim/lenia';
 import { PARTICLE_LIMITS, type ParticleRules } from '../sim/particles';
 import { checkLook, type Looks } from './look';
 
@@ -10,6 +12,8 @@ export type Specimen = { name: string; seed: number } & (
   | { mode: 'automata'; rules: AutomataRules; cells?: string; look?: Looks['automata'] }
   | { mode: 'evolution'; rules: EvolutionRules; look?: Looks['evolution'] }
   | { mode: 'genetics'; rules: GeneticsRules; look?: Looks['genetics'] }
+  | { mode: 'chemistry'; rules: ChemistryRules; look?: Looks['chemistry'] }
+  | { mode: 'lenia'; rules: LeniaRules; look?: Looks['lenia'] }
 );
 export type LabMode = Specimen['mode'];
 
@@ -91,19 +95,40 @@ export function checkEvolution(input: unknown): EvolutionRules {
     hardship: num(v.hardship, L.hardship),
     slope: num(v.slope, L.slope),
     founders: num(v.founders, L.founders, true),
+    // Links from before hunters existed do not mention them.
+    hunters: v.hunters === undefined ? 0 : num(v.hunters, L.hunters, true),
     width: num(v.width, L.width, true),
     height: num(v.height, L.height, true),
+  };
+}
+
+const oneOf = <T extends string>(x: unknown, options: readonly T[]): T => {
+  const hit = options.find((o) => o === x);
+  if (!hit) throw new Invalid('unknown option');
+  return hit;
+};
+
+export function checkChemistry(input: unknown): ChemistryRules {
+  const v = dict(input);
+  const L = CHEMISTRY_LIMITS;
+  return {
+    feed: num(v.feed, L.feed), kill: num(v.kill, L.kill), spreadU: num(v.spreadU, L.spreadU), spreadV: num(v.spreadV, L.spreadV),
+    drops: num(v.drops, L.drops, true), width: num(v.width, L.width, true), height: num(v.height, L.height, true),
+  };
+}
+
+export function checkLenia(input: unknown): LeniaRules {
+  const v = dict(input);
+  const L = LENIA_LIMITS;
+  return {
+    radius: num(v.radius, L.radius, true), center: num(v.center, L.center), tolerance: num(v.tolerance, L.tolerance), pace: num(v.pace, L.pace, true),
+    start: oneOf(v.start, ['gliders', 'soup']), count: num(v.count, L.count, true), width: num(v.width, L.width, true), height: num(v.height, L.height, true),
   };
 }
 
 export function checkGenetics(input: unknown): GeneticsRules {
   const v = dict(input);
   const L = GENETICS_LIMITS;
-  const oneOf = <T extends string>(x: unknown, options: readonly T[]): T => {
-    const hit = options.find((o) => o === x);
-    if (!hit) throw new Invalid('unknown option');
-    return hit;
-  };
   const width = num(v.width, L.width, true);
   const height = num(v.height, L.height, true);
   const point = (x: unknown) => {
@@ -118,6 +143,8 @@ export function checkGenetics(input: unknown): GeneticsRules {
     crossover: oneOf(v.crossover, ['cut', 'mix', 'clone']),
     elite: num(v.elite, L.elite, true),
     yardstick: oneOf(v.yardstick, ['straight', 'path']),
+    mind: v.mind === undefined ? 'list' : oneOf(v.mind, ['list', 'brain']),
+    shuffle: v.shuffle === true,
     walls: list(v.walls, L.walls).map((x) => {
       const w = dict(x);
       return { x: num(w.x, [0, width]), y: num(w.y, [0, height]), w: num(w.w, [1, width]), h: num(w.h, [1, height]) };
@@ -139,6 +166,10 @@ export function checkSpecimen(input: unknown): Specimen {
       return { ...base, mode: 'particles', rules: checkParticles(v.rules), ...look('particles') };
     case 'evolution':
       return { ...base, mode: 'evolution', rules: checkEvolution(v.rules), ...look('evolution') };
+    case 'chemistry':
+      return { ...base, mode: 'chemistry', rules: checkChemistry(v.rules), ...look('chemistry') };
+    case 'lenia':
+      return { ...base, mode: 'lenia', rules: checkLenia(v.rules), ...look('lenia') };
     case 'genetics':
       return { ...base, mode: 'genetics', rules: checkGenetics(v.rules), ...look('genetics') };
     case 'automata': {

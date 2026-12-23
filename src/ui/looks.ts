@@ -3,6 +3,8 @@ import { storage } from '../store/storage';
 
 const saved = (storage.get('looks') ?? {}) as Partial<Record<keyof Looks, unknown>>;
 const current: Looks = {
+  chemistry: checkLook('chemistry', saved.chemistry),
+  lenia: checkLook('lenia', saved.lenia),
   particles: checkLook('particles', saved.particles),
   automata: checkLook('automata', saved.automata),
   evolution: checkLook('evolution', saved.evolution),

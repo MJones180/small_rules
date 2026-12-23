@@ -3,7 +3,7 @@ import { gallery, type SavedSpecimen } from '../store/storage';
 import { button, dialog, toast } from './controls';
 import { fill, h } from './dom';
 
-const MODE_LABEL = { particles: 'Particles', automata: 'Automata', evolution: 'Evolution', genetics: 'Genetics' };
+const MODE_LABEL = { particles: 'Particles', automata: 'Automata', chemistry: 'Chemistry', lenia: 'Lenia', evolution: 'Evolution', genetics: 'Genetics' };
 
 export function createGallery(o: { open: (s: Specimen) => void; copyLink: (s: Specimen) => void }): () => void {
   const box = dialog('Gallery', 'wide');

@@ -1,3 +1,4 @@
+import { BRAIN_GENES, SENSES, think } from './brain';
 import { Rng } from './rng';
 import { clamp, type Simulation } from './types';
 
@@ -10,6 +11,8 @@ import { clamp, type Simulation } from './types';
 export type Selection = 'tournament' | 'roulette' | 'top';
 export type Crossover = 'cut' | 'mix' | 'clone';
 export type Yardstick = 'straight' | 'path';
+/** A fixed list of moves, or a small neural network that reacts to what it senses. */
+export type Mind = 'list' | 'brain';
 
 export interface Wall {
   x: number;
@@ -30,6 +33,9 @@ export interface GeneticsRules {
   elite: number;
   /** How distance to the food is judged: through walls, or around them. */
   yardstick: Yardstick;
+  mind: Mind;
+  /** Give every generation a course nobody has seen. */
+  shuffle: boolean;
   walls: Wall[];
   start: { x: number; y: number };
   food: { x: number; y: number };
@@ -58,7 +64,7 @@ const TILE = 10;
 const TAU = Math.PI * 2;
 
 export const defaultGeneticsRules = (): GeneticsRules => ({
-  population: 150, genes: 50, mutation: 0.02, selection: 'tournament', crossover: 'cut', elite: 2, yardstick: 'path',
+  population: 150, genes: 50, mutation: 0.02, selection: 'tournament', crossover: 'cut', elite: 2, yardstick: 'path', mind: 'list', shuffle: false,
   walls: [], start: { x: 60, y: 210 }, food: { x: 610, y: 210 }, width: 680, height: 420,
 });
 
@@ -113,7 +119,7 @@ export class GeneticsSim implements Simulation<GeneticsRules> {
   clock = 0;
   history: GenerationRecord[] = [];
 
-  /** Directions in radians, `genes` of them per swimmer. */
+  /** `genomeLength` numbers per swimmer: directions in radians, or the weights of a brain. */
   dna = new Float32Array(0);
   x = new Float32Array(0);
   y = new Float32Array(0);
@@ -141,6 +147,14 @@ export class GeneticsSim implements Simulation<GeneticsRules> {
   get life(): number {
     return this.rules.genes * HOLD;
   }
+  get genomeLength(): number {
+    return this.rules.mind === 'brain' ? BRAIN_GENES : this.rules.genes;
+  }
+  /** Current direction of travel, for swimmers with brains. */
+  heading = new Float32Array(0);
+  /** What each swimmer last sensed. */
+  senses = new Float32Array(0);
+  private freshGene = (): number => (this.rules.mind === 'brain' ? this.rng.normal() : this.rng.next() * TAU);
 
   reset(seed: number, rules: GeneticsRules): void {
     this.rng = new Rng(seed);
@@ -151,7 +165,7 @@ export class GeneticsSim implements Simulation<GeneticsRules> {
     this.origin = null;
     this.bestPath = [];
     this.n = rules.population;
-    this.dna = Float32Array.from({ length: this.n * rules.genes }, () => this.rng.next() * TAU);
+    this.dna = Float32Array.from({ length: this.n * this.genomeLength }, this.freshGene);
     this.founder = Uint16Array.from({ length: this.n }, (_, i) => i);
     this.survey();
     this.launch();
@@ -159,9 +173,19 @@ export class GeneticsSim implements Simulation<GeneticsRules> {
 
   /** Rules apply right away. A new population or genome size takes hold in the next generation. */
   setRules(rules: GeneticsRules): void {
-    const genes = this.rules.genes;
+    const { genes, mind } = this.rules;
     this.rules = rules;
-    if (rules.genes !== genes) {
+    if (rules.mind !== mind) {
+      // Moves mean nothing to a brain, so changing minds starts over.
+      this.dna = Float32Array.from({ length: this.n * this.genomeLength }, this.freshGene);
+      this.founder = Uint16Array.from({ length: this.n }, (_, i) => i);
+      this.origin = null;
+      this.history = [];
+      this.bestPath = [];
+      this.generation = 1;
+      this.launch();
+    } else if (rules.genes !== genes && mind === 'brain') this.launch();
+    else if (rules.genes !== genes) {
       // Keep what was learned: extend genomes with fresh genes, or cut them short.
       const old = this.dna;
       this.dna = Float32Array.from({ length: this.n * rules.genes }, (_, k) => {
@@ -180,6 +204,8 @@ export class GeneticsSim implements Simulation<GeneticsRules> {
     this.y = new Float32Array(n).fill(this.rules.start.y);
     this.vx = new Float32Array(n);
     this.vy = new Float32Array(n);
+    this.heading = new Float32Array(n);
+    this.senses = new Float32Array(n * SENSES);
     this.fate = new Uint8Array(n);
     this.arrivedAt = new Uint32Array(n);
     this.paths = new Float32Array(n * this.rules.genes * 2);
@@ -191,6 +217,7 @@ export class GeneticsSim implements Simulation<GeneticsRules> {
     const { genes, food, walls, width, height } = this.rules;
     const gene = Math.floor(this.clock / HOLD);
     const mark = this.clock % HOLD === 0;
+    const brains = this.rules.mind === 'brain';
     this.clock++;
     this.steps++;
     for (let i = 0; i < this.n; i++) {
@@ -199,9 +226,16 @@ export class GeneticsSim implements Simulation<GeneticsRules> {
         paths[(i * genes + gene) * 2 + 1] = y[i]!;
       }
       if (fate[i]) continue;
-      const push = dna[i * genes + gene]!;
-      vx[i] = vx[i]! * (1 - DRAG) + Math.cos(push) * PUSH;
-      vy[i] = vy[i]! * (1 - DRAG) + Math.sin(push) * PUSH;
+      let push: number;
+      let power = PUSH;
+      if (brains) {
+        this.sense(i);
+        const [turn, drive] = think(dna, i * BRAIN_GENES, this.senses, i * SENSES);
+        push = this.heading[i]! += turn * 0.22;
+        power = PUSH * (0.25 + 0.75 * drive);
+      } else push = dna[i * genes + gene]!;
+      vx[i] = vx[i]! * (1 - DRAG) + Math.cos(push) * power;
+      vy[i] = vy[i]! * (1 - DRAG) + Math.sin(push) * power;
       const px = (x[i]! += vx[i]!);
       const py = (y[i]! += vy[i]!);
       if (Math.hypot(px - food.x, py - food.y) < FOOD_RADIUS) {
@@ -212,6 +246,30 @@ export class GeneticsSim implements Simulation<GeneticsRules> {
       }
     }
     if (this.clock >= this.life) this.breed();
+  }
+
+  /** Five feelers for walls, then the food's direction and distance as seen from the swimmer. */
+  private sense(i: number): void {
+    const { food, walls, width, height } = this.rules;
+    const x = this.x[i]!;
+    const y = this.y[i]!;
+    const facing = this.heading[i]!;
+    const at = i * SENSES;
+    for (let k = 0; k < FEELERS.length; k++) {
+      const dx = Math.cos(facing + FEELERS[k]!);
+      const dy = Math.sin(facing + FEELERS[k]!);
+      let d = SIGHT;
+      if (dx > 0) d = Math.min(d, (width - x) / dx);
+      else if (dx < 0) d = Math.min(d, -x / dx);
+      if (dy > 0) d = Math.min(d, (height - y) / dy);
+      else if (dy < 0) d = Math.min(d, -y / dy);
+      for (const w of walls) d = Math.min(d, hitWall(x, y, dx, dy, w));
+      this.senses[at + k] = 1 - Math.max(0, d) / SIGHT;
+    }
+    const away = Math.atan2(food.y - y, food.x - x) - facing;
+    this.senses[at + 5] = Math.sin(away);
+    this.senses[at + 6] = Math.cos(away);
+    this.senses[at + 7] = Math.min(1, Math.hypot(food.x - x, food.y - y) / 600);
   }
 
   /** Run whole generations at once. */
@@ -229,6 +287,7 @@ export class GeneticsSim implements Simulation<GeneticsRules> {
   private breed(): void {
     const { rules, rng, dna, founder } = this;
     const { genes } = rules;
+    const size = this.genomeLength;
     const scores = Float32Array.from({ length: this.n }, (_, i) => this.score(i));
     const ranked = Array.from(scores.keys()).sort((a, b) => scores[b]! - scores[a]!);
     const best = ranked[0]!;
@@ -241,24 +300,24 @@ export class GeneticsSim implements Simulation<GeneticsRules> {
 
     const n = rules.population;
     const elite = Math.min(rules.elite, n, this.n);
-    const child = new Float32Array(n * genes);
+    const child = new Float32Array(n * size);
     const line = new Uint16Array(n);
-    const origin = { dna, scores, a: new Int16Array(n), b: new Int16Array(n), fromB: new Uint8Array(n * genes), mutated: new Uint8Array(n * genes), elite };
+    const origin = { dna, scores, a: new Int16Array(n), b: new Int16Array(n), fromB: new Uint8Array(n * size), mutated: new Uint8Array(n * size), elite };
     for (let c = 0; c < n; c++) {
       const kept = c < elite;
       const a = kept ? ranked[c]! : selectParent(rules.selection, scores, ranked, rng);
       const b = kept || rules.crossover === 'clone' ? a : selectParent(rules.selection, scores, ranked, rng);
-      const cut = rng.int(genes);
+      const cut = rng.int(size);
       origin.a[c] = a;
       origin.b[c] = b;
       line[c] = founder[a]!;
-      for (let g = 0; g < genes; g++) {
-        const at = c * genes + g;
+      for (let g = 0; g < size; g++) {
+        const at = c * size + g;
         const second = a !== b && (rules.crossover === 'mix' ? rng.chance(0.5) : g >= cut);
-        let gene = dna[(second ? b : a) * genes + g]!;
+        let gene = dna[(second ? b : a) * size + g]!;
         if (!kept && rng.chance(rules.mutation)) {
           // Usually a nudge, sometimes a completely new direction.
-          gene = rng.chance(0.2) ? rng.next() * TAU : (gene + rng.normal() * 0.6 + TAU) % TAU;
+          gene = rng.chance(0.2) ? this.freshGene() : rules.mind === 'brain' ? gene + rng.normal() * 0.5 : (gene + rng.normal() * 0.6 + TAU) % TAU;
           origin.mutated[at] = 1;
         }
         origin.fromB[at] = second ? 1 : 0;
@@ -270,11 +329,16 @@ export class GeneticsSim implements Simulation<GeneticsRules> {
     this.founder = line;
     this.n = n;
     this.generation++;
+    if (rules.shuffle) {
+      this.rules = { ...rules, ...randomCourse(rules, rng) };
+      this.survey();
+    }
     this.launch();
   }
 
   /** How spread out the directions are at each gene, averaged over the genome. */
   diversity(): number {
+    if (this.rules.mind === 'brain') return this.brainDiversity();
     const { genes } = this.rules;
     let sum = 0;
     for (let g = 0; g < genes; g++) {
@@ -287,6 +351,22 @@ export class GeneticsSim implements Simulation<GeneticsRules> {
       sum += Math.max(0, 1 - Math.hypot(c, s) / this.n);
     }
     return sum / genes;
+  }
+
+  /** For brains: the typical spread of each weight, where 1 is as varied as a random start. */
+  private brainDiversity(): number {
+    let sum = 0;
+    for (let g = 0; g < BRAIN_GENES; g++) {
+      let mean = 0;
+      let square = 0;
+      for (let i = 0; i < this.n; i++) {
+        const v = this.dna[i * BRAIN_GENES + g]!;
+        mean += v / this.n;
+        square += (v * v) / this.n;
+      }
+      sum += Math.sqrt(Math.max(0, square - mean * mean));
+    }
+    return Math.min(1, sum / BRAIN_GENES);
   }
 
   // Distance ------------------------------------------------------------------
@@ -345,10 +425,45 @@ export class GeneticsSim implements Simulation<GeneticsRules> {
     this.distances = d;
   }
 
+  snapshot() {
+    return {
+      rules: this.rules, n: this.n, steps: this.steps, generation: this.generation, clock: this.clock, rng: this.rng.state, history: this.history.slice(), origin: this.origin, bestPath: this.bestPath,
+      dna: this.dna, founder: this.founder, body: { x: this.x.slice(), y: this.y.slice(), vx: this.vx.slice(), vy: this.vy.slice(), heading: this.heading.slice(), senses: this.senses.slice(), fate: this.fate.slice(), arrivedAt: this.arrivedAt.slice(), paths: this.paths.slice() },
+    };
+  }
+  restore(s: ReturnType<GeneticsSim['snapshot']>): void {
+    this.rules = s.rules;
+    this.survey();
+    // Genomes are never changed in place, so they can be shared with the snapshot.
+    Object.assign(this, { n: s.n, steps: s.steps, generation: s.generation, clock: s.clock, history: s.history.slice(), origin: s.origin, bestPath: s.bestPath, dna: s.dna, founder: s.founder });
+    this.rng.state = s.rng;
+    for (const [key, a] of Object.entries(s.body)) (this as unknown as Record<string, unknown>)[key] = a.slice();
+  }
+
   stats(): Record<string, number> {
     const last = this.history.at(-1);
     return { step: this.steps, generation: this.generation, best: last?.best ?? 0, average: last?.average ?? 0, arrived: last?.arrived ?? 0, diversity: last?.diversity ?? 1 };
   }
+}
+
+export const FEELERS = [-1.2, -0.5, 0, 0.5, 1.2];
+export const SIGHT = 110;
+
+/** Distance along a ray to a wall, or SIGHT if it misses. */
+function hitWall(x: number, y: number, dx: number, dy: number, w: Wall): number {
+  const tx1 = (w.x - x) / dx;
+  const tx2 = (w.x + w.w - x) / dx;
+  const ty1 = (w.y - y) / dy;
+  const ty2 = (w.y + w.h - y) / dy;
+  const near = Math.max(Math.min(tx1, tx2), Math.min(ty1, ty2));
+  const far = Math.min(Math.max(tx1, tx2), Math.max(ty1, ty2));
+  return far < 0 || near > far || Number.isNaN(near) ? SIGHT : Math.max(0, near);
+}
+
+/** Walls and food nobody has seen before, with both ends clear. */
+export function randomCourse(rules: GeneticsRules, rng: Rng): Pick<GeneticsRules, 'walls' | 'food'> {
+  const food = { x: rules.width - 70, y: Math.round(rng.range(60, rules.height - 60)) };
+  return { food, walls: randomWalls(rules, rng).filter((w) => !(food.x > w.x - 24 && food.x < w.x + w.w + 24 && food.y > w.y - 24 && food.y < w.y + w.h + 24)) };
 }
 
 /** A few random walls that leave both ends clear. */
@@ -386,5 +501,15 @@ export const GENETICS_PRESETS: Record<string, { about: string; detail: string; r
     about: 'Good ideas are found, then scrambled.',
     detail: 'Nearly a third of all genes change in every child, and nobody is copied unchanged. With 50 genes, about 15 are scrambled each time, so a good swimmer almost never has a child as good as itself. The best score jumps around without climbing. Lower mutation, or keep a few elites, and it settles.',
     rules: { mutation: 0.3, elite: 0, walls: [wall(330, 90, 240)] },
+  },
+  'First brains': {
+    about: 'Swimmers that sense, and decide for themselves.',
+    detail: 'These swimmers have no list of moves. Each carries a tiny neural network that feels for walls in five directions, smells the food, and chooses how to turn and how hard to push. The genes are the strengths of its connections. Click a swimmer to watch its brain work, then drag the food somewhere else: unlike the others, they follow.',
+    rules: { mind: 'brain', mutation: 0.06, genes: 60, walls: [wall(330, 90, 240)] },
+  },
+  'Unseen mazes': {
+    about: 'A new course every generation. Memory is no help here.',
+    detail: 'The walls and the food move after every generation, so a swimmer that memorized a route would be lost. Only habits that work everywhere survive, such as turning away from walls and circling back toward the food. Scores jump around because some courses are harder than others. Watch the trend, not the steps.',
+    rules: { mind: 'brain', shuffle: true, mutation: 0.05, genes: 70, elite: 4 },
   },
 };

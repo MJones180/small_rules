@@ -10,7 +10,9 @@ import { looks } from '../ui/looks';
 import { MatrixEditor } from '../ui/matrix';
 import { drawParticles, drawPointer } from '../ui/particle-view';
 import { openBreeder } from './breeder';
-import { freshSeed, History, type App, type Mode } from './mode';
+import { particlesApart, ParticleWatcher } from '../sim/watch';
+import { findClusters } from '../sim/clusters';
+import { freshSeed, History, type App, type Mode, type Twin } from './mode';
 
 type Preset = { name: string; about: string; detail: string; seed: number; rules: () => ParticleRules };
 
@@ -85,6 +87,7 @@ export class ParticleMode implements Mode {
     this.name = name;
     this.preset = preset;
     this.sim.reset(seed, structuredClone(rules));
+    this.watcher.reset();
     this.fresh = true;
     this.sync();
   }
@@ -176,6 +179,42 @@ export class ParticleMode implements Mode {
     );
   }
 
+  get dishes() {
+    return [this.dish];
+  }
+  steps(): number {
+    return this.sim.steps;
+  }
+  snapshot(): unknown {
+    return this.sim.snapshot();
+  }
+  restore(s: never): void {
+    this.sim.restore(s);
+    this.watcher.reset();
+    this.fresh = true;
+    this.sync();
+  }
+  twin(): Twin {
+    const sim = new ParticleSim();
+    sim.restore(this.sim.snapshot());
+    const dish = new Dish('The original dish', 'It keeps the old rules.');
+    dish.setWorld(this.rules.width, this.rules.height);
+    return { dish, steps: () => sim.steps, step: () => sim.step(), apart: () => particlesApart(sim, this.sim), render: () => drawParticles(dish.ctx, sim, dish.scale, false, looks.get('particles').trails) };
+  }
+  private watcher = new ParticleWatcher();
+  private looked = 0;
+  moments() {
+    // Every 40 steps is often enough to catch a merge, and cheap even in a full dish.
+    if (Math.abs(this.sim.steps - this.looked) < 40) return [];
+    this.looked = this.sim.steps;
+    return this.watcher.look(this.sim, looks.names());
+  }
+  stats(): Record<string, number> {
+    const groups = findClusters(this.sim, 12);
+    const inside = groups.reduce((a, g) => a + g.members.length, 0);
+    return { ...this.sim.stats(), groups: groups.length, grouped: inside / this.sim.n, layers: groups.reduce((a, g) => a + g.layers * g.members.length, 0) / (inside || 1) };
+  }
+
   step(): void {
     this.sim.step();
   }
@@ -190,6 +229,7 @@ export class ParticleMode implements Mode {
   reset(seed = this.seed): void {
     this.seed = seed;
     this.sim.reset(seed, this.rules);
+    this.watcher.reset();
     this.fresh = true;
     this.app.changed();
   }

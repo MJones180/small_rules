@@ -23,6 +23,8 @@ export interface EvolutionRules {
   /** 0 spreads food evenly, 1 makes the left half far richer than the right. */
   slope: number;
   founders: number;
+  /** Hunters at the start. They cannot eat plants, only grazers. 0 leaves everyone a grazer. */
+  hunters: number;
   width: number;
   height: number;
 }
@@ -34,18 +36,24 @@ export const EVOLUTION_LIMITS = {
   hardship: [0.4, 2.5],
   slope: [0, 1],
   founders: [2, 200],
+  hunters: [0, 40],
   width: [400, 1400],
   height: [300, 900],
 } as const;
 
 export const defaultEvolutionRules = (): EvolutionRules => ({
-  food: 170, foodEnergy: 30, mutation: 0.1, hardship: 1, slope: 0.4, founders: 60, width: 960, height: 594,
+  food: 170, foodEnergy: 30, mutation: 0.1, hardship: 1, slope: 0.4, founders: 60, hunters: 0, width: 960, height: 594,
 });
 
 export const EVOLUTION_PRESETS: Record<string, { about: string; detail: string; rules: Partial<EvolutionRules> }> = {
   Meadow: { about: 'Steady food, gentle living.', detail: 'The baseline. 170 pieces of food grow every 100 steps, about two thirds of them on the left. Organisms spend energy to live, move, and sense, and split in two when they have saved enough. Children copy their parent with changes of around 10%. Nobody is told what a good body is: genes that waste energy simply leave fewer copies.', rules: {} },
   Desert: { about: 'Scarce, rich meals reward those who can find them.', detail: 'Only 32 pieces of food grow every 100 steps, less than a fifth of Meadow, but each holds more than twice the energy. Most of the time is spent searching, so the question is whether seeing farther is worth what it costs. Watch the sense range and population charts. The population stays small, so luck matters more here.', rules: { food: 32, foodEnergy: 70, hardship: 0.9 } },
   Bloom: { about: 'Food everywhere. Crowds follow, then hunters.', detail: 'Food grows quickly, but each piece holds less energy. Crowds build up, and a crowd is itself a food source: any organism can eat another that is under 72% of its size. That makes being big pay twice, as a hunter and as something too large to hunt. Watch the size chart.', rules: { food: 260, foodEnergy: 22, founders: 40 } },
+  'Arms race': {
+    about: 'Hunters and grazers, each shaping the other.',
+    detail: 'Two kinds share this world. Grazers eat plants. Hunters eat only grazers, up to 1.3 times their own size. Every faster hunter makes slow grazers rarer, and every faster grazer starves slow hunters, so each side keeps moving the goalposts for the other. Numbers rise and fall in waves. If hunters nearly die out, a few strangers arrive. Watch the family tree split.',
+    rules: { hunters: 14, food: 250, founders: 90 },
+  },
   Divide: { about: 'One rich side, one poor. Raise the wall and wait.', detail: 'Three quarters of the food that would land on the right is moved to the left, so the left is seven times richer. With no wall, organisms wander across and their genes stay mixed. Press Raise wall and nobody can cross. Each side adapts to its own conditions, and the gene charts split into two lines.', rules: { slope: 1 } },
 };
 
@@ -56,6 +64,12 @@ const BIN = 40;
 export const PREY_RATIO = 0.72;
 const EVENT_STEPS = 900;
 export const WALL_HALF = 5;
+
+/** In a world with hunters, one can take grazers up to this many times its own size. */
+export const HUNTER_REACH = 1.3;
+const REST_AFTER_MEAL = 30;
+/** A child this far from its species' first member, in shared gene distance, starts a new species. */
+export const SPLIT = 0.62;
 
 export type Weather = 'normal' | 'famine' | 'boom';
 
@@ -69,6 +83,28 @@ export interface EvolutionSample {
   sides: [Record<Gene, number>, Record<Gene, number>] | null;
 }
 
+/** One branch of the family tree. */
+export interface Species {
+  id: number;
+  parent: number;
+  born: number;
+  /** 0 while anyone is left. */
+  died: number;
+  hunter: boolean;
+  count: number;
+  peak: number;
+  /** Genes of its first member, which newcomers are measured against. */
+  type: [number, number, number, number];
+}
+
+const LOG_SPAN = GENES.map((g) => Math.log(GENE_RANGE[g][1] / GENE_RANGE[g][0]));
+/** How different two genomes are, comparing each gene by ratio. */
+export function geneDistance(a: readonly number[], b: readonly number[]): number {
+  let sum = 0;
+  for (let k = 0; k < 4; k++) sum += ((Math.log(a[k]! / b[k]!) / LOG_SPAN[k]!) * 2.5) ** 2;
+  return Math.sqrt(sum);
+}
+
 /** Permanent record of every organism that has lived, indexed by id. */
 class Registry {
   count = 0;
@@ -76,6 +112,17 @@ class Registry {
   born = new Uint32Array(4096);
   died = new Uint32Array(4096);
   founder = new Int32Array(4096);
+
+  /** A separate copy as it stood when `count` organisms had been born, at `step`. */
+  upTo(count: number, step: number): Registry {
+    const out = new Registry();
+    out.count = count;
+    out.parent = this.parent.slice();
+    out.born = this.born.slice();
+    out.founder = this.founder.slice();
+    out.died = this.died.map((d, i) => (i < count && d <= step ? d : 0));
+    return out;
+  }
 
   add(parent: number, step: number): number {
     if (this.count === this.parent.length) {
@@ -107,6 +154,14 @@ export class EvolutionSim implements Simulation<EvolutionRules> {
   id = new Int32Array(CAPACITY);
   /** Side of the wall the organism's line was on when the wall last went up: 0 none, 1 left, 2 right. */
   side = new Uint8Array(CAPACITY);
+  hunter = new Uint8Array(CAPACITY);
+  /** Steps left to digest a kill. */
+  rest = new Uint8Array(CAPACITY);
+  species = new Int32Array(CAPACITY);
+  /** Every species that has ever lived, indexed by id. */
+  tree: Species[] = [];
+  /** An organism steered by the player, by id, and the way they are pointing. Null angle means coasting. */
+  pilot: { id: number; angle: number | null } | null = null;
   genes: Record<Gene, Float32Array> = {
     speed: new Float32Array(CAPACITY),
     sense: new Float32Array(CAPACITY),
@@ -152,6 +207,8 @@ export class EvolutionSim implements Simulation<EvolutionRules> {
     this.weatherLeft = 0;
     this.registry = new Registry();
     this.history = [];
+    this.tree = [];
+    this.pilot = null;
     this.sampleEvery = 20;
     this.layout();
     for (let i = 0; i < Math.min(FOOD_CAPACITY, rules.food * 4); i++) this.growFood();
@@ -162,7 +219,19 @@ export class EvolutionSim implements Simulation<EvolutionRules> {
         1.1 * vary(rng, 0.2), 45 * vary(rng, 0.2), 4.5 * vary(rng, 0.15), 120 * vary(rng, 0.2),
       );
     }
+    if (rules.hunters) this.invite(rules.hunters);
     this.record();
+  }
+
+  /** Hunters wander in from outside, about as quick as the world they enter: at the start, and again if they nearly die out. */
+  private invite(count: number): void {
+    let pace = 0;
+    for (let i = 0; i < this.n; i++) pace += this.genes.speed[i]! / this.n;
+    pace = Math.max(1.35, pace * 1.1);
+    const { rng, rules } = this;
+    for (let i = 0; i < count && this.n < CAPACITY; i++) {
+      this.add(rng.range(20, rules.width - 20), rng.range(20, rules.height - 20), 90, -1, 0, pace * vary(rng, 0.2), 70 * vary(rng, 0.15), 5.5 * vary(rng, 0.12), 190 * vary(rng, 0.1), 1, -1);
+    }
   }
 
   setRules(rules: EvolutionRules): void {
@@ -233,7 +302,7 @@ export class EvolutionSim implements Simulation<EvolutionRules> {
     this.foodY[this.foodN++] = this.rng.range(6, height - 6);
   }
 
-  private add(x: number, y: number, energy: number, parent: number, side: number, speed: number, sense: number, size: number, birth: number): void {
+  private add(x: number, y: number, energy: number, parent: number, side: number, speed: number, sense: number, size: number, birth: number, hunter = 0, species = -1): void {
     const i = this.n++;
     const g = this.genes;
     this.x[i] = x;
@@ -248,6 +317,36 @@ export class EvolutionSim implements Simulation<EvolutionRules> {
     g.size[i] = clamp(size, ...GENE_RANGE.size);
     g.birth[i] = clamp(birth, ...GENE_RANGE.birth);
     this.id[i] = this.registry.add(parent, this.steps);
+    this.hunter[i] = hunter;
+    this.rest[i] = 0;
+    this.species[i] = this.classify([g.speed[i]!, g.sense[i]!, g.size[i]!, g.birth[i]!], species, hunter === 1);
+    const kind = this.tree[this.species[i]!]!;
+    kind.died = 0;
+    kind.count++;
+    if (kind.count > kind.peak) kind.peak = kind.count;
+  }
+
+  /** Stay in the parent's species, join a close relative of it, or found a new one. */
+  private classify(genes: [number, number, number, number], from: number, hunter: boolean): number {
+    const { tree } = this;
+    if (from < 0) {
+      // Founders of a kind arrive together as one species.
+      const first = tree.find((s) => s.parent < 0 && s.hunter === hunter);
+      if (first) return first.id;
+    } else {
+      const home = tree[from]!;
+      if (geneDistance(genes, home.type) < SPLIT) return from;
+      let best = -1;
+      let near = SPLIT * 0.8;
+      for (const s of tree) {
+        if (s.count === 0 || s.hunter !== hunter || (s.parent !== from && s.id !== home.parent && s.parent !== home.parent)) continue;
+        const d = geneDistance(genes, s.type);
+        if (d < near) [near, best] = [d, s.id];
+      }
+      if (best >= 0) return best;
+    }
+    tree.push({ id: tree.length, parent: from, born: this.steps, died: 0, hunter, count: 0, peak: 0, type: genes });
+    return tree.length - 1;
   }
 
   private bin(x: Float32Array, y: Float32Array, n: number, start: Uint32Array, order: Uint32Array): void {
@@ -264,6 +363,7 @@ export class EvolutionSim implements Simulation<EvolutionRules> {
     const { rules, rng, x, y, heading, energy, genes, dead } = this;
     const { width, height } = rules;
     const mid = width / 2;
+    const chase = rules.hunters > 0;
     this.steps++;
 
     if (this.weatherLeft > 0 && --this.weatherLeft === 0) this.weather = 'normal';
@@ -286,6 +386,9 @@ export class EvolutionSim implements Simulation<EvolutionRules> {
       const xi = x[i]!;
       const yi = y[i]!;
       const leftSide = xi < mid;
+      const hunts = this.hunter[i] === 1;
+      const full = this.rest[i]! > 0;
+      if (full) this.rest[i]!--;
 
       // Look around. Anything edible is judged by energy gained per distance.
       let threat = -1;
@@ -301,7 +404,7 @@ export class EvolutionSim implements Simulation<EvolutionRules> {
       for (let cy = y0; cy <= y1; cy++) {
         for (let cx = x0; cx <= x1; cx++) {
           const c = cy * this.cols + cx;
-          for (let k = this.foodStart[c]!; k < (this.foodStart[c + 1] ?? this.foodN); k++) {
+          if (!hunts) for (let k = this.foodStart[c]!; k < (this.foodStart[c + 1] ?? this.foodN); k++) {
             const f = this.foodOrder[k]!;
             if (this.foodGone[f]) continue;
             const fx = this.foodX[f]!;
@@ -319,8 +422,9 @@ export class EvolutionSim implements Simulation<EvolutionRules> {
             const j = this.orgOrder[k]!;
             if (j === i || dead[j]) continue;
             const other = genes.size[j]!;
-            const canEat = other < size * PREY_RATIO;
-            const canBeEaten = size < other * PREY_RATIO;
+            const theirs = this.hunter[j] === 1;
+            const canEat = chase ? hunts && !theirs && !full && other < size * HUNTER_REACH : other < size * PREY_RATIO;
+            const canBeEaten = chase ? theirs && !hunts && size < other * HUNTER_REACH : size < other * PREY_RATIO;
             if (!canEat && !canBeEaten) continue;
             if (this.wall && x[j]! < mid !== leftSide) continue;
             const d = Math.hypot(x[j]! - xi, y[j]! - yi);
@@ -356,6 +460,13 @@ export class EvolutionSim implements Simulation<EvolutionRules> {
         effort = 0.85;
       } else {
         turnTo += rng.range(-0.35, 0.35);
+        // Digesting means drifting, which costs almost nothing.
+        if (full) effort = 0.2;
+      }
+      const steered = this.pilot?.id === this.id[i];
+      if (steered) {
+        turnTo = this.pilot!.angle ?? heading[i]!;
+        effort = this.pilot!.angle === null ? 0.25 : 1;
       }
       let turn = turnTo - heading[i]!;
       turn = Math.atan2(Math.sin(turn), Math.cos(turn));
@@ -384,13 +495,14 @@ export class EvolutionSim implements Simulation<EvolutionRules> {
         this.foodGone[food] = 1;
         energy[i]! += rules.foodEnergy;
       } else if (prey >= 0 && Math.hypot(x[prey]! - nx, y[prey]! - ny) < size + genes.size[prey]! * 0.5) {
-        energy[i]! += meal(energy[prey]!, genes.size[prey]!);
+        energy[i]! += meal(energy[prey]!, genes.size[prey]!) + (chase ? 10 : 0);
         dead[prey] = 1;
+        if (chase) this.rest[i] = REST_AFTER_MEAL;
         this.eaten++;
       }
 
       // Costs: living scales with body and senses, moving with body and speed squared.
-      energy[i]! -= rules.hardship * (0.012 + 0.00022 * size * size * size + 0.0007 * sense + 0.0085 * size * v * v);
+      energy[i]! -= rules.hardship * (hunts ? 0.8 : 1) * (0.012 + 0.00022 * size * size * size + 0.0007 * sense + 0.0085 * size * v * v);
       this.age[i]!++;
       if (energy[i]! <= 0) {
         dead[i] = 1;
@@ -403,7 +515,7 @@ export class EvolutionSim implements Simulation<EvolutionRules> {
         const m = rules.mutation;
         this.add(
           clamp(nx + rng.range(-3, 3), 2, width - 2), clamp(ny + rng.range(-3, 3), 2, height - 2), half, this.id[i]!, this.side[i]!,
-          speed * vary(rng, m), sense * vary(rng, m), size * vary(rng, m), genes.birth[i]! * vary(rng, m),
+          speed * vary(rng, m), sense * vary(rng, m), size * vary(rng, m), genes.birth[i]! * vary(rng, m), this.hunter[i]!, this.species[i]!,
         );
         this.births++;
         if (this.wall) {
@@ -416,6 +528,13 @@ export class EvolutionSim implements Simulation<EvolutionRules> {
     }
 
     this.sweep();
+    // Worlds with hunters are open: when one side is all but wiped out, a few strangers arrive.
+    if (chase && this.steps % 600 === 0) {
+      let hunters = 0;
+      for (let i = 0; i < this.n; i++) hunters += this.hunter[i]!;
+      if (hunters < 5) this.invite(Math.min(6, rules.hunters));
+      if (this.n - hunters < 5) for (let i = 0; i < 12; i++) this.add(rng.range(20, width - 20), rng.range(20, height - 20), 70, -1, 0, 1.1 * vary(rng, 0.2), 45 * vary(rng, 0.2), 4.5 * vary(rng, 0.15), 120 * vary(rng, 0.2));
+    }
     if (this.steps % this.sampleEvery === 0) this.record();
   }
 
@@ -426,6 +545,8 @@ export class EvolutionSim implements Simulation<EvolutionRules> {
       if (this.dead[i]) {
         this.registry.died[this.id[i]!] = this.steps;
         this.deaths++;
+        const kind = this.tree[this.species[i]!]!;
+        if (--kind.count === 0) kind.died = this.steps;
         this.dead[i] = 0;
         continue;
       }
@@ -437,6 +558,9 @@ export class EvolutionSim implements Simulation<EvolutionRules> {
         this.age[k] = this.age[i]!;
         this.id[k] = this.id[i]!;
         this.side[k] = this.side[i]!;
+        this.hunter[k] = this.hunter[i]!;
+        this.rest[k] = this.rest[i]!;
+        this.species[k] = this.species[i]!;
         this.dead[k] = 0;
         for (const g of GENES) this.genes[g][k] = this.genes[g][i]!;
       }
@@ -478,6 +602,35 @@ export class EvolutionSim implements Simulation<EvolutionRules> {
       this.history = this.history.filter((_, i) => i % 2 === 0);
       this.sampleEvery *= 2;
     }
+  }
+
+  // Snapshots ----------------------------------------------------------------
+
+  snapshot() {
+    const { n, foodN, registry } = this;
+    const part = <T extends Float32Array | Uint8Array | Uint32Array | Int32Array>(a: T): T => a.slice(0, n) as T;
+    return {
+      rules: this.rules, n, steps: this.steps, foodN, wall: this.wall, weather: this.weather, weatherLeft: this.weatherLeft, births: this.births, deaths: this.deaths, eaten: this.eaten,
+      sampleEvery: this.sampleEvery, foodDebt: this.foodDebt, rng: this.rng.state, history: this.history.slice(), tree: this.tree.map((s) => ({ ...s })), known: registry.count,
+      body: { x: part(this.x), y: part(this.y), heading: part(this.heading), energy: part(this.energy), age: part(this.age), id: part(this.id), side: part(this.side), hunter: part(this.hunter), rest: part(this.rest), species: part(this.species) },
+      genes: GENES.map((g) => part(this.genes[g])), foodX: this.foodX.slice(0, foodN), foodY: this.foodY.slice(0, foodN),
+      /** Shared, not copied: the record only ever grows, so going back means forgetting its tail. */
+      registry,
+    };
+  }
+  restore(s: ReturnType<EvolutionSim['snapshot']>): void {
+    this.setRules(s.rules);
+    Object.assign(this, { n: s.n, steps: s.steps, foodN: s.foodN, wall: s.wall, weather: s.weather, weatherLeft: s.weatherLeft, births: s.births, deaths: s.deaths, eaten: s.eaten, sampleEvery: s.sampleEvery, foodDebt: s.foodDebt });
+    this.rng.state = s.rng;
+    this.history = s.history.slice();
+    this.tree = s.tree.map((t) => ({ ...t }));
+    this.registry = s.registry.upTo(s.known, s.steps);
+    for (const [key, from] of Object.entries(s.body)) (this[key as 'x'] as Float32Array).set(from as Float32Array);
+    GENES.forEach((g, k) => this.genes[g].set(s.genes[k]!));
+    this.foodX.set(s.foodX);
+    this.foodY.set(s.foodY);
+    this.dead.fill(0);
+    this.pilot = null;
   }
 
   // Lineage -----------------------------------------------------------------

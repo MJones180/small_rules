@@ -1,6 +1,7 @@
 /** Small, fast seeded generator (mulberry32). Every simulation draws only from this. */
 export class Rng {
-  private state: number;
+  /** Everything the generator remembers. Saving and restoring it resumes the same sequence. */
+  state: number;
   constructor(seed: number) {
     this.state = seed >>> 0;
   }
