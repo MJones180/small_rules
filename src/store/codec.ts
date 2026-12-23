@@ -2,6 +2,7 @@ import { AUTOMATA_LIMITS, type AutomataRules, type CellRule } from '../sim/autom
 import { CHEMISTRY_LIMITS, type ChemistryRules } from '../sim/chemistry';
 import { EVOLUTION_LIMITS, type EvolutionRules } from '../sim/evolution';
 import { GENETICS_LIMITS, type GeneticsRules } from '../sim/genetics';
+import type { Puzzle } from '../sim/puzzle';
 import { LENIA_LIMITS, type LeniaRules } from '../sim/lenia';
 import { PARTICLE_LIMITS, type ParticleRules } from '../sim/particles';
 import { checkLook, type Looks } from './look';
@@ -227,6 +228,27 @@ export function unpackCells(code: string, size: number): Uint8Array | null {
       at += run;
     }
     return at === size ? cells : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A puzzle someone made. The title is theirs, so treat it as text only. */
+export function encodePuzzle(p: Puzzle, title: string): string {
+  const bytes = new TextEncoder().encode(JSON.stringify([p.species, p.matrix.map((v) => Math.round(v * 10)), p.hidden, p.seed, title]));
+  // Shuffled just enough that the answer cannot be read off the link by accident.
+  return toUrl(btoa(Array.from(bytes, (b, i) => String.fromCharCode(b ^ ((i * 37 + 90) & 255))).join('')));
+}
+
+export function decodePuzzle(code: string): (Puzzle & { title: string }) | null {
+  if (code.length > 1000) return null;
+  try {
+    const bytes = Uint8Array.from(atob(fromUrl(code)), (c, i) => c.charCodeAt(0) ^ ((i * 37 + 90) & 255));
+    const [species, matrix, hidden, seed, title] = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as unknown[];
+    const S = num(species, [2, 3], true);
+    if (!Array.isArray(matrix) || matrix.length !== S * S || !Array.isArray(hidden) || hidden.length < 1 || hidden.length > S * S) return null;
+    const cells = [...new Set(hidden.map((i) => num(i, [0, S * S - 1], true)))].sort((a, b) => a - b);
+    return { species: S, matrix: matrix.map((v) => num(v, [-10, 10], true) / 10), hidden: cells, seed: num(seed, [1, 99999], true), title: text(title, 40) };
   } catch {
     return null;
   }

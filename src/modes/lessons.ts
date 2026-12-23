@@ -1,0 +1,123 @@
+import type { LabMode, Specimen } from '../store/codec';
+
+export interface Reading {
+  stats: Record<string, number>;
+  /** Rules that differ from where the lesson began. */
+  changed: string[];
+  rules: Record<string, unknown>;
+}
+export interface Lesson {
+  id: string;
+  title: string;
+  mode: LabMode;
+  /** Starting preset. */
+  preset: string;
+  /** Rules to change from the preset before starting. */
+  setup?: Record<string, unknown>;
+  brief: string;
+  goal: string;
+  hint: string;
+  learned: string;
+  /** How far along, from 0 to 1. The goal is met at 1. */
+  progress: (r: Reading) => number;
+  /** A condition that must hold, in words, when it is being broken. */
+  limit?: (r: Reading) => string | null;
+  /** One way to do it. Used by the tests to prove each lesson can be finished. */
+  answer: Record<string, unknown>;
+}
+
+const only = (allowed: string[], words: string) => (r: Reading) => (r.changed.every((k) => allowed.includes(k)) ? null : words);
+/** How far `v` has come from `from` toward `to`. */
+const toward = (v: number, from: number, to: number) => Math.min(1, Math.max(0, (v - from) / (to - from)));
+
+export const LESSONS: Lesson[] = [
+  {
+    id: 'settle', title: 'Stop the chase', mode: 'particles', preset: 'Chase',
+    brief: 'These clumps never rest, because what one species wants, the next one is running from.',
+    goal: 'Bring the dish almost to a standstill by changing only the attraction matrix.',
+    hint: 'Chasing needs a one-sided feeling. Make each pair feel the same about each other: whatever A feels for B, let B feel for A.',
+    learned: 'When feelings are mutual, every pair can find a distance that suits both, so motion dies away. One-sided feelings keep feeding energy in.',
+    limit: only(['matrix'], 'Only the matrix may change. Undo the other settings.'),
+    progress: (r) => (r.changed.length ? toward(r.stats.speed!, 1.2, 0.2) : 0),
+    answer: { matrix: [0.5, 0.2, 0.2, 0.2, 0.2, 0.5, 0.2, 0.2, 0.2, 0.2, 0.5, 0.2, 0.2, 0.2, 0.2, 0.5] },
+  },
+  {
+    id: 'cell', title: 'Build a cell', mode: 'particles', preset: 'Lattice', setup: { matrix: [0, 0, 0, 0], reach: 45 },
+    brief: 'Two species that feel nothing. Give them feelings, and make one wrap itself around the other.',
+    goal: 'Get at least 60% of particles into groups that have a clear core and skin.',
+    hint: 'The core should love itself. The skin should be drawn to the core but dislike its own kind, so it spreads out thinly.',
+    learned: 'No rule mentions inside or outside. The layers come from who can stand to be crowded.',
+    limit: only(['matrix'], 'Only the matrix may change. Undo the other settings.'),
+    progress: (r) => Math.min(toward(r.stats.grouped!, 0, 0.6), toward(r.stats.layers!, 0, 0.45)),
+    answer: { matrix: [0.8, 0.2, 0.6, -0.4] },
+  },
+  {
+    id: 'explode', title: 'Set Life off', mode: 'automata', preset: 'Game of Life',
+    brief: 'In Conway’s Game of Life a dead cell needs exactly 3 living neighbors to be born. That balance keeps the grid mostly empty.',
+    goal: 'Get more than 25% of the grid alive by editing a single number.',
+    hint: 'Look at the rule that turns dead cells into living ones, and make birth a little easier.',
+    learned: 'One notch separates a world of small wandering patterns from one that boils over. Interesting rules tend to sit right on such an edge.',
+    limit: (r) => (r.changed.includes('one number') || r.changed.length === 0 ? null : 'That is more than one number. Undo until only one differs.'),
+    progress: (r) => toward(r.stats.state1! / (r.stats.state0! + r.stats.state1!), 0.08, 0.25),
+    answer: { birth: 2 },
+  },
+  {
+    id: 'stripes', title: 'Turn spots into stripes', mode: 'chemistry', preset: 'Leopard',
+    brief: 'A leopard and a tiger may be running the same reaction at slightly different settings.',
+    goal: 'Fill more than 50% of the dish with ridges by moving only the Removal slider.',
+    hint: 'Removal is what keeps spots apart and small. Ease it down a few notches, and give the pattern time to grow.',
+    learned: 'Small changes in one rate switch the whole pattern. That may be how related animals ended up with such different coats.',
+    limit: only(['kill'], 'Only Removal may change. Undo the other settings.'),
+    progress: (r) => (r.changed.length ? toward(r.stats.coverage!, 0.2, 0.5) : 0),
+    answer: { kill: 0.06 },
+  },
+  {
+    id: 'fragile', title: 'How fragile is life?', mode: 'lenia', preset: 'Gliders',
+    brief: 'These gliders look sturdy. Find out how little it takes to end them.',
+    goal: 'Make every glider vanish while moving Tolerance by no more than 0.002.',
+    hint: 'A lower tolerance means fewer places are good enough to grow in.',
+    learned: 'The glider lives in a sliver of settings. Most rules near it support nothing at all, which is why finding one was news.',
+    limit: (r) => (r.changed.some((k) => k !== 'tolerance') ? 'Only Tolerance may change. Undo the other settings.' : Math.abs((r.rules.tolerance as number) - 0.015) > 0.00201 ? 'That is too big a push. Stay within 0.002 of where it began.' : null),
+    progress: (r) => (r.changed.length ? 1 - toward(r.stats.coverage!, 0.0005, 0.03) : 0),
+    answer: { tolerance: 0.0132 },
+  },
+  {
+    id: 'collapse', title: 'Break an ecosystem', mode: 'evolution', preset: 'Meadow',
+    brief: 'This world has been feeding itself for a long time. It looks stable.',
+    goal: 'Drive everyone to extinction using only one slider under Environment.',
+    hint: 'Raising costs only breeds thriftier organisms. Try cutting the food off instead, but let the population grow first: a crowd starves faster than a few.',
+    learned: 'A steady hardship is something evolution can adapt to. A sudden famine in a crowded world is not: everyone goes hungry at once, before thriftier children can be born.',
+    limit: (r) => (r.changed.length > 1 ? 'You have moved more than one slider. Undo until only one differs.' : null),
+    progress: (r) => (r.changed.length ? 1 - toward(r.stats.population!, 0, 100) : 0),
+    answer: { food: 5, after: 1500 },
+  },
+  {
+    id: 'apart', title: 'Make two peoples of one', mode: 'evolution', preset: 'Divide',
+    brief: 'Food is richer on the left. While everyone can cross, their genes keep mixing.',
+    goal: 'Raise the wall and wait until the average sizes on the two sides differ by 25%.',
+    hint: 'Raise wall is under World events. Then speed time up to 4× and watch the size chart.',
+    learned: 'Separation plus different conditions is enough. Nobody has to aim for two species to get them.',
+    progress: (r) => toward(r.stats.sizeGap!, 0, 0.25),
+    answer: { wall: true },
+  },
+  {
+    id: 'pocket', title: 'Escape the pocket', mode: 'genetics', preset: 'The pocket',
+    brief: 'The swimmers crowd into a dead end, because it happens to be close to the food as the crow flies.',
+    goal: 'Get 20% of a generation to the food without touching the walls or the food.',
+    hint: 'The swimmers are doing just what they are paid for. Change how their success is measured, then skip ahead.',
+    learned: 'A genetic algorithm maximizes the score you wrote, not the result you meant. Fixing the yardstick beats adding more of everything else.',
+    limit: (r) => (r.changed.some((k) => ['walls', 'food', 'start'].includes(k)) ? 'The walls and the food have to stay put. Undo that change.' : null),
+    progress: (r) => toward(r.stats.arrived!, 0, 0.2),
+    answer: { yardstick: 'path' },
+  },
+];
+
+/** Which rules differ. Automata report whether the difference comes down to one number. */
+export function changedRules(from: Specimen, to: Specimen): string[] {
+  const [a, b] = [from.rules, to.rules] as unknown as Record<string, unknown>[];
+  const keys = Object.keys(a!).filter((k) => JSON.stringify(a![k]) !== JSON.stringify(b![k]));
+  if (from.mode !== 'automata' || !keys.length) return keys;
+  const numbers = (v: unknown): string[] => (JSON.stringify(v).match(/-?[\d.]+|[^\d.-]+/g) ?? []);
+  const [x, y] = [numbers(from.rules), numbers(to.rules)];
+  return x.length === y.length && x.filter((v, i) => v !== y[i]).length === 1 ? ['one number'] : keys;
+}

@@ -8,12 +8,13 @@ import type { App as Services, Mode, ModeId, Twin } from './modes/mode';
 import { freshSeed } from './modes/mode';
 import { ParticleMode } from './modes/particles';
 import { isPuzzleKey, PuzzleMode } from './modes/puzzle';
-import { decodeSpecimen, encodeSpecimen, type Specimen } from './store/codec';
+import { decodePuzzle, decodeSpecimen, encodeSpecimen, type Specimen } from './store/codec';
 import { gallery, storage } from './store/storage';
 import { button, dialog, segmented, toast } from './ui/controls';
 import { recordClip } from './ui/clip';
 import { fill, fmt, h } from './ui/dom';
 import { createGallery } from './ui/gallery';
+import { LessonGuide } from './ui/lessons';
 import { icon } from './ui/icons';
 import { sound } from './ui/sound';
 import { Timeline } from './ui/timeline';
@@ -37,7 +38,7 @@ const THEMES = ['auto', 'light', 'dark'] as const;
 
 const SHORTCUTS: [string, string][] = [
   ['Space', 'Play or pause'], ['.', 'Single step'], ['[ and ]', 'Slower, faster'], ['R', 'Restart with the same seed'], ['N', 'New seed'], ['X', 'Randomize rules'],
-  ['Z', 'Undo rule change'], ['S', 'Save to gallery'], ['L', 'Copy share link'], ['G', 'Open gallery'], ['H', 'How it works'], ['1 to 7', 'Switch mode'], ['C', 'Compare with a copy'], ['V', 'Record a clip'], ['Arrows, Enter', 'Move and press inside a focused dish'],
+  ['Z', 'Undo rule change'], ['S', 'Save to gallery'], ['L', 'Copy share link'], ['G', 'Open gallery'], ['T', 'Lessons'], ['H', 'How it works'], ['1 to 7', 'Switch mode'], ['C', 'Compare with a copy'], ['V', 'Record a clip'], ['Arrows, Enter', 'Move and press inside a focused dish'],
 ];
 
 export class App implements Services {
@@ -73,6 +74,17 @@ export class App implements Services {
     this.setPlaying(false);
     this.endCompare();
   }, this.compareBtn, this.captionBtn, this.clipBtn);
+  private guide = new LessonGuide({
+    start: (l) => {
+      this.switchTo(l.mode);
+      this.mode.pickPreset!(l.preset);
+      const s = this.mode.specimen()!;
+      if (l.setup) this.open({ ...s, name: l.title, rules: { ...s.rules, ...l.setup } } as Specimen);
+      this.setPlaying(true);
+      return this.mode.specimen()!;
+    },
+    won: () => this.chime('win'),
+  });
   private live = h('p', { class: 'live', role: 'status' });
   private liveSince = -Infinity;
   private openGallery = createGallery({ open: (s) => this.open(s), copyLink: (s) => this.copyLink(`s=${encodeSpecimen(s)}`) });
@@ -143,6 +155,7 @@ export class App implements Services {
         h('nav', { 'aria-label': 'Modes' }, [...this.tabs.values()]),
         h('div', { class: 'topbar-end' },
           button({ icon: 'sigma', label: 'How it works', kind: 'quiet', key: 'H', onClick: () => void this.explain() }),
+          button({ icon: 'lesson', label: 'Lessons', kind: 'quiet', key: 'T', onClick: () => this.guide.open() }),
           button({ icon: 'gallery', label: 'Gallery', kind: 'quiet', key: 'G', onClick: () => this.openGallery() }),
           soundBtn, themeBtn,
           button({ icon: 'help', label: 'Shortcuts', iconOnly: true, kind: 'quiet', key: '?', onClick: () => this.helpBox.open() }),
@@ -188,11 +201,15 @@ export class App implements Services {
     this.mode.dishes.at(-1)!.overlay.append(this.live);
     this.say('');
     this.compareBtn.hidden = !this.mode.twin;
-    this.panel.replaceChildren(this.mode.panel);
+    this.panel.replaceChildren(this.guide.card, this.mode.panel);
     this.panel.scrollTop = 0;
     this.owed = 0;
     for (const [key, el] of this.tabs) {
-      if (key === id) el.setAttribute('aria-current', 'page');
+      if (key === id) {
+        el.setAttribute('aria-current', 'page');
+        // On phones the tabs scroll sideways.
+        el.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+      }
       else el.removeAttribute('aria-current');
     }
     if (begin && this.mode instanceof PuzzleMode) this.mode.begin();
@@ -214,6 +231,11 @@ export class App implements Services {
     } else if (hash.startsWith('p=') && isPuzzleKey(hash.slice(2))) {
       this.switchTo('puzzle', false);
       void (this.mode as PuzzleMode).load(hash.slice(2));
+      return true;
+    }
+    else if (hash.startsWith('c=') && decodePuzzle(hash.slice(2))) {
+      this.switchTo('puzzle', false);
+      void (this.mode as PuzzleMode).load(`made-${hash.slice(2)}`);
       return true;
     }
     toast('That link is damaged or from another version, so it was not opened.');
@@ -451,7 +473,7 @@ export class App implements Services {
     const action: Record<string, () => void> = {
       '.': () => this.stepOnce(), '[': () => by(-1), ']': () => by(1), r: () => this.mode.reset(), n: () => this.mode.reset(freshSeed()), x: () => this.mode.randomize(),
       z: () => this.mode.undo(), s: () => this.saveCurrent(), l: () => this.copyLink(this.mode.link()), g: () => this.openGallery(), h: () => void this.explain(), '?': () => this.helpBox.open(),
-      c: () => this.toggleCompare(), v: () => void this.recordClip(),
+      t: () => this.guide.open(), c: () => this.toggleCompare(), v: () => void this.recordClip(),
       ...Object.fromEntries(TABS.map((t, i) => [i + 1, () => this.switchTo(t.id)])),
     };
     const run = action[e.key.toLowerCase()];
@@ -504,6 +526,7 @@ export class App implements Services {
       this.timeline.paint();
       this.paintTwin();
       this.narrate(now);
+      this.guide.update(this.mode);
       sound.mood(this.playing ? Math.min(1, 0.3 + this.speed * 0.15) : 0);
     }
     requestAnimationFrame((t) => this.frame(t));

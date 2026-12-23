@@ -64,6 +64,7 @@ export class EvolutionMode implements Mode {
   private selected = -1;
   private kin = new Set<number>();
   private sync: () => void = () => {};
+  private setColor: (v: ColorBy) => void = () => {};
   private refreshPanel: () => void = () => {};
   private inspector = h('div', { class: 'inspector' });
   private inspectorSection!: HTMLDetailsElement;
@@ -146,12 +147,7 @@ export class EvolutionMode implements Mode {
   private buildPanel(): HTMLElement {
     const picker = presets({
       items: Object.entries(EVOLUTION_PRESETS).map(([name, p]) => ({ name, about: p.about, detail: p.detail })),
-      onPick: (name) => {
-        this.show({ ...defaultEvolutionRules(), ...EVOLUTION_PRESETS[name]!.rules }, 4, name, name);
-        // Two kinds are easier to follow by species than by any one gene.
-        if (this.rules.hunters && this.colorBy !== 'species') setColor('species');
-        else if (!this.rules.hunters && this.colorBy === 'species') setColor('size');
-      },
+      onPick: (name) => this.pickPreset(name),
     });
 
     const famine = button({ icon: 'famine', label: 'Famine', onClick: () => { this.sim.famine(); this.refresh(); } });
@@ -188,11 +184,11 @@ export class EvolutionMode implements Mode {
         legend();
       },
     });
-    const setColor = (v: ColorBy) => {
+    const setColor = (this.setColor = (v: ColorBy) => {
       this.colorBy = v;
       color.selectedIndex = v === 'species' ? 5 : v === 'side' ? 4 : GENES.indexOf(v);
       legend();
-    };
+    });
     legend();
 
     const popNow = h('output', null);
@@ -412,6 +408,13 @@ export class EvolutionMode implements Mode {
   }
 
   // Mode ----------------------------------------------------------------------
+
+  pickPreset(name: string): void {
+    this.show({ ...defaultEvolutionRules(), ...EVOLUTION_PRESETS[name]!.rules }, 4, name, name);
+    // Two kinds are easier to follow by species than by any one gene.
+    if (this.rules.hunters && this.colorBy !== 'species') this.setColor('species');
+    else if (!this.rules.hunters && this.colorBy === 'species') this.setColor('size');
+  }
 
   get dishes() {
     return [this.dish];

@@ -1,0 +1,78 @@
+import { expect, test } from 'vitest';
+import { CHEMISTRY_PRESETS } from '../src/modes/chemistry';
+import { LENIA_PRESETS } from '../src/modes/lenia';
+import { changedRules, LESSONS, type Reading } from '../src/modes/lessons';
+import { PARTICLE_PRESETS } from '../src/modes/particles';
+import { AUTOMATA_PRESETS, AutomataSim, type AutomataRules } from '../src/sim/automata';
+import { ChemistrySim, defaultChemistryRules } from '../src/sim/chemistry';
+import { findClusters } from '../src/sim/clusters';
+import { defaultEvolutionRules, EVOLUTION_PRESETS, EvolutionSim } from '../src/sim/evolution';
+import { defaultGeneticsRules, GENETICS_PRESETS, GeneticsSim } from '../src/sim/genetics';
+import { defaultLeniaRules, LeniaSim } from '../src/sim/lenia';
+import { ParticleSim } from '../src/sim/particles';
+import type { Specimen } from '../src/store/codec';
+
+interface Bench {
+  rules: object;
+  setRules(r: never): void;
+  step(): void;
+  stats(): Record<string, number>;
+}
+const get = <T extends { name: string }>(list: T[], name: string) => list.find((p) => p.name === name)!;
+
+/** The same dish the app would open for a lesson. */
+function bench(mode: string, preset: string, setup = {}): Bench {
+  if (mode === 'particles') {
+    const p = get(PARTICLE_PRESETS, preset);
+    const sim = new ParticleSim(p.seed, { ...p.rules(), ...setup });
+    const base = sim.stats.bind(sim);
+    sim.stats = () => {
+      const groups = findClusters(sim, 12);
+      const inside = groups.reduce((a, g) => a + g.members.length, 0);
+      return { ...base(), grouped: inside / sim.n, layers: groups.reduce((a, g) => a + g.layers * g.members.length, 0) / (inside || 1) };
+    };
+    return sim as unknown as Bench;
+  }
+  if (mode === 'automata') return new AutomataSim(21, AUTOMATA_PRESETS[preset]!.make()) as unknown as Bench;
+  if (mode === 'chemistry') return new ChemistrySim(get(CHEMISTRY_PRESETS, preset).seed, { ...defaultChemistryRules(), ...get(CHEMISTRY_PRESETS, preset).rules }) as unknown as Bench;
+  if (mode === 'lenia') return new LeniaSim(get(LENIA_PRESETS, preset).seed, { ...defaultLeniaRules(), ...get(LENIA_PRESETS, preset).rules }) as unknown as Bench;
+  if (mode === 'genetics') return new GeneticsSim(4, { ...defaultGeneticsRules(), ...GENETICS_PRESETS[preset]!.rules }) as unknown as Bench;
+  const evo = new EvolutionSim(4, { ...defaultEvolutionRules(), ...EVOLUTION_PRESETS[preset]!.rules });
+  const base = evo.stats.bind(evo);
+  evo.stats = () => {
+    const s = evo.history.at(-1)?.sides;
+    const gap = s ? Math.abs(s[0].size - s[1].size) / Math.min(s[0].size, s[1].size) : 0;
+    return { ...base(), sizeGap: Number.isFinite(gap) ? gap : 0 };
+  };
+  return evo as unknown as Bench;
+}
+
+const LIMIT: Record<string, number> = { chemistry: 2400, automata: 600, genetics: 30_000, evolution: 20_000, lenia: 1500, particles: 2500 };
+
+test.each(LESSONS.map((l) => [l.id, l] as const))('lesson %s is not won by waiting, and can be won', (_, l) => {
+  const run = (answer: Record<string, unknown> | null) => {
+    const sim = bench(l.mode, l.preset, l.setup);
+    const from = { mode: l.mode, rules: structuredClone(sim.rules) } as unknown as Specimen;
+    const { after = 0, ...change } = answer ?? {};
+    for (let i = 0; i < (after as number); i++) sim.step();
+    if (answer?.wall) (sim as unknown as EvolutionSim).setWall(true);
+    else if (answer?.birth) {
+      const rules = structuredClone(sim.rules) as AutomataRules;
+      rules.rules[0]!.neighbor!.min = answer.birth as number;
+      sim.setRules(rules as never);
+    } else if (answer) sim.setRules({ ...sim.rules, ...change } as never);
+    let best = 0;
+    for (let i = 1; i <= LIMIT[l.mode]!; i++) {
+      sim.step();
+      if (i % 50) continue;
+      const r: Reading = { stats: sim.stats(), changed: changedRules(from, { mode: l.mode, rules: sim.rules } as unknown as Specimen), rules: sim.rules as Record<string, unknown> };
+      expect(l.limit?.(r) ?? null).toBeNull();
+      best = Math.max(best, l.progress(r));
+      if (best >= 1) return { best, at: i };
+    }
+    return { best, at: -1 };
+  };
+  const [idle, solved] = [run(null), run(l.answer)];
+  expect(idle.best).toBeLessThan(1);
+  expect(solved.best).toBe(1);
+}, 30_000);

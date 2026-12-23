@@ -43,6 +43,8 @@ let main: Assistant | null = null;
 const assistant = (): Assistant => (main && !main.failed ? main : (main = new Assistant()));
 
 export const prepare = (puzzle: Puzzle) => assistant().send<Prepared>({ type: 'prepare', puzzle });
+/** Whether a puzzle can be won by the right answer and only by that. */
+export const check = (puzzle: Puzzle) => assistant().send<Verdict>({ type: 'check', puzzle });
 export const score = (p: Prepared, guess: number[]) => assistant().send<Match>({ type: 'score', puzzle: p.puzzle, target: p.target, guess });
 
 /** Screen candidates on several workers at once, then take the earliest that passed. */

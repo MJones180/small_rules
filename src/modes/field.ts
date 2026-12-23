@@ -144,10 +144,7 @@ export class FieldMode<R extends Size> implements Mode {
     const { o } = this;
     const picker = presets({
       items: o.presets,
-      onPick: (name) => {
-        const p = o.presets.find((x) => x.name === name)!;
-        this.show({ ...o.defaults(), ...p.rules }, p.seed, p.name, p.name);
-      },
+      onPick: (name) => this.pickPreset(name),
     });
     const sliders = o.sliders.map((s) => ({ key: s.key, ...slider({ ...s, value: this.rules[s.key] as number, onInput: (v) => this.change({ [s.key]: v } as unknown as Partial<R>, s.key) }) }));
     const extra = o.extra?.(this.change);
@@ -255,6 +252,11 @@ export class FieldMode<R extends Size> implements Mode {
   }
   link(): string {
     return `s=${encodeSpecimen(this.specimen())}`;
+  }
+
+  pickPreset(name: string): void {
+    const p = this.o.presets.find((x) => x.name === name)!;
+    this.show({ ...this.o.defaults(), ...p.rules }, p.seed, p.name, p.name);
   }
 
   steps(): number {

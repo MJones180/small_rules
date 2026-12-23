@@ -49,6 +49,8 @@ export interface Mode {
   undo(): void;
   canUndo(): boolean;
   caption(): Caption;
+  /** Start a preset by name. Absent on screens without presets. */
+  pickPreset?(name: string): void;
   /** null when there is nothing the player may save yet. */
   specimen(): Specimen | null;
   thumbnail(): string;

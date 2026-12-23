@@ -13,6 +13,9 @@ npm run levels     # search for new campaign levels
 
 - `src/sim` holds the simulations. It is compiled without DOM types, so any browser access is a type error.
 - `src/sim/genetics.ts` is a small genetic algorithm: swimmers whose genomes are lists of directions, scored on reaching food.
+- `src/sim/brain.ts` is the swimmers’ neural network, and `src/sim/universe.ts` breeds whole particle rule sets toward a goal.
+- `src/sim/watch.ts` notices events for the live captions and the sound. Every simulation has `snapshot()` and `restore()`, which the time machine and Compare rely on.
+- `src/modes/lessons.ts` lists the lessons. `tests/lessons.test.ts` proves that each can be finished and that none is won by waiting.
 - `src/modes` connects each simulation to a canvas and a control panel.
 - `src/ui` holds shared controls, charts, and drawing. `src/store` holds the gallery, appearance settings, and share link validation.
 - `src/explain` is the How it works popup. Its code samples are cut from the source at build time; a test fails if one stops matching.

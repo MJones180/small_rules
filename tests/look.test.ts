@@ -1,5 +1,9 @@
 import { expect, test } from 'vitest';
 import automata from '../src/sim/automata.ts?raw';
+import brain from '../src/sim/brain.ts?raw';
+import chemistry from '../src/sim/chemistry.ts?raw';
+import lenia from '../src/sim/lenia.ts?raw';
+import universe from '../src/sim/universe.ts?raw';
 import evolution from '../src/sim/evolution.ts?raw';
 import fingerprint from '../src/sim/fingerprint.ts?raw';
 import genetics from '../src/sim/genetics.ts?raw';
@@ -41,6 +45,7 @@ test('genetics links with unknown options are refused', () => {
 
 test('every code sample still matches its source', () => {
   const files: Record<string, string> = {
+    'src/sim/brain.ts': brain, 'src/sim/chemistry.ts': chemistry, 'src/sim/lenia.ts': lenia, 'src/sim/universe.ts': universe,
     'src/sim/automata.ts': automata, 'src/sim/evolution.ts': evolution, 'src/sim/fingerprint.ts': fingerprint, 'src/sim/genetics.ts': genetics,
     'src/sim/particles.ts': particles, 'src/sim/rng.ts': rng, 'src/app.ts': app,
   };

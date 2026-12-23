@@ -170,7 +170,7 @@ export class GeneticsMode implements Mode {
   private buildPanel(): HTMLElement {
     const picker = presets({
       items: Object.entries(GENETICS_PRESETS).map(([name, p]) => ({ name, about: p.about, detail: p.detail })),
-      onPick: (name) => this.show({ ...defaultGeneticsRules(), ...GENETICS_PRESETS[name]!.rules }, 4, name, name),
+      onPick: (name) => this.pickPreset(name),
     });
 
     const facts = { generation: h('output', null), best: h('output', null), average: h('output', null), arrived: h('output', null), diversity: h('output', null) };
@@ -328,6 +328,10 @@ export class GeneticsMode implements Mode {
     const dark = inkOn(look.background) === '#ffffff';
     if (look.colorBy === 'family') this.colors = Array.from({ length: 400 }, (_, i) => `oklch(${dark ? 0.78 : 0.55} 0.13 ${((i * 137.5) % 360).toFixed(0)})`);
     else this.colors = Array.from({ length: 21 }, (_, i) => `color-mix(in oklab, ${look.color} ${look.colorBy === 'single' ? 100 : 35 + i * 3.25}%, ${dark ? '#4a5658' : '#c9c5b8'})`);
+  }
+
+  pickPreset(name: string): void {
+    this.show({ ...defaultGeneticsRules(), ...GENETICS_PRESETS[name]!.rules }, 4, name, name);
   }
 
   get dishes() {

@@ -1,6 +1,10 @@
 import type { ModeId } from '../modes/mode';
 import type { ParticleRules } from '../sim/particles';
 import automataSource from '../sim/automata.ts?raw';
+import brainSource from '../sim/brain.ts?raw';
+import chemistrySource from '../sim/chemistry.ts?raw';
+import leniaSource from '../sim/lenia.ts?raw';
+import universeSource from '../sim/universe.ts?raw';
 import evolutionSource from '../sim/evolution.ts?raw';
 import fingerprintSource from '../sim/fingerprint.ts?raw';
 import geneticsSource from '../sim/genetics.ts?raw';
@@ -15,6 +19,7 @@ import { cases, frac, gap, math, root, row, sub, sum, sup } from './math';
 import { cutSource, SNIPPETS, type SnippetId } from './snippets';
 
 const SOURCES: Record<string, string> = {
+  'src/sim/brain.ts': brainSource, 'src/sim/chemistry.ts': chemistrySource, 'src/sim/lenia.ts': leniaSource, 'src/sim/universe.ts': universeSource,
   'src/sim/particles.ts': particlesSource, 'src/sim/grid.ts': gridSource, 'src/sim/automata.ts': automataSource, 'src/sim/evolution.ts': evolutionSource,
   'src/sim/genetics.ts': geneticsSource, 'src/sim/fingerprint.ts': fingerprintSource, 'src/sim/rng.ts': rngSource, 'src/app.ts': appSource,
 };
@@ -60,6 +65,12 @@ const TOPICS: { id: Topic; label: string; build: (rules: ParticleRules) => (Node
       gridFigure(rules),
       p('The dish also wraps: its left edge touches its right, and its top touches its bottom. Distances always take the shorter way round.'),
       code('particleStep'),
+      h3('Evolving a universe'),
+      p('Evolve a universe breeds the rules themselves. A genome is the whole matrix plus reach, friction, and force. Each dish settles for 300 steps, is watched for 320 more, and gets a score for what it did.'),
+      code('goals'),
+      p('The hard part is turning “it crawls” into a number. Breeding finds the cheapest way to raise the score, whether or not it is what you had in mind.'),
+      p(h('strong', null, 'Surprise me '), 'has no goal at all. Each dish becomes a point described by seven measurements, and it scores by its distance to the four nearest points seen so far. Doing something new is the only way to do well.'),
+      code('novelty'),
     ],
   },
   {
@@ -80,6 +91,36 @@ const TOPICS: { id: Topic; label: string; build: (rules: ParticleRules) => (Node
     ],
   },
   {
+    id: 'chemistry', label: 'Chemistry',
+    build: () => [
+      p('Two chemicals share a dish. ', h('em', null, 'U'), ' is food, fed in everywhere. ', h('em', null, 'V'), ' eats it to make more of itself, and is slowly washed away. This is the Gray-Scott model.'),
+      h3('The reaction'),
+      p('It takes one part food and two parts V to make three parts V, so growth depends on V squared. A little V does almost nothing. A patch of it takes off.'),
+      formula(sub('U', 'new'), '=', 'U', '+', 'spread', '−', 'U', gap(), sup('V', '2'), '+', 'feed', '(', '1', '−', 'U', ')', '\u2003', sub('V', 'new'), '=', 'V', '+', 'spread', '+', 'U', gap(), sup('V', '2'), '−', '(', 'feed', '+', 'removal', ')', 'V'),
+      code('react'),
+      h3('Spreading'),
+      p('Each cell drifts toward the average of its 8 neighbors, with the four sides weighted 0.2 and the corners 0.05. Food spreads twice as fast as V.'),
+      h3('Why patterns appear'),
+      p('Spreading usually smooths things out. Here it does the opposite. V builds up in one spot, but the shortage of food it causes reaches farther than V does. So each patch helps itself and starves its surroundings, and that alone sets the spacing of spots and stripes. Alan Turing worked this out in 1952.'),
+    ],
+  },
+  {
+    id: 'lenia', label: 'Lenia',
+    build: () => [
+      p('Lenia is the Game of Life with its corners sanded off. Cells hold any value from 0 to 1, neighbors are counted with soft weights, and time moves in small steps.'),
+      h3('1. Sense the neighborhood'),
+      p('Each cell takes a weighted average of everything within its sight. The weights form a ring: neighbors halfway out count most, and the cell itself does not count at all.'),
+      formula('u', '=', sum('neighbors'), gap(), row('K', '(', 'r', ')'), gap(), 'A', '\u2003', row('K', '(', 'r', ')'), '∝', sup('e', row('4', '−', frac('1', row('r', '(', '1', '−', 'r', ')'))))),
+      h3('2. Grow or shrink'),
+      p('If the average is close to the sweet spot, the cell grows. If not, it fades. The tolerance sets how close is close enough.'),
+      formula(row('G', '(', 'u', ')'), '=', '2', sup('e', row('−', frac(sup(row('(', 'u', '−', 'center', ')'), '2'), row('2', gap(), sup('tolerance', '2'))))), '−', '1'),
+      code('growth'),
+      h3('3. Take a small step'),
+      formula('A', '←', 'clip', '(', 'A', '+', frac(row('G', '(', 'u', ')'), 'smoothness'), ')'),
+      p('Life asks the same questions with hard edges: exactly 3 neighbors, alive or dead, one whole step at a time. Blur each of them and Life’s blocky gliders become these.'),
+    ],
+  },
+  {
     id: 'evolution', label: 'Evolution',
     build: () => [
       p('Each organism has four genes: speed, sense range, size, and how much energy it saves before dividing. Nothing scores them. An organism that runs out of energy dies, one that saves enough splits in two, and everything else follows from that.'),
@@ -95,6 +136,9 @@ const TOPICS: { id: Topic; label: string; build: (rules: ParticleRules) => (Node
       p('Dividing shares energy equally. The child copies each gene, multiplied by a random factor near 1. The bell curve makes small changes common and large ones rare.'),
       formula(sub('gene', 'child'), '=', sub('gene', 'parent'), '×', '(', '1', '+', 'mutation', '×', 'z', ')', '\u2003', 'z', '∼', 'N', '(', '0', ',', '1', ')'),
       code('birth'),
+      h3('When is it a new species?'),
+      p('Each species remembers the genes of its first member. A newborn too far from those either joins a close relative or founds a species of its own. Genes are compared by ratio, so doubling in size counts the same for the large and the small. Real biologists argue about this line too, and here it only affects the family tree and the colors.'),
+      code('species'),
       h3('Is this a genetic algorithm?'),
       p('Not quite. It has inheritance, mutation, and selection, but no goal and no score. The Genetics screen uses the same ingredients with a goal added, to solve a problem on purpose.'),
     ],
@@ -104,7 +148,12 @@ const TOPICS: { id: Topic; label: string; build: (rules: ParticleRules) => (Node
     build: () => [
       p('A genetic algorithm solves problems by breeding answers. You need just two things: a way to write an answer as a list of numbers (the genome), and a way to score it (the fitness function). Then repeat four steps: score everyone, choose parents, combine them, and mutate the result.'),
       h3('1. The genome'),
-      p('Here an answer is a list of directions, each held for 8 steps. Swimmers cannot see or react. They play their list from start to finish, so all the cleverness has to be in the genes.'),
+      p('Here an answer is a list of directions, each held for 8 steps. These swimmers cannot see or react. They play their list from start to finish, so all the cleverness has to be in the genes.'),
+      h3('Or: genes that build a brain'),
+      p('Switch the genes to ', h('strong', null, 'A brain'), ' and they stop being moves. Eight senses feed six hidden cells, which feed two outputs: turn and push. Each cell multiplies its inputs by connection strengths, adds them up, and squashes the total to between −1 and 1. The genome is just those 68 strengths.'),
+      formula('cell', '=', 'tanh', '(', sub('w', '0'), '+', sum('inputs'), gap(), sub('w', 'i'), gap(), sub('x', 'i'), ')'),
+      code('think'),
+      p('Nothing is trained in the usual sense. No swimmer ever learns during its life. Better brains just have more children. In testing, only 12 to 14% of swimmers bred on one fixed course reached the food on courses they had never seen. Of those bred on a new course every generation, 42 to 66% did.'),
       h3('2. Scoring'),
       p('Getting closer earns up to 50 points, and squaring rewards the last stretch most. Arriving earns 50 more, scaled by how early. Hitting a wall costs 40% of the points for closeness.'),
       formula('score', '=', cases([row('50', '+', '50', '(', '1', '−', frac('t', 'life'), ')'), 'arrived at step t'], [row('50', sup(row('(', '1', '−', frac('d', sub('d', '0')), ')'), '2')), 'stopped at distance d'])),
@@ -162,6 +211,9 @@ const TOPICS: { id: Topic; label: string; build: (rules: ParticleRules) => (Node
       h3('Randomness you can repeat'),
       p('Every random choice comes from a small generator started with the seed. The same seed gives the same numbers in the same order, so a short link can bring back a whole world. Dragging, painting mid-run, and world events are your own doing, and are not part of the seed.'),
       code('rng'),
+      h3('Going back in time'),
+      p('Running a simulation backward is impossible, since many pasts can lead to one present. Instead the app keeps snapshots, including the state of the random generator, so that going forward again repeats the same future. When there are too many it drops every other one.'),
+      p('Compare works the same way: it gives a second dish the same snapshot. Both stay identical until you change a rule.'),
       h3('Keeping it quick'),
       h('ul', { class: 'bullets' },
         h('li', null, 'Positions and speeds live in flat arrays of numbers instead of thousands of small objects.'),

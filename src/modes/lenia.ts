@@ -7,7 +7,7 @@ import type { App } from './mode';
 export const LENIA_PRESETS: FieldPreset<LeniaRules>[] = [
   { name: 'Gliders', seed: 2, about: 'Soft creatures that swim on their own.', rules: { count: 3 }, detail: 'Each blob is an Orbium, found by Bert Chan in 2018. Its front edge sits where the neighborhood is just right, so it grows. Its back edge is too crowded, so it fades. The shape is rebuilt a little further along at every step, and it travels without anything being told to move.' },
   { name: 'Collision', seed: 1, about: 'Too many gliders in one pond.', rules: { count: 9 }, detail: 'The same creatures with less room. When two of them touch, the overlap tips both off balance. Some bounce, some vanish, and some burst into a growth that spreads over the whole dish. Try new seeds to see each ending.' },
-  { name: 'Soup', seed: 3, about: 'Order out of random patches.', rules: { start: 'soup', count: 8, center: 0.14, tolerance: 0.015, radius: 10 }, detail: 'It begins with noise. Most of it dies in the first few steps because the neighborhood is too full or too empty. Whatever happens to sit near the sweet spot survives, and it organizes the space around itself.' },
+  { name: 'Soup', seed: 3, about: 'Order out of random patches.', rules: { start: 'soup', count: 8, center: 0.14, tolerance: 0.018, radius: 8 }, detail: 'It begins with noise. Most of it dies in the first few steps because the neighborhood is too full or too empty. Whatever happens to sit near the sweet spot survives, and it organizes the space around itself.' },
   { name: 'Beads', seed: 3, about: 'A calm lattice with plenty of slack.', rules: { start: 'soup', count: 8, center: 0.18, tolerance: 0.026, radius: 10 }, detail: 'A wider tolerance lets cells survive in more places, so growth is steady instead of fragile. Blobs settle at a set distance from each other and hold still. More forgiving rules give a tamer world, and nothing here ever learns to swim.' },
 ];
 
@@ -28,6 +28,6 @@ export const createLenia = (app: App): FieldMode<LeniaRules> =>
     brush: { add: 'Grow', remove: 'Erase', size: 9 },
     random: (r, pick) => {
       const center = pick(0.12, 0.24);
-      return { center: +center.toFixed(3), tolerance: +(center * pick(0.1, 0.17)).toFixed(4), start: 'soup' as const, count: 8, radius: Math.min(r.radius, 11) };
+      return { center: +center.toFixed(3), tolerance: +(center * pick(0.148, 0.19)).toFixed(4), start: 'soup' as const, count: 8, radius: Math.min(r.radius, 11) };
     },
   });

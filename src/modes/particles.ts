@@ -10,6 +10,7 @@ import { looks } from '../ui/looks';
 import { MatrixEditor } from '../ui/matrix';
 import { drawParticles, drawPointer } from '../ui/particle-view';
 import { openBreeder } from './breeder';
+import { openUniverse } from './universe';
 import { particlesApart, ParticleWatcher } from '../sim/watch';
 import { findClusters } from '../sim/clusters';
 import { freshSeed, History, type App, type Mode, type Twin } from './mode';
@@ -70,6 +71,11 @@ export class ParticleMode implements Mode {
     return this.sim.rules;
   }
 
+  pickPreset(name: string): void {
+    const p = PARTICLE_PRESETS.find((x) => x.name === name)!;
+    this.show(p.rules(), p.seed, p.name, p);
+  }
+
   /** Apply an edit to the running dish. */
   private change(patch: Partial<ParticleRules>, key: string): void {
     this.history.record({ rules: this.rules, name: this.name, preset: this.preset?.name ?? null }, key);
@@ -106,10 +112,7 @@ export class ParticleMode implements Mode {
   private buildPanel(): HTMLElement {
     const picker = presets({
       items: PARTICLE_PRESETS,
-      onPick: (name) => {
-        const p = PARTICLE_PRESETS.find((x) => x.name === name)!;
-        this.show(p.rules(), p.seed, p.name, p);
-      },
+      onPick: (name) => this.pickPreset(name),
     });
     const matrix = new MatrixEditor((i, v) => {
       const next = [...this.rules.matrix];
@@ -161,7 +164,7 @@ export class ParticleMode implements Mode {
     return h(
       'div',
       { class: 'panel-inner' },
-      section('Presets', picker.el, button({ icon: 'dna', label: 'Breed two universes', onClick: () => this.breed() })),
+      section('Presets', picker.el, h('div', { class: 'row' }, button({ icon: 'goal', label: 'Evolve a universe', onClick: () => openUniverse((rules, seed) => this.show(rules, seed, specimenName(seed), null)) }), button({ icon: 'dna', label: 'Breed two', onClick: () => this.breed() }))),
       section('Attraction', matrix.el, field('Species', h('div', { class: 'stepper' }, fewer, count, more))),
       appearance.el,
       section('Physics', sliders.map((s) => s.el), field('Dish size', world.el)),

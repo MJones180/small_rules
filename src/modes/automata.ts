@@ -204,7 +204,7 @@ export class AutomataMode implements Mode {
   private buildPanel(): HTMLElement {
     const picker = presets({
       items: Object.entries(AUTOMATA_PRESETS).map(([name, p]) => ({ name, about: p.about, detail: p.detail })),
-      onPick: (name) => this.show(AUTOMATA_PRESETS[name]!.make(), 21, name, name),
+      onPick: (name) => this.pickPreset(name),
     });
     const tool = segmented<Tool>({
       label: 'Tool',
@@ -504,6 +504,10 @@ export class AutomataMode implements Mode {
     }
     ctx.fill();
     return mask;
+  }
+
+  pickPreset(name: string): void {
+    this.show(AUTOMATA_PRESETS[name]!.make(), 21, name, name);
   }
 
   get dishes() {

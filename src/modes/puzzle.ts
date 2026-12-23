@@ -5,7 +5,9 @@ import { ParticleSim } from '../sim/particles';
 import { blankGuess, hintFor, PASS, PUZZLE_DISH, puzzleRules, type Puzzle } from '../sim/puzzle';
 import { ParticleWatcher, type Moment } from '../sim/watch';
 import type { Specimen } from '../store/codec';
+import { decodePuzzle } from '../store/codec';
 import { storage } from '../store/storage';
+import { openMaker } from './maker';
 import { particleAppearance } from '../ui/appearance';
 import { button, section } from '../ui/controls';
 import { Dish } from '../ui/dish';
@@ -58,6 +60,8 @@ export class PuzzleMode implements Mode {
   private solved = false;
   private busy = false;
   private seed = 1;
+  /** Set while playing a puzzle someone sent. */
+  private made: (Puzzle & { title: string }) | null = null;
   private history = new History<number[]>();
   private targetSim = new ParticleSim(1, { ...PUZZLE_DISH, species: 2, matrix: [0, 0, 0, 0] });
   private mySim = new ParticleSim(2, { ...PUZZLE_DISH, species: 2, matrix: [0, 0, 0, 0] });
@@ -98,7 +102,7 @@ export class PuzzleMode implements Mode {
     this.panel = h(
       'div',
       { class: 'panel-inner' },
-      section('Puzzles', this.levelGrid),
+      section('Puzzles', this.levelGrid, button({ icon: 'puzzle', label: 'Make a puzzle for a friend', onClick: () => openMaker(this.app) })),
       section(
         'Rules of attraction',
         h('p', { class: 'hint' }, 'Dashed values are unknown. Adjust them until your dish behaves like the target. Particles never line up exactly, so watch spacing, speed, and clumps.'),
@@ -120,6 +124,7 @@ export class PuzzleMode implements Mode {
 
   async load(key: PuzzleKey): Promise<void> {
     this.key = key;
+    this.made = key.startsWith('made-') ? decodePuzzle(key.slice(5)) : null;
     this.ready = null;
     this.trials = [];
     this.hints = 0;
@@ -128,14 +133,15 @@ export class PuzzleMode implements Mode {
     this.history.clear();
     const n = levelOf(key);
     // Levels can show right away. A daily puzzle has to be grown first.
-    if (n) this.lay(LEVELS[n - 1]!);
+    const known = this.made ?? LEVELS[n - 1];
+    if (known) this.lay(known);
     else this.stage.classList.add('growing');
     this.paint();
     try {
-      const ready = await (n ? prepare(this.puzzle!) : this.loadDaily(key));
+      const ready = await (known ? prepare(this.puzzle!) : this.loadDaily(key));
       if (this.key !== key) return;
       this.ready = ready;
-      if (!n) this.lay(ready.puzzle);
+      if (!known) this.lay(ready.puzzle);
     } catch {
       if (this.key === key) fill(this.result, h('p', null, 'This puzzle could not be prepared. Pick it again to retry.'));
       return;
@@ -213,8 +219,8 @@ export class PuzzleMode implements Mode {
       this.solved = true;
       const old = this.records[key];
       const now = { best: Math.round(match.total), trials: this.trials.length, hints: this.hints };
-      if (!old || now.hints < old.hints || (now.hints === old.hints && now.trials < old.trials)) this.records[key] = now;
-      storage.set('puzzles', this.records);
+      if (!this.made && (!old || now.hints < old.hints || (now.hints === old.hints && now.trials < old.trials))) this.records[key] = now;
+      if (!this.made) storage.set('puzzles', this.records);
     }
     this.app.chime(won ? 'win' : 'tick');
     this.paint();
@@ -240,7 +246,7 @@ export class PuzzleMode implements Mode {
       h('button', { type: 'button', class: 'level daily', 'aria-pressed': String(this.key === today()), onclick: () => void this.load(today()) }, 'Daily puzzle', mark(today())),
     );
     this.compareBtn.disabled = !this.ready || this.busy;
-    this.compareBtn.querySelector('span')!.textContent = this.busy ? 'Comparing…' : this.ready ? 'Compare dishes' : n ? 'Preparing…' : 'Growing today’s puzzle…';
+    this.compareBtn.querySelector('span')!.textContent = this.busy ? 'Comparing…' : this.ready ? 'Compare dishes' : n || this.made ? 'Preparing…' : 'Growing today’s puzzle…';
     this.hintBtn.disabled = !this.ready;
     this.stage.classList.toggle('solved', this.solved);
     this.paintResult();
@@ -290,7 +296,7 @@ export class PuzzleMode implements Mode {
     const n = levelOf(this.key);
     const upTo = this.trials.slice(0, this.trials.findIndex((t) => t.match.total >= PASS) + 1);
     const bars = upTo.map((t) => (t.match.total >= PASS ? '🟩' : t.match.total >= 60 ? '🟨' : '⬜')).join('');
-    return `Petri ${n ? `level ${n}` : this.key}\n${bars} ${Math.floor(upTo.at(-1)?.match.total ?? 0)}%, ${plural(this.hints, 'hint')}\n${location.origin}${location.pathname}#${this.link()}`;
+    return `Petri ${n ? `level ${n}` : this.made ? this.made.title || 'puzzle' : this.key}\n${bars} ${Math.floor(upTo.at(-1)?.match.total ?? 0)}%, ${plural(this.hints, 'hint')}\n${location.origin}${location.pathname}#${this.link()}`;
   }
 
   get dishes() {
@@ -377,8 +383,8 @@ export class PuzzleMode implements Mode {
     const n = levelOf(this.key);
     const level = LEVELS[n - 1];
     return {
-      title: level ? level.title : 'Daily puzzle',
-      note: level ? level.note : longDate(this.key),
+      title: level ? level.title : this.made ? this.made.title || 'Untitled puzzle' : 'Daily puzzle',
+      note: level ? level.note : this.made ? 'Someone made this one for you.' : longDate(this.key),
       meta: `${this.puzzle ? `${plural(this.puzzle.species, 'species', 'species')} · ${plural(this.puzzle.hidden.length, 'hidden rule')}` : ''} · step ${fmt(this.mySim.steps)}`,
     };
   }
@@ -391,6 +397,6 @@ export class PuzzleMode implements Mode {
     return this.targetDish.thumbnail();
   }
   link(): string {
-    return `p=${this.key}`;
+    return this.made ? `c=${this.key.slice(5)}` : `p=${this.key}`;
   }
 }

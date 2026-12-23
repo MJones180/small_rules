@@ -25,6 +25,7 @@ export class MatrixEditor {
   private range = h('input', { type: 'range', min: -1, max: 1, class: 'diverging' });
   private readout = h('output', null);
   private notes = new Map<number, string>();
+  onSelect: () => void = () => {};
 
   constructor(
     private onChange: (index: number, value: number) => void,
@@ -54,7 +55,8 @@ export class MatrixEditor {
   }
 
   setNote(index: number, note: string): void {
-    this.notes.set(index, note);
+    if (note) this.notes.set(index, note);
+    else this.notes.delete(index);
     this.paint();
   }
 
@@ -86,6 +88,7 @@ export class MatrixEditor {
   private select(i: number): void {
     this.selected = i;
     this.paint();
+    this.onSelect();
   }
 
   private build(): void {
