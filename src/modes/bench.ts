@@ -121,7 +121,7 @@ export class ExperimentBench {
       const tip = full ? tippingPoint(xs, ys) : null;
       const [lo, hi] = [Math.min(...ys), Math.max(...ys)];
       finding.hidden = !full;
-      if (full) finding.textContent = hi - lo < (measure.share ? 0.02 : Math.abs(hi) * 0.03) ? `${measure.label} hardly changes, whatever ${knob.label} is set to.` : tip ? `The big change comes between ${showX(knob, tip.from)} and ${showX(knob, tip.to)}. That one step accounts for ${Math.round(tip.share * 100)}% of the whole range.` : `${measure.label} is highest at ${showX(knob, xs[ys.indexOf(hi)]!)} and lowest at ${showX(knob, xs[ys.indexOf(lo)]!)}, with no sudden jump.`;
+      if (full) finding.textContent = hi - lo < (measure.share ? 0.02 : Math.abs(hi) * 0.03) ? `${measure.label} hardly changes, whatever ${knob.label} is set to.` : tip ? `The big change comes between ${showX(knob, tip.from)} and ${showX(knob, tip.to)}. That one step makes up ${Math.round(tip.share * 100)}% of the whole difference.` : `${measure.label} is highest at ${showX(knob, xs[ys.indexOf(hi)]!)} and lowest at ${showX(knob, xs[ys.indexOf(lo)]!)}, with no sudden jump.`;
       draw(ys);
       fill(table, results.length > 0 && h('table', { class: 'compare-table numbers' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, knob.label), h('th', { scope: 'col' }, `${measure.label}, average`), h('th', { scope: 'col' }, 'Each run'))), h('tbody', null, xs.map((x, i) => h('tr', null, h('th', { scope: 'row' }, showX(knob, x)), h('td', null, Number.isFinite(ys[i]!) ? showY(measure, ys[i]!) : '–'), h('td', null, runsAt(i).map((v) => showY(measure, v)).join(', ')))))));
     };
@@ -175,7 +175,7 @@ export class ExperimentBench {
     };
 
     fill(this.box.body,
-      h('p', { class: 'lead' }, `One dish is an anecdote. Many dishes are evidence. This uses the ${NAMES[mode]} rules now on screen, “${s.name}”.`),
+      h('p', { class: 'lead' }, `This runs your dish many times, changing one slider and nothing else, so you can see what that slider really does. It starts from the ${NAMES[mode]} rules now on screen, “${s.name}”.`),
       h('div', { class: 'bench-bar' }, field('Change', pickKnob), field('Measure', pickMeasure), go),
       plot, finding, status, h('div', { class: 'row' }, openBtn),
       h('details', { class: 'bench-table' }, h('summary', null, 'See the numbers'), table));

@@ -22,6 +22,7 @@ npm run levels     # search for new campaign levels
 - `src/sim/rulebook.ts` and `src/sim/recipe.ts` hold the logic and pattern puzzles, with their levels and fairness checks. `src/modes/detective.ts` is their shared screen.
 - `src/sim/lamps.ts` holds the Lamplighter puzzles, their levels, and the maker of new ones. `src/modes/lamps.ts` is the screen.
 - `src/sim/epidemic.ts` spreads an illness through a moving crowd.
+- `src/sim/orbit.ts` works out the shape of an orbit for the Gravity screen: nearest and farthest points, time per trip, and slices of equal time.
 - `src/sim/bench.ts` lists what the Experiment dialog can change and measure on each screen. `src/modes/bench.ts` runs the trials on background threads and draws the graph.
 - `src/sim/bodies.ts` holds starting bodies for the creature builder (`src/modes/builder.ts`).
 - `src/modes/editor.ts` is the Lamplighter level editor. `src/store/levels.ts` checks, keeps, and encodes the levels people make.

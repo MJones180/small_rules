@@ -106,7 +106,7 @@ export class EpidemicMode extends RuleMode<EpidemicRules> {
       section('Presets', picker.el),
       section('The curve', this.chart.el, metric('Healthy', this.outs.healthy, 'healthy'), metric('Ill now', this.outs.ill, 'ill'), metric('Immune', this.outs.immune, 'immune'),
         metric('Most ill at once', this.outs.peak), metric('Never caught it', this.outs.spared), metric('Each patient infected', this.outs.spread),
-        tip('The last number is the famous R. Above 1 the outbreak grows, and below 1 it shrinks.')),
+        tip('The last number is called R: how many others each ill person infects, on average. Above 1 the outbreak grows, and below 1 it shrinks.')),
       section('Measures', measures.map((s) => s.el)),
       section('The illness', illness.map((s) => s.el)),
       section('The crowd', field('Towns', towns.el, 'Separate towns, joined only by travelers. Starts over.'), people.map((s) => s.el), h('div', { class: 'row' }, button({ icon: 'reset', label: 'Start over', onClick: () => this.reset() }))),

@@ -87,12 +87,12 @@ export const BENCH = {
     steps: 500, seeds: 3, make: watchedGrid, knobs: [], measures: [],
     shape: (r: AutomataRules) => ({
       knobs: [
-        knob('start', r.states.length === 2 ? `Starting share of ${r.states[1]!.name}` : `Starting share not ${r.states[0]!.name}`, 0.02, 0.98, 0.01, true),
+        knob('start', r.states.length === 2 ? `Share of ${r.states[1]!.name} at the start` : `Share not ${r.states[0]!.name} at the start`, 0.02, 0.98, 0.01, true),
         ...r.rules.slice(0, 12).map((_, i) => knob(`chance${i}`, `Chance of rule ${i + 1}`, 0, 1, 0.01, true)),
       ],
       measures: [
-        ...r.states.map((s, i) => ({ key: `state${i}`, label: `Grid that is ${s.name}`, share: true })).slice(1),
-        { key: 'state0', label: `Grid that is ${r.states[0]!.name}`, share: true },
+        ...r.states.map((s, i) => ({ key: `state${i}`, label: `Share of ${s.name}`, share: true })).slice(1),
+        { key: 'state0', label: `Share of ${r.states[0]!.name}`, share: true },
         { key: 'changed', label: 'Cells changing each step', share: true, digits: 1 },
       ],
     }),

@@ -88,7 +88,7 @@ function create() {
       h('div', { class: 'row' }, playBtn, button({ icon: 'reset', label: 'Start over', onClick: restart })),
       h('div', null, metric('Generation', generation), h('div', { class: 'bar' }, progress)),
       h('div', null, metric('Best score', best), chart.el),
-      h('p', { class: 'hint' }, 'The genes are the attraction matrix, reach, friction, and force. The two best survive, one newcomer arrives, and the rest are children. Click any dish to open it in the lab.')),
+      h('p', { class: 'hint' }, 'The genes are the Attraction grid, reach, friction, and force. The two best survive, one newcomer arrives, and the rest are children. Click any dish to open it on the Particles screen.')),
     h('div', { class: 'wall' }, minis.map((m) => m.el)),
   );
 

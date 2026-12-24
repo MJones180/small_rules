@@ -8,6 +8,8 @@ import { freshSeed, History, type App, type Mode, type Twin } from './mode';
 
 export interface RulePreset<R> {
   name: string;
+  /** Heading this preset is listed under. */
+  group?: string;
   about: string;
   detail: string;
   seed: number;

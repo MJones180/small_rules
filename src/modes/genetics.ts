@@ -201,7 +201,7 @@ export class GeneticsMode implements Mode {
       choice('mind', 'What the genes describe', [{ value: 'list', label: 'A list of moves' }, { value: 'brain', label: 'A brain' }]),
       choice('selection', 'Who gets to breed', [{ value: 'tournament', label: 'Tournament' }, { value: 'roulette', label: 'Roulette' }, { value: 'top', label: 'Top fifth' }]),
       choice('crossover', 'How parents combine', [{ value: 'cut', label: 'One cut' }, { value: 'mix', label: 'Coin flips' }, { value: 'clone', label: 'Clone' }]),
-      choice('yardstick', 'Yardstick', [{ value: 'path', label: 'Around walls' }, { value: 'straight', label: 'Straight line' }]),
+      choice('yardstick', 'Measure distance', [{ value: 'path', label: 'Around walls' }, { value: 'straight', label: 'Straight line' }]),
     ];
     const tool = segmented<Tool>({
       label: 'Tool',

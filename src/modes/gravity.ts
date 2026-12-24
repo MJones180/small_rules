@@ -1,24 +1,40 @@
-import { defaultGravityRules, GravitySim, isStar, PLANET, radiusOf, SCENES, STAR, type GravityRules, type Scene } from '../sim/gravity';
+import { defaultGravityRules, FAR, GravitySim, isStar, PLANET, radiusOf, SCENES, STAR, type GravityRules, type Scene } from '../sim/gravity';
+import { orbitOf, type Orbit } from '../sim/orbit';
 import type { Moment } from '../sim/watch';
 import { flatAppearance } from '../ui/appearance';
 import { LineChart } from '../ui/chart';
 import { button, field, presets, section, segmented, slider, tip, toast, toggle } from '../ui/controls';
 import { Dish } from '../ui/dish';
-import { fmt, h, plural } from '../ui/dom';
-import { GravityView } from '../ui/gravity-view';
+import { fill, fmt, h, plural } from '../ui/dom';
+import { frameOf, GravityView, type Watching } from '../ui/gravity-view';
 import { looks } from '../ui/looks';
 import { RuleMode, type RulePreset } from './base';
 import type { App, Twin } from './mode';
 
 export const GRAVITY_PRESETS: RulePreset<GravityRules>[] = [
-  { name: 'New worlds', seed: 1, about: 'Dust around a young star gathers into planets.', rules: {}, detail: 'Four hundred specks of dust circle a star. Whenever two touch they become one, and the heavier one pulls a little harder on the rest. Within about 15 seconds a dozen or so planets have swept up most of the dust. Then they start to disturb each other, and fewer and larger ones remain.' },
-  { name: 'Planets', seed: 3, about: 'Five worlds in steady circles.', rules: { scene: 'planets' }, detail: 'Each planet falls toward the star all the time, but moves sideways just fast enough to keep missing it. Inner ones have to go faster. Throw in a star of your own and see how much a tidy system can take.' },
-  { name: 'Figure eight', seed: 1, about: 'Three stars chasing each other along one path.', rules: { scene: 'eight' }, detail: 'Three bodies pulling on each other almost always end in chaos. This is one of the rare exceptions, found by computer in 1993. The three stars must be equal and start just so. Click to add a single moon and see whether the dance survives.' },
-  { name: 'Two suns', seed: 1, about: 'Dust circling a pair of stars.', rules: { scene: 'suns', count: 400 }, detail: 'Two equal stars circle each other. Dust far away feels them as one, and can still build planets. Dust that comes close is stirred up, and either falls in or is flung out of the dish for good.' },
-  { name: 'Galaxies', seed: 1, about: 'Two swirls pass through each other.', rules: { scene: 'galaxies', count: 500, merge: false }, detail: 'Each swirl is a heavy center with 250 light bodies around it. Nothing collides here, just as stars in real galaxies almost never do. The pull alone draws the swirls out into long tails and bridges, and throws many bodies clear.' },
-  { name: 'Collapse', seed: 1, about: 'A slowly turning cloud falls in on itself.', rules: { scene: 'cloud', count: 400 }, detail: 'There is no star to begin with, only an even cloud. Any spot that is slightly crowded pulls in more, so the cloud breaks into clumps, and the clumps swallow each other. Turn Starting speed down to 0% and it all falls into a single star.' },
+  { group: 'Worlds and stars', name: 'New worlds', seed: 1, about: 'Dust around a young star gathers into planets.', rules: {}, detail: 'Four hundred specks of dust circle a star. Whenever two touch they become one, and the heavier one pulls a little harder on the rest. Within about 15 seconds a dozen or so planets have swept up most of the dust. Then they start to disturb each other, and fewer and larger ones remain.' },
+  { group: 'Worlds and stars', name: 'Planets', seed: 3, about: 'Five worlds in steady circles.', rules: { scene: 'planets' }, detail: 'Each planet falls toward the star all the time, but moves sideways just fast enough to keep missing it. Inner ones have to go faster. Throw in a star of your own and see how much a tidy system can take.' },
+  { group: 'Worlds and stars', name: 'Figure eight', seed: 1, about: 'Three stars chasing each other along one path.', rules: { scene: 'eight' }, detail: 'Three bodies pulling on each other almost always end in chaos. This is one of the rare exceptions, found by computer in 1993. The three stars must be equal and start just so. Click to add a single moon and see whether the dance survives.' },
+  { group: 'Worlds and stars', name: 'Two suns', seed: 1, about: 'Dust circling a pair of stars.', rules: { scene: 'suns', count: 400 }, detail: 'Two equal stars circle each other. Dust far away feels them as one, and can still build planets. Dust that comes close is stirred up, and either falls in or is flung out of the dish for good.' },
+  { group: 'Worlds and stars', name: 'Galaxies', seed: 1, about: 'Two swirls pass through each other.', rules: { scene: 'galaxies', count: 500, merge: false }, detail: 'Each swirl is a heavy center with 250 light bodies around it. Nothing collides here, just as stars in real galaxies almost never do. The pull alone draws the swirls out into long tails and bridges, and throws many bodies clear.' },
+  { group: 'Worlds and stars', name: 'Collapse', seed: 1, about: 'A slowly turning cloud falls in on itself.', rules: { scene: 'cloud', count: 400 }, detail: 'There is no star to begin with, only an even cloud. Any spot that is slightly crowded pulls in more, so the cloud breaks into clumps, and the clumps swallow each other. Turn Starting speed down to 0% and it all falls into a single star.' },
+  { group: 'How orbits work', name: 'Ellipse', seed: 1, about: 'A planet that speeds up and slows down as it goes.', rules: { scene: 'ellipse' }, detail: 'Most orbits are ellipses: ovals with the star off to one side. The planet falls toward the star and speeds up, swings past, then climbs away and slows down. Every shaded slice takes the same time to cross and has the same area. Johannes Kepler worked that out in 1609, almost 80 years before Newton explained why.' },
+  { group: 'How orbits work', name: 'Eight speeds', seed: 1, about: 'The same throw from the same place, at eight speeds.', rules: { scene: 'speeds' }, detail: 'Eight probes leave one spot, all heading right. The third moves at exactly the speed for a circle. Slower ones dip toward the star, and faster ones swing farther out before coming back. The last two leave at more than 1.41 times the circle speed. That is escape speed, and they never return.' },
+  { group: 'How orbits work', name: 'Change orbits', seed: 1, about: 'Fly a ship to a higher orbit with two short burns.', rules: { scene: 'transfer' }, detail: 'You cannot steer straight at a higher orbit. Speeding up raises the far side of your path instead. So speed up once to reach the dashed ring, coast half way around, then speed up again to stay there. Real missions to Mars use the same two burns, called a Hohmann transfer. Use the Engine buttons: the instructions follow along as you fly.' },
+  { group: 'How orbits work', name: 'Slingshot', seed: 1, about: 'Probes steal speed from a passing giant.', rules: { scene: 'slingshot' }, detail: 'Two dozen probes fly out to meet a giant planet, each arriving at a slightly different moment. Those that pass behind it are dragged along and gain speed, some enough to leave the star for good. Those that pass in front lose speed and drop back. A few crash. The Voyager probes used this trick to leave the solar system.' },
+  { group: 'How orbits work', name: 'Eight moons', seed: 1, about: 'How far from its planet can a moon stay?', rules: { scene: 'moons' }, detail: 'Eight moons circle a giant planet, which circles a star. Each starts at the right speed for its distance. Close to the planet, its pull wins. Farther out, the star tugs harder on one side of the orbit than on the other, and the moon soon comes loose. Set Watch from to Still to see where they go.' },
+  { group: 'How orbits work', name: 'Trojans', seed: 1, about: 'Two safe places on a planet’s own path.', rules: { scene: 'trojans', count: 200 }, detail: 'Dust is spread all along the path of a planet, and the view turns with the planet so that both stand still. Close passes by the planet slowly clear the path, except in two places: a sixth of the way around, ahead and behind. These are two of the five Lagrange points. Jupiter has thousands of asteroids in its pair, called Trojans. Speed time up to 4× and give it half a minute.' },
 ];
-const SCENE_NAMES: Record<Scene, string> = { disc: 'Star and dust', planets: 'Star and planets', eight: 'Figure eight', suns: 'Two suns', galaxies: 'Two galaxies', cloud: 'Cloud' };
+const SCENE_NAMES: Record<Scene, string> = { disc: 'Star and dust', planets: 'Star and planets', eight: 'Figure eight', suns: 'Two suns', galaxies: 'Two galaxies', cloud: 'Cloud', ellipse: 'One planet, long orbit', speeds: 'Eight speeds', transfer: 'Ship and target', slingshot: 'Probes and giant', moons: 'Planet with moons', trojans: 'Shared path' };
+/** Scenes with no dust to count. */
+const NO_DUST: Scene[] = ['planets', 'eight', 'ellipse', 'speeds', 'transfer', 'slingshot', 'moons'];
+/** What to follow when a scene opens, by body number, and from where. */
+const OPENING: Partial<Record<Scene, { subject: number; watching?: Watching; times?: boolean }>> = {
+  planets: { subject: 3 }, ellipse: { subject: 1, times: true }, speeds: { subject: 3 }, transfer: { subject: 1 }, slingshot: { subject: 6 }, moons: { subject: 2, watching: 'ride' }, trojans: { subject: 1, watching: 'turn' },
+};
+/** How close to the ring counts as being on it. */
+const NEAR_ENOUGH = 8;
+const shapeName = (o: Orbit): string => (o.stretch < 0.03 ? 'Circle' : o.stretch < 0.2 ? 'Nearly a circle' : o.stretch < 0.7 ? 'Ellipse' : o.farthest < Infinity ? 'Long ellipse' : 'Open, never returns');
 const SIZES = [{ value: 1, label: 'Moon' }, { value: 20, label: 'Planet' }, { value: 300, label: 'Giant' }, { value: STAR / 2, label: 'Star' }] as const;
 /** Pixels per step for each pixel dragged. */
 const THROW = 0.025;
@@ -30,10 +46,32 @@ export class GravityMode extends RuleMode<GravityRules> {
   readonly rate = 60;
   readonly stage: HTMLElement;
   readonly panel: HTMLElement;
-  protected dish = new Dish('Space', 'Arrow keys move a cursor. Enter picks a spot, arrows then aim, and Enter again lets go.');
+  protected dish = new Dish('Space', 'Arrow keys move a cursor. When adding, Enter picks a spot, arrows then aim, and Enter again lets go. When studying, Enter picks the nearest body.');
   protected sim = new GravitySim(1, defaultGravityRules());
   private view = new GravityView();
   private size: number = 20;
+  private tool: 'add' | 'study' = 'add';
+  /** Number of the body being studied. */
+  private subject: number | null = null;
+  private watching: Watching = 'still';
+  private path = true;
+  private times = false;
+  private opened: Scene | null = null;
+  private arrived = false;
+  /** Time stands still at the far side of the transfer, so that the second burn needs no quick reactions. */
+  private waiting = false;
+  private speeds: { step: number; speed: number }[] = [];
+  private speedChart = new LineChart('Speed of the studied body over time', { height: 80, axis: true, fromZero: true, format: (v) => v.toFixed(1) });
+  private facts = { around: h('output', null), shape: h('output', null), distance: h('output', null), nearest: h('output', null), farthest: h('output', null), speed: h('output', null), period: h('output', null) };
+  private mission = h('p', { class: 'mission', role: 'status', hidden: true });
+  private noOrbit = h('p', { class: 'hint' });
+  private factList = h('div', { class: 'orbit-facts' });
+  private burns: HTMLButtonElement[] = [];
+  /** The flight controls again, on the dish itself, so that nobody has to look away from the ship. */
+  private hudText = h('p', null);
+  private hudFacts = h('p', { class: 'hud-facts' });
+  private hud = h('div', { class: 'hud', hidden: true, role: 'group', 'aria-label': 'Fly the ship' });
+  private syncStudy: () => void = () => {};
   private aim: { x: number; y: number; tx: number; ty: number } | null = null;
   private samples: { step: number; bodies: number }[] = [];
   private chart = new LineChart('Bodies over time', { height: 90, axis: true, format: (v) => fmt(Math.round(v)) });
@@ -42,7 +80,10 @@ export class GravityMode extends RuleMode<GravityRules> {
   constructor(app: App) {
     super(app, GRAVITY_PRESETS, defaultGravityRules);
     this.stage = this.dish.el;
-    this.dish.onPress = (p) => (this.aim = { x: p.x, y: p.y, tx: p.x, ty: p.y });
+    this.dish.onPress = (p) => {
+      if ((this.tool === 'study') !== p.alt) this.pick(p.x, p.y);
+      else this.aim = { x: p.x, y: p.y, tx: p.x, ty: p.y };
+    };
     this.dish.onDrag = (p) => this.aim && Object.assign(this.aim, { tx: p.x, ty: p.y });
     this.dish.onRelease = () => this.launch();
     this.dish.onResize = () => this.view.clear();
@@ -58,24 +99,63 @@ export class GravityMode extends RuleMode<GravityRules> {
   }
   private begun(): void {
     this.samples = [];
+    this.speeds = [];
     this.aim = null;
+    this.arrived = this.waiting = false;
+    const { scene } = this.rules;
+    if (scene !== this.opened) {
+      const o = OPENING[scene];
+      this.opened = scene;
+      this.subject = o?.subject ?? null;
+      this.watching = o?.watching ?? 'still';
+      this.times = o?.times ?? false;
+      this.tool = o ? 'study' : 'add';
+    }
+    this.syncStudy();
     this.told = { planets: this.sim.stats().planets!, merges: 0, lost: 0, at: 0 };
     this.view.clear();
   }
   protected randomRules(pick: (lo: number, hi: number) => number): Partial<GravityRules> {
-    const scene = SCENES[Math.floor(pick(0, SCENES.length))] ?? 'disc';
+    // The orbit scenes are set up to show one thing, which random rules would only blur.
+    const scene = SCENES[Math.floor(pick(0, 6))] ?? 'disc';
     return { scene, count: Math.round(pick(10, 50)) * 10, pull: +pick(0.5, 1.8).toFixed(1), fade: Math.random() < 0.6 ? 2 : +pick(1.4, 2.6).toFixed(1), spin: +pick(0.7, 1.25).toFixed(2), gas: Math.random() < 0.7 ? 0 : +pick(0.05, 0.4).toFixed(2), merge: scene !== 'galaxies' };
   }
 
   /** What a press and drag asks for. A click asks for a circle around whatever pulls hardest there. */
-  private aimed(): { vx: number; vy: number } {
+  private aimed(): { x: number; y: number; vx: number; vy: number } {
     const { x, y, tx, ty } = this.aim!;
-    return Math.hypot(tx - x, ty - y) < CLICK ? this.sim.circling(x, y) : { vx: (tx - x) * THROW, vy: (ty - y) * THROW };
+    const frame = frameOf(this.sim, this.watching);
+    const [px, py] = frame.from(x, y);
+    if (Math.hypot(tx - x, ty - y) < CLICK) return { x: px, y: py, ...this.sim.circling(px, py) };
+    const [dx, dy] = frame.spin(tx - x, ty - y);
+    return { x: px, y: py, vx: dx * THROW * frame.zoom + frame.vx, vy: dy * THROW * frame.zoom + frame.vy };
+  }
+  /** Study whatever is nearest to a press. */
+  private pick(x: number, y: number): void {
+    const { sim } = this;
+    const frame = frameOf(sim, this.watching);
+    let best = -1;
+    let least = 40;
+    for (let i = 0; i < sim.n; i++) {
+      const [px, py] = frame.to(sim.x[i]!, sim.y[i]!);
+      const d = Math.hypot(px - x, py - y);
+      if (d < least && i !== sim.heaviest()) [best, least] = [i, d];
+    }
+    if (best < 0) return toast('Nothing there to study. Click closer to a planet, a moon, or a speck.');
+    this.subject = sim.id[best]!;
+    this.speeds = [];
+    this.syncStudy();
+  }
+  private burn(share: number): void {
+    // The ship is what these fly, even if someone has clicked on the planet since.
+    if (this.rules.scene === 'transfer') this.subject = 1;
+    const i = this.subject === null ? -1 : this.sim.find(this.subject);
+    if (i >= 0) this.sim.burn(i, share);
+    this.refreshStudy();
   }
   private launch(): void {
     if (!this.aim) return;
-    const { x, y } = this.aim;
-    const { vx, vy } = this.aimed();
+    const { x, y, vx, vy } = this.aimed();
     this.aim = null;
     if (!this.sim.add(x, y, vx, vy, this.size)) toast('The dish is full. Wait for a few bodies to merge, or restart.');
   }
@@ -97,6 +177,28 @@ export class GravityMode extends RuleMode<GravityRules> {
     ];
     const size = segmented<number>({ label: 'Add a', options: SIZES, value: this.size, onChange: (v) => (this.size = v) });
     size.el.classList.add('wide');
+    const tool = segmented<'add' | 'study'>({ label: 'Clicking in the dish', options: [{ value: 'add', label: 'Add a body' }, { value: 'study', label: 'Study an orbit' }], value: this.tool, onChange: (v) => { this.tool = v; this.syncStudy(); } });
+    tool.el.classList.add('wide');
+    const watch = segmented<Watching>({ label: 'Watch from', options: [{ value: 'still', label: 'Still' }, { value: 'ride', label: 'Close up' }, { value: 'turn', label: 'Turning' }], value: 'still', onChange: (v) => (this.watching = v) });
+    watch.el.classList.add('wide');
+    const path = toggle({ label: 'Draw its path', value: true, hint: 'Where it would go if only it and the body it circles existed. The arrow shows its speed and direction.', onChange: (v) => (this.path = v) });
+    const times = toggle({ label: 'Shade equal times', value: false, hint: 'Cuts the path into 12 slices that take equally long to cross', onChange: (v) => (this.times = v) });
+    const engine = () => [-0.05, -0.01, 0.01, 0.05].map((share) => {
+      const text = `${share > 0 ? '+' : '−'}${Math.abs(share * 100)}%`;
+      return h('button', { type: 'button', class: 'btn', 'aria-label': `${share > 0 ? 'Speed up' : 'Slow down'} by ${Math.abs(share * 100)}%`, onclick: () => this.burn(share) }, text);
+    });
+    const [here, there] = [engine(), engine()];
+    this.burns = [...here, ...there];
+    fill(this.hud, this.hudText, this.hudFacts, h('div', { class: 'burns' }, there));
+    this.dish.overlay.append(this.hud);
+    const adding = h('div', null, size.el, tip('Click to put it in orbit, or drag to throw it. The dotted line shows roughly where it will go. What you add is not saved or shared with the dish.'));
+    this.syncStudy = () => {
+      tool.set(this.tool);
+      watch.set(this.watching);
+      times.set(this.times);
+      adding.hidden = this.tool !== 'add';
+      this.refreshStudy();
+    };
     const trails = toggle({ label: 'Leave trails', value: true, hint: 'Shows where each body has just been', onChange: (v) => looks.change('gravity', { trails: v }) });
     this.sync = () => {
       const { rules } = this;
@@ -105,15 +207,20 @@ export class GravityMode extends RuleMode<GravityRules> {
       merge.set(rules.merge);
       scene.selectedIndex = SCENES.indexOf(rules.scene);
       // These scenes are a handful of large bodies.
-      beginning[1]!.el.hidden = rules.scene === 'planets' || rules.scene === 'eight';
+      beginning[1]!.el.hidden = NO_DUST.includes(rules.scene);
       this.dish.setWorld(rules.width, rules.height);
       if (this.sim.steps === 0) this.begun();
       this.app.changed();
     };
     const count = (label: string, out: HTMLElement) => h('div', { class: 'metric' }, h('span', null, label), out);
+    fill(this.factList, count('Going around', this.facts.around), count('Shape', this.facts.shape), count('Distance now', this.facts.distance), count('Nearest', this.facts.nearest), count('Farthest', this.facts.farthest), count('Speed now', this.facts.speed), count('One trip takes', this.facts.period), tip('Distances are in pixels. The whole view is 680 wide and 420 high.'));
     return h('div', { class: 'panel-inner' },
       section('Presets', picker.el),
-      section('Add your own', size.el, tip('Click in the dish to put one in orbit, or drag to throw it. The dotted line shows where it will go if nothing gets in the way. What you add is not part of a saved replay.')),
+      section('When you click in the dish', tool.el, adding),
+      section('Orbit', this.mission, this.noOrbit, this.factList,
+        field('Engine', h('div', { class: 'burns', role: 'group', 'aria-label': 'Engine' }, here), 'Speeds up or slows down the body you are studying, without turning it. This works while paused.'),
+        path.el, times.el, field('Watch from', watch.el, 'Close up follows the largest planet. Turning goes around with it, so the planet and star both stand still.'),
+        h('p', { class: 'hint' }, 'Its speed over time, as seen from the star'), this.speedChart.el),
       section('The law of gravity', law.map((s) => s.el), merge.el),
       section('The beginning', field('Scene', scene, 'What the dish starts with'), beginning.map((s) => s.el), h('div', { class: 'row' }, button({ icon: 'reset', label: 'Start over', onClick: () => this.reset() }))),
       section('Head count', count('Bodies', this.counts.bodies), count('Planets', this.counts.planets), count('Mergers', this.counts.merges), count('Flung away', this.counts.lost), this.chart.el, tip(`A planet here is anything with the mass of ${PLANET} specks of dust or more that is too light to be a star.`)),
@@ -122,28 +229,50 @@ export class GravityMode extends RuleMode<GravityRules> {
   }
 
   override step(): void {
+    const before = this.climb();
     this.sim.step();
+    this.waiting = false;
+    // It has just stopped climbing, with the ring in reach.
+    if (before > 0 && this.climb() <= 0 && !this.arrived) {
+      const o = orbitOf(this.sim, this.sim.find(1));
+      if (o && Math.abs(o.farthest - FAR) <= NEAR_ENOUGH && o.farthest - o.nearest > NEAR_ENOUGH * 2) {
+        this.waiting = true;
+        this.app.setPlaying(false);
+      }
+    }
+    if (this.sim.steps % 5 === 0 && this.subject !== null) {
+      const [i, star] = [this.sim.find(this.subject), this.sim.heaviest()];
+      if (i >= 0) this.speeds.push({ step: this.sim.steps, speed: Math.hypot(this.sim.vx[i]! - this.sim.vx[star]!, this.sim.vy[i]! - this.sim.vy[star]!) });
+      if (this.speeds.length > 400) this.speeds.splice(0, 100);
+    }
     if (this.sim.steps % 20 === 0) {
       this.samples.push({ step: this.sim.steps, bodies: this.sim.n });
       if (this.samples.length > 400) this.samples = this.samples.filter((_, i) => i % 2 === 0);
     }
   }
   render(): void {
-    this.view.draw(this.dish, this.sim);
+    const frame = frameOf(this.sim, this.watching);
+    this.view.draw(this.dish, this.sim, frame);
+    if (this.rules.scene === 'transfer') this.view.target(this.dish, this.sim, frame);
+    const i = this.subject === null ? -1 : this.sim.find(this.subject);
+    // An ellipse only holds its shape in a view that does not turn.
+    if (i >= 0) this.view.study(this.dish, this.sim, frame, i, { path: this.path && this.watching !== 'turn', times: this.times });
     if (this.aim) this.drawAim();
     this.dish.drawCursor();
   }
   private drawAim(): void {
     const { ctx, scale } = this.dish;
     const { x, y, tx, ty } = this.aim!;
-    const { vx, vy } = this.aimed();
+    const frame = frameOf(this.sim, this.watching);
+    const from = this.aimed();
     const look = looks.get('gravity');
-    const path = this.sim.path(x, y, vx, vy, 420);
+    const path = this.sim.path(from.x, from.y, from.vx - frame.vx, from.vy - frame.vy, 420);
     ctx.fillStyle = look.dust;
     ctx.globalAlpha = 0.75;
     for (let i = 0; i < path.length; i += 12) {
       ctx.beginPath();
-      ctx.arc(path[i]! * scale, path[i + 1]! * scale, scale, 0, Math.PI * 2);
+      const [px, py] = frame.to(path[i]!, path[i + 1]!);
+      ctx.arc(px * scale, py * scale, scale, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -157,16 +286,74 @@ export class GravityMode extends RuleMode<GravityRules> {
     }
     ctx.stroke();
   }
+  /** How fast the ship is moving away from the star. 0 when there is no ship to fly. */
+  private climb(): number {
+    const { sim } = this;
+    if (sim.rules.scene !== 'transfer') return 0;
+    const [i, star] = [sim.find(1), sim.heaviest()];
+    if (i < 0) return 0;
+    return (sim.x[i]! - sim.x[star]!) * (sim.vx[i]! - sim.vx[star]!) + (sim.y[i]! - sim.y[star]!) * (sim.vy[i]! - sim.vy[star]!);
+  }
+  /** Where the flight to the ring stands, in words. */
+  private flight(o: Orbit | null): string {
+    const planet = this.sim.find(2);
+    if (this.sim.find(1) < 0) return planet >= 0 && this.sim.mass[planet]! > 8 ? 'You reached the planet itself. That takes good timing as well as the right speed.' : 'The ship is lost. Press Restart to try again.';
+    if (!o) return 'Set Fades with distance back to 2 to fly this one.';
+    if (o.farthest - o.nearest < NEAR_ENOUGH * 2 && Math.abs(o.farthest - FAR) <= NEAR_ENOUGH && Math.abs(o.nearest - FAR) <= NEAR_ENOUGH) {
+      if (!this.arrived) this.app.chime('win');
+      this.arrived = true;
+      return 'You made it. The ship now circles on the dashed ring. To come back down, slow down twice in the same way.';
+    }
+    if (this.arrived) return 'You have already made it once. Press Restart to fly it again.';
+    if (o.farthest === Infinity) return 'Too fast. The ship is leaving the star for good unless you slow down now.';
+    if (o.farthest > FAR + NEAR_ENOUGH) return `Too far. Slow down until Farthest reads about ${FAR}, where the ring is.`;
+    if (o.farthest < FAR - NEAR_ENOUGH) return `Step 1 of 2. Speed up until Farthest reads about ${FAR}, so the path just touches the dashed ring.`;
+    return this.waiting ? 'Step 2 of 2. The ship is at the far side, and time is paused for you. Speed up until Nearest reads about 150 too, then press Play.' : 'Good. Now let the ship coast. Time will pause when it reaches the far side of its path.';
+  }
+  private refreshStudy(): void {
+    const { sim, facts } = this;
+    const i = this.subject === null ? -1 : sim.find(this.subject);
+    const o = i < 0 ? null : orbitOf(sim, i);
+    this.mission.hidden = this.rules.scene !== 'transfer';
+    if (!this.mission.hidden) {
+      const text = this.flight(sim.find(1) < 0 ? null : orbitOf(sim, sim.find(1)));
+      if (this.mission.textContent !== text) this.mission.textContent = text;
+      this.mission.classList.toggle('done', this.arrived);
+    }
+    this.hud.hidden = this.mission.hidden;
+    if (!this.hud.hidden && this.hudText.textContent !== this.mission.textContent) this.hudText.textContent = this.mission.textContent;
+    this.hudFacts.textContent = o ? `Nearest ${Math.round(o.nearest)} · Farthest ${o.farthest < Infinity ? Math.round(o.farthest) : 'no limit'}` : '';
+    for (const b of this.burns) b.disabled = i < 0;
+    this.factList.hidden = !o;
+    this.noOrbit.hidden = !!o;
+    if (!o) {
+      this.noOrbit.textContent = this.subject === null ? 'Choose Study an orbit above, then click a body in the dish to see its orbit.' : i < 0 ? 'The body you were studying is gone. Click another one.' : this.rules.fade !== 2 ? 'Ellipses only happen when gravity fades with distance at exactly 2. Watch the trail to see what this one does instead.' : 'This body has nothing heavier to go around.';
+      return;
+    }
+    const far = o.farthest < Infinity;
+    const heavy = sim.mass[o.around]!;
+    facts.around.textContent = isStar(heavy) ? 'The star' : heavy >= PLANET ? 'A planet' : 'A speck';
+    facts.shape.textContent = shapeName(o);
+    facts.distance.textContent = `${Math.round(o.distance)} px`;
+    facts.nearest.textContent = `${Math.round(o.nearest)} px`;
+    facts.farthest.textContent = far ? `${fmt(Math.round(o.farthest))} px` : 'No limit';
+    facts.speed.textContent = `${o.speed.toFixed(2)} px a step`;
+    facts.period.textContent = far ? `${(o.period / this.rate).toFixed(1)} s at 1×` : 'Never comes back';
+  }
   refresh(): void {
+    this.refreshStudy();
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent');
+    this.speedChart.set(this.speeds.map((p) => p.step), [{ name: 'Speed', color: accent, values: this.speeds.map((p) => p.speed) }]);
     const s = this.sim.stats();
     for (const k of ['bodies', 'planets', 'merges', 'lost'] as const) this.counts[k].textContent = fmt(s[k]!);
-    this.chart.set(this.samples.map((p) => p.step), [{ name: 'Bodies', color: getComputedStyle(document.documentElement).getPropertyValue('--accent'), values: this.samples.map((p) => p.bodies) }]);
+    this.chart.set(this.samples.map((p) => p.step), [{ name: 'Bodies', color: accent, values: this.samples.map((p) => p.bodies) }]);
   }
   override restore(s: never): void {
     super.restore(s);
     this.view.clear();
     this.aim = null;
     this.samples = this.samples.filter((p) => p.step <= this.sim.steps);
+    this.speeds = this.speeds.filter((p) => p.step <= this.sim.steps);
   }
   protected meta(): string {
     return `${plural(this.sim.n, 'body', 'bodies')} · seed ${this.seed} · step ${fmt(this.sim.steps)}`;
@@ -180,7 +367,7 @@ export class GravityMode extends RuleMode<GravityRules> {
     const view = new GravityView();
     dish.onResize = () => view.clear();
     return {
-      dish, steps: () => sim.steps, step: () => sim.step(), render: () => view.draw(dish, sim),
+      dish, steps: () => sim.steps, step: () => sim.step(), render: () => view.draw(dish, sim, frameOf(sim, this.watching)),
       apart: () => {
         const mine = new Map(Array.from({ length: this.sim.n }, (_, i) => [this.sim.id[i]!, i]));
         let off = Math.abs(sim.n - this.sim.n);
@@ -208,11 +395,13 @@ export class GravityMode extends RuleMode<GravityRules> {
     this.told = { planets, merges, lost, at: sim.steps };
     const big = sim.heaviest();
     if (big < 0) return [];
+    // In the orbit scenes, what matters happens to probes and ships.
+    const probes = NO_DUST.includes(sim.rules.scene) && sim.rules.scene !== 'planets' && sim.rules.scene !== 'eight';
     const pan = Math.min(1, Math.max(0, sim.x[sim.n - 1]! / sim.rules.width));
     if (planets > 0 && !was.planets) return [{ text: 'The first planet has formed.', note: { pitch: 0.8, pan, level: 0.7 } }];
-    if (lost > was.lost) return [{ text: 'Something was flung out, never to return.', note: { pitch: 1, pan, level: 0.4 } }];
+    if (lost > was.lost) return [{ text: probes ? 'One has escaped the star for good.' : 'Something was flung out, never to return.', note: { pitch: 1, pan, level: 0.4 } }];
     if (merges > was.merges) {
-      const text = planets < was.planets ? 'A world has been swallowed.' : was.merges === 0 ? 'Specks are starting to stick together.' : undefined;
+      const text = probes ? 'One has crashed.' : planets < was.planets ? 'A world has been swallowed.' : was.merges === 0 ? 'Specks are starting to stick together.' : undefined;
       return [{ text, note: { pitch: isStar(sim.mass[big]!) ? 0.2 : 0.4, pan, level: Math.min(0.6, 0.15 + (merges - was.merges) * 0.05) } }];
     }
     return [];

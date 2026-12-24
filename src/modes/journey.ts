@@ -45,6 +45,16 @@ export const JOURNEY: Chapter[] = [
     ],
   },
   {
+    title: 'How orbits work', idea: 'An orbit is a fall that keeps missing. Change the speed, and you change the shape of the fall.',
+    steps: [
+      { id: 'ellipse', title: 'Watch a planet speed up', why: 'See why the near side of an orbit is always the fast side.', task: { tryOut: 'dish', on: 'gravity', preset: 'Ellipse' } },
+      { id: 'circle', title: 'Round off an orbit', why: 'Find the one speed that makes a circle.', task: { lesson: 'circle' } },
+      { id: 'transfer', title: 'Fly to a higher orbit', why: 'Two short burns, the way real missions get to Mars.', task: { tryOut: 'dish', on: 'gravity', preset: 'Change orbits' } },
+      { id: 'slingshot', title: 'Steal speed from a planet', why: 'Find out how the Voyager probes left the solar system.', task: { tryOut: 'dish', on: 'gravity', preset: 'Slingshot' } },
+      { id: 'trojans', title: 'Find the safe places', why: 'Turn along with a planet, and watch where dust can stay.', task: { tryOut: 'dish', on: 'gravity', preset: 'Trojans' } },
+    ],
+  },
+  {
     title: 'Life on a grid', idea: 'Squares that only count their neighbors can grow, copy themselves, and burn down a forest.',
     steps: [
       { id: 'explode', title: 'Set Life off', why: 'Change one rule of the most famous grid there is.', task: { lesson: 'explode' } },

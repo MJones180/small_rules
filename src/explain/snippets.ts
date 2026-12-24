@@ -14,6 +14,8 @@ export const SNIPPETS = {
   flock: { file: 'src/sim/flock.ts', from: '// 1. Keep your distance.', to: 'midY += dy;' },
   steer: { file: 'src/sim/flock.ts', from: 'let ax = separate * pushX', to: 'ay += align *' },
   pull: { file: 'src/sim/gravity.ts', from: '// Pull falls with the square', to: 'ay[j]! -= f' },
+  orbit: { file: 'src/sim/orbit.ts', from: '// The energy of motion minus', to: 'const half =' },
+  burn: { file: 'src/sim/gravity.ts', from: '/** Fire an engine', to: '\n  }' },
   join: { file: 'src/sim/gravity.ts', from: 'const share = mass[j]! / total;', to: 'mass[j] = 0;' },
   infect: { file: 'src/sim/epidemic.ts', from: 'if (state[j] !== HEALTHY || Math.hypot', to: 'this.passed[i]!++;' },
   fall: { file: 'src/sim/sand.ts', from: '/** Straight down if possible', to: '\n  }' },

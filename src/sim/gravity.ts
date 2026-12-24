@@ -1,7 +1,8 @@
 import { Rng } from './rng';
+import { anchorOf, orbitOf } from './orbit';
 import type { Simulation } from './types';
 
-export const SCENES = ['disc', 'planets', 'eight', 'suns', 'galaxies', 'cloud'] as const;
+export const SCENES = ['disc', 'planets', 'eight', 'suns', 'galaxies', 'cloud', 'ellipse', 'speeds', 'transfer', 'slingshot', 'moons', 'trojans'] as const;
 export type Scene = (typeof SCENES)[number];
 export interface GravityRules {
   scene: Scene;
@@ -23,16 +24,23 @@ export interface GravityRules {
 export const GRAVITY_LIMITS = { count: [20, 500], pull: [0, 3], fade: [1, 3.5], spin: [0, 1.4], gas: [0, 1], width: [200, 1360], height: [120, 840] } as const;
 export const defaultGravityRules = (): GravityRules => ({ scene: 'disc', count: 400, pull: 1, fade: 2, spin: 1, gas: 0, merge: true, width: 680, height: 420 });
 
-const G = 0.125;
+export const G = 0.125;
 /** The distance at which gravity is equally strong whatever its fade. */
 const EVEN = 100;
 export const STAR = 6000;
 /** Bodies at least this heavy, and lighter than a star, are counted as planets. */
 export const PLANET = 8;
+/** A spacecraft, or a rock too small to matter. It feels the pull of others, but its own is nothing next to theirs. */
+export const PROBE = 0.01;
 export const isStar = (mass: number): boolean => mass >= STAR / 6;
 /** What a body can hold by hand. The dust already there counts too. */
 export const MOST = 600;
+/** How far from the star the planets of the later scenes circle. */
+export const FAR = 150;
 const SUBSTEPS = 2;
+/** Speeds in the scene of one throw at many speeds. The last two are past the point of no return, at 1.414. */
+export const THROWS = [0.7, 0.85, 1, 1.12, 1.22, 1.3, 1.43, 1.6];
+export const SLING = { from: 80, speed: 1.17, mass: 100, lead: 0.97, spread: 0.5, probes: 24 };
 export const radiusOf = (mass: number): number => 0.8 * Math.cbrt(mass);
 
 export class GravitySim implements Simulation<GravityRules> {
@@ -93,6 +101,12 @@ export class GravitySim implements Simulation<GravityRules> {
     return Math.sqrt(this.strength(mass, d) * d);
   }
 
+  /** Add a body circling a star that is standing still, at some share of the right speed. */
+  private circle(cx: number, cy: number, d: number, a: number, mass: number, share: number): void {
+    const v = this.orbitSpeed(STAR, d) * share;
+    this.add(cx + Math.cos(a) * d, cy + Math.sin(a) * d, -Math.sin(a) * v, Math.cos(a) * v, mass);
+  }
+
   private build(rng: Rng): void {
     const { scene, count, spin, width, height } = this.rules;
     const [cx, cy] = [width / 2, height / 2];
@@ -142,6 +156,35 @@ export class GravitySim implements Simulation<GravityRules> {
         this.add(x, y, vx, vy, STAR / 2);
         disc(x, y, vx, vy, STAR / 2, Math.floor(count / 2), room * 0.08, room * 0.45);
       }
+    } else if (scene === 'ellipse') {
+      // The star sits to one side, so that the whole path fits.
+      this.add(cx + 105, cy, 0, 0, STAR);
+      this.circle(cx + 105, cy, 72, 0, 10, 1.265 * spin);
+    } else if (scene === 'speeds') {
+      this.add(cx, cy, 0, 0, STAR);
+      for (const speed of THROWS) this.circle(cx, cy, 80, -Math.PI / 2, PROBE, speed * spin);
+    } else if (scene === 'transfer') {
+      this.add(cx, cy, 0, 0, STAR);
+      this.circle(cx, cy, 90, 0, PROBE, spin);
+      this.circle(cx, cy, FAR, rng.range(0, Math.PI * 2), 8, 1);
+    } else if (scene === 'slingshot') {
+      this.add(cx, cy, 0, 0, STAR);
+      // Aimed at where the giant will be, each a little earlier or later than the last.
+      this.circle(cx, cy, FAR, SLING.lead, SLING.mass, 1);
+      for (let i = 0; i < SLING.probes; i++) this.circle(cx, cy, SLING.from, SLING.spread * (i / (SLING.probes - 1) - 0.5), PROBE, SLING.speed * spin);
+    } else if (scene === 'moons') {
+      this.add(cx, cy, 0, 0, STAR);
+      this.circle(cx, cy, FAR, 0, 300, 1);
+      for (let i = 0; i < 8; i++) {
+        const [d, a] = [8 + i * 5, rng.range(0, Math.PI * 2)];
+        const v = this.orbitSpeed(300, d) * spin;
+        this.add(this.x[1]! + Math.cos(a) * d, this.y[1]! + Math.sin(a) * d, this.vx[1]! - Math.sin(a) * v, this.vy[1]! + Math.cos(a) * v, PROBE);
+      }
+    } else if (scene === 'trojans') {
+      this.add(cx, cy, 0, 0, STAR);
+      this.circle(cx, cy, FAR, 0, 60, 1);
+      // Dust all the way around the planet's own orbit.
+      for (let i = 0; i < count; i++) this.circle(cx, cy, FAR + rng.range(-5, 5), 0.15 + ((Math.PI * 2 - 0.3) * (i + rng.next())) / count, PROBE, spin);
     } else {
       for (let i = 0; i < count; i++) {
         const d = Math.sqrt(rng.next()) * room * 0.95;
@@ -187,6 +230,8 @@ export class GravitySim implements Simulation<GravityRules> {
     for (let i = 0; i < n; i++) {
       const size = radiusOf(mass[i]!);
       for (let j = i + 1; j < n; j++) {
+        // Probes ignore each other.
+        if (mass[i]! + mass[j]! <= PROBE * 2) continue;
         const dx = x[j]! - x[i]!;
         const dy = y[j]! - y[i]!;
         const d2 = dx * dx + dy * dy + soft;
@@ -245,6 +290,17 @@ export class GravitySim implements Simulation<GravityRules> {
     this.n = to;
   }
 
+  /** Where the body with this number is in the lists, or -1 if it is gone. */
+  find(id: number): number {
+    return this.id.subarray(0, this.n).indexOf(id);
+  }
+  /** Fire an engine: change the speed around whatever it circles, and not the direction. */
+  burn(i: number, share: number): void {
+    const a = anchorOf(this, i);
+    const [vx, vy] = a < 0 ? [0, 0] : [this.vx[a]!, this.vy[a]!];
+    this.vx[i] = vx + (this.vx[i]! - vx) * (1 + share);
+    this.vy[i] = vy + (this.vy[i]! - vy) * (1 + share);
+  }
   /** Index of the heaviest body, or -1 in an empty dish. */
   heaviest(): number {
     let best = -1;
@@ -312,6 +368,9 @@ export class GravitySim implements Simulation<GravityRules> {
       all += m;
       most = Math.max(most, m);
     }
-    return { step: this.steps, bodies: this.n, planets, biggest: all ? most / all : 0, merges: this.merges, lost: this.lost };
+    const lone = this.rules.scene === 'ellipse' ? this.find(1) : -1;
+    // How far from a circle the planet of the ellipse scene goes. 0 is a circle.
+    const stretch = lone < 0 ? 1 : (orbitOf(this, lone)?.stretch ?? 1);
+    return { stretch, step: this.steps, bodies: this.n, planets, biggest: all ? most / all : 0, merges: this.merges, lost: this.lost };
   }
 }

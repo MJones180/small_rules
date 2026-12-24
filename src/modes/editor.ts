@@ -78,7 +78,7 @@ export function openEditor(from: KeptLevel | null, o: { play: (level: KeptLevel)
   };
   const keep = (): boolean => {
     if (madeLevels.keep(made)) return true;
-    toast('Your browser’s storage is full. Delete a few levels or specimens and try again.');
+    toast('Your browser’s storage is full. Delete a few levels or saved dishes and try again.');
     return false;
   };
 

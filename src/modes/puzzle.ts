@@ -261,7 +261,7 @@ export class PuzzleMode implements Mode {
     this.paintResult();
     fill(
       this.trialList,
-      this.trials.length === 0 && h('li', { class: 'empty' }, `Compare to log a trial. ${PASS}% or better solves the puzzle.`),
+      this.trials.length === 0 && h('li', { class: 'empty' }, `No guesses yet. Set your values, then press Compare dishes. ${PASS}% or better solves the puzzle.`),
       this.trials.map((t, i) => {
         const part = (label: string, v: number) => h('span', null, label, ' ', h('b', null, `${Math.round(v)}%`));
         return h(

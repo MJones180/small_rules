@@ -58,14 +58,14 @@ const SHORTCUTS: [string, string][] = [
 
 const UNDER_THE_DISH: [IconName, string, string][] = [
   ['chevron', 'Timeline', 'Drag it back to an earlier moment, or use its arrows, then press Play to go on from there.'],
-  ['split', 'Compare', 'Runs a copy with the old rules beside yours, so you can see what a change did. Nudge changes one thing in the copy by a hair.'],
+  ['split', 'Compare', 'Runs a copy with the old rules beside yours, so you can see what a change did. Nudge changes one thing in the copy by a tiny amount.'],
   ['captions', 'Live captions', 'Describes what just happened in the dish.'],
   ['picture', 'Save a picture', 'Saves what is in the dish right now as an image.'],
   ['clip', 'Record a clip', 'Saves a short looping video to your downloads.'],
   ['ambient', 'Ambient mode', 'Fills the screen and moves to a new world every 40 seconds. Just watch, on the Overview, tours every simulation.'],
   ['reset', 'Restart', 'Goes back to the start with the same seed, so the same rules play out again.'],
   ['dice', 'New seed', 'Keeps the rules but starts from a different random arrangement.'],
-  ['step', 'Single step', 'Pauses and moves forward one tick.'],
+  ['step', 'Single step', 'Pauses and moves forward one step.'],
   ['shuffle', 'Randomize', 'Makes up new rules. Undo brings the old ones back.'],
   ['save', 'Save', 'Keeps this dish in your gallery, in this browser.'],
   ['link', 'Share', 'Copies a link that rebuilds this dish for anyone who opens it.'],
@@ -542,7 +542,7 @@ export class App implements Services {
       this.twin.nudged = t.nudge();
       this.paintTwin();
     } });
-    nudge.title = 'Disturb the copy by a hair and see whether it matters';
+    nudge.title = 'Disturb the copy by a tiny amount and see whether it matters';
     this.twin = { t, words, split: -1, nudged: '' };
     this.stage.replaceChildren(
       h('div', { class: 'pair compare' },
@@ -829,7 +829,7 @@ export class App implements Services {
 
   save(specimen: Specimen, thumb: string): void {
     if (gallery.add(specimen, thumb)) toast(`Saved ${specimen.name}`, { label: 'Open gallery', run: () => this.openGallery() });
-    else toast('Your browser’s storage is full. Delete a few specimens and try again.');
+    else toast('Your browser’s storage is full. Delete a few saved dishes and try again.');
   }
 
   private saveCurrent(): void {
@@ -846,7 +846,7 @@ export class App implements Services {
       e.preventDefault();
       if (pending) this.save({ ...pending.s, name: name.value.trim() || pending.s.name }, pending.thumb);
       box.close();
-    } }, image, h('label', { class: 'field stacked' }, h('span', { class: 'field-label' }, 'Name'), name), h('button', { type: 'submit', class: 'btn primary' }, h('span', null, 'Save specimen')));
+    } }, image, h('label', { class: 'field stacked' }, h('span', { class: 'field-label' }, 'Name'), name), h('button', { type: 'submit', class: 'btn primary' }, h('span', null, 'Save dish')));
     box.body.append(form);
     return (s: Specimen, thumb: string) => {
       pending = { s, thumb };
@@ -956,7 +956,8 @@ export class App implements Services {
     if (this.playing) {
       this.owed += dt * this.mode.rate * this.speed;
       const start = performance.now();
-      while (this.owed >= 1) {
+      // A step can press pause, and then the rest of this frame's steps must not run.
+      while (this.owed >= 1 && this.playing) {
         this.advance();
         this.owed--;
         if (performance.now() - start > BUDGET_MS) {

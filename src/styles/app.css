@@ -200,7 +200,7 @@ input[type='range']:focus-visible::-webkit-slider-thumb { outline: 2px solid var
 input.diverging { --track: linear-gradient(90deg, var(--repel), var(--line-strong) 50%, var(--attract)); }
 
 .toggle { display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
-.toggle input { appearance: none; width: 36px; height: 21px; margin: 0; border-radius: 99px; background: var(--line-strong); position: relative; cursor: pointer; transition: background 0.15s; }
+.toggle input { appearance: none; flex: none; width: 36px; height: 21px; margin: 0; border-radius: 99px; background: var(--line-strong); position: relative; cursor: pointer; transition: background 0.15s; }
 .toggle input::after { content: ''; position: absolute; inset: 3px auto 3px 3px; width: 15px; border-radius: 50%; background: #fff; transition: translate 0.15s; }
 .toggle input:checked { background: var(--ink); }
 .toggle input:checked::after { translate: 15px 0; background: var(--surface); }
@@ -891,3 +891,22 @@ button.brand { border: 0; background: none; padding: 0; }
 /* For the keyboard: the first Tab offers a way past the top bar. */
 .topbar .skip { position: absolute; left: 12px; top: 8px; z-index: 30; background: var(--surface); }
 .topbar .skip:not(:focus) { clip-path: inset(50%); pointer-events: none; }
+
+.chips-title { margin: 0 0 6px; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.burns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.burns .btn { justify-content: center; padding-inline: 4px; }
+.mission { padding: 10px 12px; border-radius: var(--r-s); background: var(--sunken); line-height: 1.5; }
+.mission.done { box-shadow: inset 3px 0 0 var(--accent); font-weight: 550; }
+.orbit-facts { display: grid; gap: 8px; }
+.orbit-facts .metric { margin: 0; }
+.hud { position: absolute; left: 12px; top: 12px; display: grid; gap: 8px; width: 268px; padding: 10px 12px; border-radius: 10px; background: rgb(12 19 22 / 0.82); color: #fff; font-size: 13px; line-height: 1.45; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14); pointer-events: auto; }
+.hud p { margin: 0; }
+.hud .hud-facts { color: rgb(255 255 255 / 0.75); font-variant-numeric: tabular-nums; }
+.hud .btn { height: 32px; background: rgb(255 255 255 / 0.1); border-color: rgb(255 255 255 / 0.25); color: #fff; }
+.hud .btn:hover:not(:disabled) { background: rgb(255 255 255 / 0.22); }
+/* On small screens it would cover the ship, and the same controls are just below. */
+@media (max-width: 860px), (max-height: 500px) { body:not(.embedded) .hud { display: none; } }
+.embedded .hud { width: 232px; font-size: 12px; }
+@media (max-width: 560px) { .embedded .hud { left: 6px; right: 6px; top: auto; bottom: 6px; width: auto; padding: 6px 8px; gap: 5px; } .embedded .hud .hud-facts { display: none; } .embedded .hud .btn { height: 28px; } }
+.ambient .hud { display: none; }
+.segmented.wide label { flex: 1 0 auto; } .segmented.wide label span { white-space: nowrap; }

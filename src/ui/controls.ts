@@ -176,11 +176,12 @@ export function section(title: string, ...children: Parameters<typeof h>[2][]): 
 }
 
 /** Preset picker: a row of choices, and what the current one is actually doing. */
-export function presets(o: { items: { name: string; about: string; detail: string }[]; onPick: (name: string) => void }): { el: HTMLElement; set(name: string | null): void } {
+export function presets(o: { items: { name: string; group?: string; about: string; detail: string }[]; onPick: (name: string) => void }): { el: HTMLElement; set(name: string | null): void } {
   const buttons = o.items.map((p) => h('button', { type: 'button', class: 'chip', title: p.about, onclick: () => o.onPick(p.name) }, p.name));
+  const groups = [...new Set(o.items.map((p) => p.group))];
   const detail = h('p', { class: 'preset-detail' });
   return {
-    el: h('div', { class: 'presets' }, h('div', { class: 'chips', role: 'group', 'aria-label': 'Presets' }, buttons), detail),
+    el: h('div', { class: 'presets' }, groups.map((g) => h('div', null, g && h('p', { class: 'chips-title' }, g), h('div', { class: 'chips', role: 'group', 'aria-label': g ?? 'Presets' }, buttons.filter((_, i) => o.items[i]!.group === g)))), detail),
     set: (name) => {
       buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(o.items[i]!.name === name)));
       detail.textContent = o.items.find((p) => p.name === name)?.detail ?? 'This one is your own. Click its name above the dish to rename it.';

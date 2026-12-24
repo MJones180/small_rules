@@ -489,7 +489,7 @@ export const GENETICS_PRESETS: Record<string, { about: string; detail: string; r
   },
   'The pocket': {
     about: 'A dead end that scores well. A lesson in local optima.',
-    detail: 'Swimmers here are scored by straight-line distance, so the inside of the pocket looks great even though it leads nowhere. Going around means scoring worse first, and selection punishes that, so the population usually gets stuck. This is called a local optimum. Set the yardstick to Around walls and watch it escape.',
+    detail: 'Swimmers here are scored by straight-line distance, so the inside of the pocket looks great even though it leads nowhere. Going around means scoring worse first, and selection punishes that, so the population usually gets stuck. This is called a local optimum. Set Measure distance to Around walls and watch it escape.',
     rules: { yardstick: 'straight', walls: [wall(420, 110, 200), wall(300, 110, 12, 132), wall(300, 298, 12, 132)], genes: 60 },
   },
   'No mutation': {

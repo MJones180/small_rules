@@ -89,7 +89,7 @@ export class RecipeMode extends DetectiveMode<RecipePuzzle> {
     return { won: match.total >= RECIPE_PASS, say: [h('strong', null, `${Math.floor(match.total)}% match. `), `The biggest difference is ${worst[1]}.`] };
   }
   private paintTrials(): void {
-    fill(this.trialList, !this.trials.length && h('li', { class: 'empty' }, `Compare to log a trial. ${RECIPE_PASS}% or better solves the puzzle.`), this.trials.map((t, i) => {
+    fill(this.trialList, !this.trials.length && h('li', { class: 'empty' }, `No guesses yet. Set your values, then press Compare dishes. ${RECIPE_PASS}% or better solves the puzzle.`), this.trials.map((t, i) => {
       const part = (label: string, v: number) => h('span', null, label, ' ', h('b', null, `${Math.round(v)}%`));
       return h('li', null, h('button', { type: 'button', title: 'Return to these values', onclick: () => {
         this.set({ ...t.mix });

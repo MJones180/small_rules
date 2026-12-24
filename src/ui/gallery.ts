@@ -10,7 +10,7 @@ export function createGallery(o: { open: (s: Specimen) => void; copyLink: (s: Sp
   const box = dialog('Gallery', 'wide');
 
   const card = (s: SavedSpecimen) => {
-    const name = h('input', { type: 'text', class: 'card-name', value: s.name, maxlength: 60, 'aria-label': 'Specimen name', onchange: () => {
+    const name = h('input', { type: 'text', class: 'card-name', value: s.name, maxlength: 60, 'aria-label': 'Name of this saved dish', onchange: () => {
       name.value = name.value.trim() || s.name;
       gallery.rename(s.id, name.value);
     } });

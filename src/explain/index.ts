@@ -7,6 +7,7 @@ import slimeSource from '../sim/slime.ts?raw';
 import epidemicSource from '../sim/epidemic.ts?raw';
 import flockSource from '../sim/flock.ts?raw';
 import gravitySource from '../sim/gravity.ts?raw';
+import orbitSource from '../sim/orbit.ts?raw';
 import lampSource from '../sim/lamps.ts?raw';
 import rulebookSource from '../sim/rulebook.ts?raw';
 import recipeSource from '../sim/recipe.ts?raw';
@@ -29,7 +30,7 @@ import { cutSource, SNIPPETS, type SnippetId } from './snippets';
 
 const SOURCES: Record<string, string> = {
   'src/sim/rulebook.ts': rulebookSource, 'src/sim/recipe.ts': recipeSource, 'src/sim/lamps.ts': lampSource,
-  'src/sim/epidemic.ts': epidemicSource, 'src/sim/flock.ts': flockSource, 'src/sim/gravity.ts': gravitySource, 'src/sim/sand.ts': sandSource, 'src/sim/creatures.ts': creaturesSource, 'src/sim/slime.ts': slimeSource, 'src/sim/brain.ts': brainSource, 'src/sim/chemistry.ts': chemistrySource, 'src/sim/lenia.ts': leniaSource, 'src/sim/universe.ts': universeSource,
+  'src/sim/epidemic.ts': epidemicSource, 'src/sim/flock.ts': flockSource, 'src/sim/gravity.ts': gravitySource, 'src/sim/orbit.ts': orbitSource, 'src/sim/sand.ts': sandSource, 'src/sim/creatures.ts': creaturesSource, 'src/sim/slime.ts': slimeSource, 'src/sim/brain.ts': brainSource, 'src/sim/chemistry.ts': chemistrySource, 'src/sim/lenia.ts': leniaSource, 'src/sim/universe.ts': universeSource,
   'src/sim/particles.ts': particlesSource, 'src/sim/grid.ts': gridSource, 'src/sim/automata.ts': automataSource, 'src/sim/evolution.ts': evolutionSource,
   'src/sim/genetics.ts': geneticsSource, 'src/sim/fingerprint.ts': fingerprintSource, 'src/sim/rng.ts': rngSource, 'src/app.ts': appSource,
 };
@@ -58,7 +59,7 @@ const TOPICS: { id: Topic; label: string; build: (rules: ParticleRules) => (Node
     build: (rules) => [
       p('Every particle follows one rule: look at everything within reach, add up the pushes and pulls, and move. There is no leader and no plan. Shapes in the dish are what that rule adds up to.'),
       h3('The force between two particles'),
-      p('Distance is first turned into a fraction of the reach, ', h('em', null, 'q'), '. Then the force depends on ', h('em', null, 'q'), ' and on ', h('em', null, 'm'), ', the number in the attraction matrix for “how I feel about you”.'),
+      p('Distance is first turned into a fraction of the reach, ', h('em', null, 'q'), '. Then the force depends on ', h('em', null, 'q'), ' and on ', h('em', null, 'm'), ', the number in the Attraction grid for “how I feel about you”.'),
       formula('q', '=', frac('d', 'reach'), '\u2003', row('F', '(', 'q', ')'), '=', cases([row(frac('q', '0.3'), '−', '1'), row('q', '<', '0.3')], [row('m', '(', '1', '−', frac(row('|', '2', 'q', '−', '1.3', '|'), '0.7'), ')'), row('0.3', '≤', 'q', '<', '1')], ['0', row('q', '≥', '1')])),
       p('Closer than 30% of the reach, everyone pushes apart, which stops the dish from collapsing to a point. Beyond that, the force grows to its full strength at 65% of the reach and fades to nothing at the edge.'),
       forceFigure(rules),
@@ -76,7 +77,7 @@ const TOPICS: { id: Topic; label: string; build: (rules: ParticleRules) => (Node
       p('The dish also wraps: its left edge touches its right, and its top touches its bottom. Distances always take the shorter way round.'),
       code('particleStep'),
       h3('Evolving a universe'),
-      p('Evolve a universe breeds the rules themselves. A genome is the whole matrix plus reach, friction, and force. Each dish settles for 300 steps, is watched for 320 more, and gets a score for what it did.'),
+      p('Evolve a universe breeds the rules themselves. A genome is the whole Attraction grid plus reach, friction, and force. Each dish settles for 300 steps, is watched for 320 more, and gets a score for what it did.'),
       code('goals'),
       p('The hard part is turning “it crawls” into a number. Breeding finds the cheapest way to raise the score, whether or not it is what you had in mind.'),
       p(h('strong', null, 'Surprise me '), 'has no goal at all. Each dish becomes a point described by seven measurements, and it scores by its distance to the four nearest points seen so far. Doing something new is the only way to do well.'),
@@ -120,6 +121,24 @@ const TOPICS: { id: Topic; label: string; build: (rules: ParticleRules) => (Node
       p('They do fall, all the time. They also move sideways, fast enough that the star’s surface keeps curving out of the way. At a distance ', h('em', null, 'd'), ' from a mass ', h('em', null, 'M'), ' the right speed for a circle is'),
       formula('v', '=', root(frac(row('G', 'M'), 'd'))),
       p('Starting speed is a share of this. At 100% the dust moves in circles. Lower, and it dips toward the star. At about 141%, the square root of 2, it leaves for good.'),
+      h3('The shape of an orbit'),
+      p('Any other speed gives an ellipse, with the star at one of its two focus points and not in the middle. Two things about a body never change along the way, and together they fix the whole path. One is its energy: how fast it moves, minus how deep in the star’s pull it is.'),
+      formula('energy', '=', frac(sup('v', '2'), '2'), '−', frac(row('G', 'M'), 'd')),
+      p('If that is below zero, the body can never climb out, so it must come back. The other is its swing, or angular momentum: distance times sideways speed. Halve the distance and the sideways speed has to double. That is why planets hurry when they are close, and why equal times sweep out equal areas.'),
+      code('orbit'),
+      p('Stretch, which astronomers call eccentricity, is 0 for a circle and close to 1 for a long thin ellipse. At 1 or more the path is open. The Earth’s is 0.017, and Halley’s Comet’s is 0.97.'),
+      h3('How long one trip takes'),
+      p('Only the average of the nearest and farthest distances matters. Call it ', h('em', null, 'a'), '. Four times as far out, a trip takes eight times as long.'),
+      formula('T', '=', '2', 'π', root(frac(sup('a', '3'), row('G', 'M')))),
+      h3('Moving to another orbit'),
+      p('An engine changes speed, not place. So after a burn, your new path still passes through the point where you fired, and the opposite side moves the most. Speed up and the far side rises. Slow down and it drops. Getting from one circle to another takes two burns: one to stretch the path until it touches the new circle, and one at the far side to round it off.'),
+      code('burn'),
+      p('There is a catch. Each burn speeds you up, yet you end up going slower than when you began. The climb in between costs more speed than the engine gave.'),
+      h3('The slingshot'),
+      p('Seen from the planet, a probe flies past and leaves exactly as fast as it came, only in a new direction. But the planet itself is moving around the star. If the probe leaves in the direction the planet is going, it takes some of that motion with it. The planet slows down by the same momentum, which for something so heavy is far too little to notice.'),
+      p('Try it with the Slingshot preset. Set Watch from to Close up, and each probe leaves about as fast as it arrived.'),
+      h3('Places to park'),
+      p('A planet and its star share five points where something small can keep pace with them. They are called Lagrange points. Three lie on the line through both, and drifting even a little from those makes things worse. The other two sit 60° ahead of the planet and 60° behind it. Dust there wanders in slow loops and stays, as long as the star is at least about 25 times as heavy as the planet.'),
       h3('How planets grow'),
       p('Two bodies that touch become one. Its mass is the sum of the two, and its speed is their average, weighted by mass. That keeps the total momentum exactly the same.'),
       code('join'),
@@ -376,6 +395,7 @@ const TOPICS: { id: Topic; label: string; build: (rules: ParticleRules) => (Node
     build: () => [
       p('The terms used around the app, in plain language.'),
       h('dl', { class: 'terms' },
+        h('div', null, h('dt', null, 'Dish'), h('dd', null, 'The dark picture in the middle of the screen, where a simulation runs. It is named after the petri dishes that biologists grow things in.')),
         h('div', null, h('dt', null, 'Emergence'), h('dd', null, 'Order that appears from many small parts following simple rules, with nobody in charge. It is what this whole app is about.')),
         h('div', null, h('dt', null, 'Seed'), h('dd', null, 'The number that decides every random choice. The same rules with the same seed always play out the same way. A new seed gives the same rules a different start.')),
         h('div', null, h('dt', null, 'Step'), h('dd', null, 'One tick of the clock, in which everything in the dish is updated once. Speed changes how many steps run each second, not what happens in them.')),
@@ -393,6 +413,8 @@ const TOPICS: { id: Topic; label: string; build: (rules: ParticleRules) => (Node
         h('div', null, h('dt', null, 'Local optimum'), h('dd', null, 'A solution that beats everything close to it, yet is not the best. Breeding gets stuck there, because every small change looks worse.')),
         h('div', null, h('dt', null, 'Chaos'), h('dd', null, 'When tiny differences grow until two futures have nothing in common. The rules can be exact and the result still impossible to predict.')),
         h('div', null, h('dt', null, 'Orbit'), h('dd', null, 'The path of something that keeps falling toward a star or planet and keeps missing it.')),
+        h('div', null, h('dt', null, 'Burn'), h('dd', null, 'Firing a spacecraft’s engine for a moment to change its speed. The rest of the trip is coasting.')),
+        h('div', null, h('dt', null, 'Escape speed'), h('dd', null, 'The speed at which something leaves a star or planet and never falls back. It is about 1.41 times the speed of a circular orbit at the same distance.')),
         h('div', null, h('dt', null, 'Tipping point'), h('dd', null, 'A setting where a small push changes the whole picture, such as the moment a swarm becomes a flock.')),
       ),
     ],
