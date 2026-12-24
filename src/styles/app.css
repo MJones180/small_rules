@@ -867,4 +867,4 @@ button.brand { border: 0; background: none; padding: 0; }
   .topbar-end .btn:nth-child(5), .topbar-end .btn:nth-child(6) { display: none; }
   .transport .btn, .transport .words .btn { width: 31px; }
 }
-@media (max-height: 500px) and (min-width: 560px) and (max-width: 640px) { .readout-label { display: none; } }
+@media (max-height: 500px) and (min-width: 560px) and (max-width: 640px) { .readout .readout-label { display: none; } }
