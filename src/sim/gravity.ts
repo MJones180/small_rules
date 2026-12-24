@@ -2,7 +2,7 @@ import { Rng } from './rng';
 import { anchorOf, orbitOf } from './orbit';
 import type { Simulation } from './types';
 
-export const SCENES = ['disc', 'planets', 'eight', 'suns', 'galaxies', 'cloud', 'ellipse', 'speeds', 'transfer', 'slingshot', 'moons', 'trojans'] as const;
+export const SCENES = ['disc', 'planets', 'eight', 'suns', 'galaxies', 'cloud', 'ellipse', 'speeds', 'transfer', 'slingshot', 'moons', 'trojans', 'meet', 'rosette'] as const;
 export type Scene = (typeof SCENES)[number];
 export interface GravityRules {
   scene: Scene;
@@ -40,6 +40,8 @@ export const FAR = 150;
 const SUBSTEPS = 2;
 /** Speeds in the scene of one throw at many speeds. The last two are past the point of no return, at 1.414. */
 export const THROWS = [0.7, 0.85, 1, 1.12, 1.22, 1.3, 1.43, 1.6];
+/** How far ahead of the ship the station starts, in radians. Four burns of -1% make up for it in one lap. */
+export const LEAD = 0.663;
 export const SLING = { from: 80, speed: 1.17, mass: 100, lead: 0.97, spread: 0.5, probes: 24 };
 export const radiusOf = (mass: number): number => 0.8 * Math.cbrt(mass);
 
@@ -156,6 +158,9 @@ export class GravitySim implements Simulation<GravityRules> {
         this.add(x, y, vx, vy, STAR / 2);
         disc(x, y, vx, vy, STAR / 2, Math.floor(count / 2), room * 0.08, room * 0.45);
       }
+    } else if (scene === 'rosette') {
+      this.add(cx, cy, 0, 0, STAR);
+      this.circle(cx, cy, 50, 0, 10, 1.22 * spin);
     } else if (scene === 'ellipse') {
       // The star sits to one side, so that the whole path fits.
       this.add(cx + 105, cy, 0, 0, STAR);
@@ -167,6 +172,10 @@ export class GravitySim implements Simulation<GravityRules> {
       this.add(cx, cy, 0, 0, STAR);
       this.circle(cx, cy, 90, 0, PROBE, spin);
       this.circle(cx, cy, FAR, rng.range(0, Math.PI * 2), 8, 1);
+    } else if (scene === 'meet') {
+      this.add(cx, cy, 0, 0, STAR);
+      this.circle(cx, cy, 120, 0, PROBE, spin);
+      this.circle(cx, cy, 120, LEAD, PROBE, 1);
     } else if (scene === 'slingshot') {
       this.add(cx, cy, 0, 0, STAR);
       // Aimed at where the giant will be, each a little earlier or later than the last.

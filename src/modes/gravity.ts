@@ -1,5 +1,5 @@
 import { defaultGravityRules, FAR, GravitySim, isStar, PLANET, radiusOf, SCENES, STAR, type GravityRules, type Scene } from '../sim/gravity';
-import { orbitOf, type Orbit } from '../sim/orbit';
+import { closestPass, orbitOf, type Orbit } from '../sim/orbit';
 import type { Moment } from '../sim/watch';
 import { flatAppearance } from '../ui/appearance';
 import { LineChart } from '../ui/chart';
@@ -21,19 +21,26 @@ export const GRAVITY_PRESETS: RulePreset<GravityRules>[] = [
   { group: 'How orbits work', name: 'Ellipse', seed: 1, about: 'A planet that speeds up and slows down as it goes.', rules: { scene: 'ellipse' }, detail: 'Most orbits are ellipses: ovals with the star off to one side. The planet falls toward the star and speeds up, swings past, then climbs away and slows down. Every shaded slice takes the same time to cross and has the same area. Johannes Kepler worked that out in 1609, almost 80 years before Newton explained why.' },
   { group: 'How orbits work', name: 'Eight speeds', seed: 1, about: 'The same throw from the same place, at eight speeds.', rules: { scene: 'speeds' }, detail: 'Eight probes leave one spot, all heading right. The third moves at exactly the speed for a circle. Slower ones dip toward the star, and faster ones swing farther out before coming back. The last two leave at more than 1.41 times the circle speed. That is escape speed, and they never return.' },
   { group: 'How orbits work', name: 'Change orbits', seed: 1, about: 'Fly a ship to a higher orbit with two short burns.', rules: { scene: 'transfer' }, detail: 'You cannot steer straight at a higher orbit. Speeding up raises the far side of your path instead. So speed up once to reach the dashed ring, coast half way around, then speed up again to stay there. Real missions to Mars use the same two burns, called a Hohmann transfer. Use the Engine buttons: the instructions follow along as you fly.' },
+  { group: 'How orbits work', name: 'Catch up', seed: 1, about: 'A station is ahead of you. Reach it by slowing down.', rules: { scene: 'meet' }, detail: 'Your ship and a station share one orbit, and the station is ahead. Speeding up is the obvious thing to do, and it is wrong: it lifts you into a longer path, so you fall behind. Slow down instead. You drop onto a shorter inside track, gain on the station, and meet it a lap later. The Gemini astronauts learned this the hard way in 1965.' },
   { group: 'How orbits work', name: 'Slingshot', seed: 1, about: 'Probes steal speed from a passing giant.', rules: { scene: 'slingshot' }, detail: 'Two dozen probes fly out to meet a giant planet, each arriving at a slightly different moment. Those that pass behind it are dragged along and gain speed, some enough to leave the star for good. Those that pass in front lose speed and drop back. A few crash. The Voyager probes used this trick to leave the solar system.' },
   { group: 'How orbits work', name: 'Eight moons', seed: 1, about: 'How far from its planet can a moon stay?', rules: { scene: 'moons' }, detail: 'Eight moons circle a giant planet, which circles a star. Each starts at the right speed for its distance. Close to the planet, its pull wins. Farther out, the star tugs harder on one side of the orbit than on the other, and the moon soon comes loose. Set Watch from to Still to see where they go.' },
   { group: 'How orbits work', name: 'Trojans', seed: 1, about: 'Two safe places on a planet’s own path.', rules: { scene: 'trojans', count: 200 }, detail: 'Dust is spread all along the path of a planet, and the view turns with the planet so that both stand still. Close passes by the planet slowly clear the path, except in two places: a sixth of the way around, ahead and behind. These are two of the five Lagrange points. Jupiter has thousands of asteroids in its pair, called Trojans. Speed time up to 4× and give it half a minute.' },
+  { group: 'How orbits work', name: 'Turning ellipse', seed: 1, about: 'An orbit that never quite closes.', rules: { scene: 'rosette', fade: 2.1 }, detail: 'Here gravity fades slightly faster with distance than ours does. The planet still swings in and out, but the whole oval turns by about 21° on every lap and draws a flower. Speed time up to 4× to see it bloom. Mercury’s orbit turns too, far more slowly. Pulls from other planets explain most of it. The rest puzzled astronomers for decades, until Einstein’s theory of gravity in 1915. Set Fades with distance to 2 to make the oval stand still.' },
 ];
-const SCENE_NAMES: Record<Scene, string> = { disc: 'Star and dust', planets: 'Star and planets', eight: 'Figure eight', suns: 'Two suns', galaxies: 'Two galaxies', cloud: 'Cloud', ellipse: 'One planet, long orbit', speeds: 'Eight speeds', transfer: 'Ship and target', slingshot: 'Probes and giant', moons: 'Planet with moons', trojans: 'Shared path' };
+const SCENE_NAMES: Record<Scene, string> = { disc: 'Star and dust', planets: 'Star and planets', eight: 'Figure eight', suns: 'Two suns', galaxies: 'Two galaxies', cloud: 'Cloud', ellipse: 'One planet, long orbit', speeds: 'Eight speeds', transfer: 'Ship and target', slingshot: 'Probes and giant', moons: 'Planet with moons', trojans: 'Shared path', meet: 'Ship and station', rosette: 'Turning orbit' };
 /** Scenes with no dust to count. */
-const NO_DUST: Scene[] = ['planets', 'eight', 'ellipse', 'speeds', 'transfer', 'slingshot', 'moons'];
+const NO_DUST: Scene[] = ['planets', 'eight', 'ellipse', 'speeds', 'transfer', 'slingshot', 'moons', 'meet', 'rosette'];
+/** Scenes with a ship to fly. */
+const FLIGHTS: Scene[] = ['transfer', 'meet'];
 /** What to follow when a scene opens, by body number, and from where. */
-const OPENING: Partial<Record<Scene, { subject: number; watching?: Watching; times?: boolean }>> = {
-  planets: { subject: 3 }, ellipse: { subject: 1, times: true }, speeds: { subject: 3 }, transfer: { subject: 1 }, slingshot: { subject: 6 }, moons: { subject: 2, watching: 'ride' }, trojans: { subject: 1, watching: 'turn' },
+const OPENING: Partial<Record<Scene, { subject: number; watching?: Watching; times?: boolean; long?: boolean }>> = {
+  planets: { subject: 3 }, ellipse: { subject: 1, times: true }, speeds: { subject: 3 }, transfer: { subject: 1 }, slingshot: { subject: 6 }, moons: { subject: 2, watching: 'ride' }, trojans: { subject: 1, watching: 'turn' }, meet: { subject: 1 }, rosette: { subject: 1, long: true },
 };
 /** How close to the ring counts as being on it. */
 const NEAR_ENOUGH = 8;
+/** How close to the station, in distance and in speed, counts as having met it. */
+const BESIDE = 15;
+const MATCHED = 0.045;
 const shapeName = (o: Orbit): string => (o.stretch < 0.03 ? 'Circle' : o.stretch < 0.2 ? 'Nearly a circle' : o.stretch < 0.7 ? 'Ellipse' : o.farthest < Infinity ? 'Long ellipse' : 'Open, never returns');
 const SIZES = [{ value: 1, label: 'Moon' }, { value: 20, label: 'Planet' }, { value: 300, label: 'Giant' }, { value: STAR / 2, label: 'Star' }] as const;
 /** Pixels per step for each pixel dragged. */
@@ -60,6 +67,7 @@ export class GravityMode extends RuleMode<GravityRules> {
   private arrived = false;
   /** Time stands still at the far side of the transfer, so that the second burn needs no quick reactions. */
   private waiting = false;
+  private closing = false;
   private speeds: { step: number; speed: number }[] = [];
   private speedChart = new LineChart('Speed of the studied body over time', { height: 80, axis: true, fromZero: true, format: (v) => v.toFixed(1) });
   private facts = { around: h('output', null), shape: h('output', null), distance: h('output', null), nearest: h('output', null), farthest: h('output', null), speed: h('output', null), period: h('output', null) };
@@ -68,6 +76,7 @@ export class GravityMode extends RuleMode<GravityRules> {
   private factList = h('div', { class: 'orbit-facts' });
   private burns: HTMLButtonElement[] = [];
   /** The flight controls again, on the dish itself, so that nobody has to look away from the ship. */
+  private flightFacts = h('p', { class: 'hint', hidden: true });
   private hudText = h('p', null);
   private hudFacts = h('p', { class: 'hud-facts' });
   private hud = h('div', { class: 'hud', hidden: true, role: 'group', 'aria-label': 'Fly the ship' });
@@ -101,7 +110,7 @@ export class GravityMode extends RuleMode<GravityRules> {
     this.samples = [];
     this.speeds = [];
     this.aim = null;
-    this.arrived = this.waiting = false;
+    this.arrived = this.waiting = this.closing = false;
     const { scene } = this.rules;
     if (scene !== this.opened) {
       const o = OPENING[scene];
@@ -109,6 +118,7 @@ export class GravityMode extends RuleMode<GravityRules> {
       this.subject = o?.subject ?? null;
       this.watching = o?.watching ?? 'still';
       this.times = o?.times ?? false;
+      this.view.long = o?.long ?? false;
       this.tool = o ? 'study' : 'add';
     }
     this.syncStudy();
@@ -148,7 +158,7 @@ export class GravityMode extends RuleMode<GravityRules> {
   }
   private burn(share: number): void {
     // The ship is what these fly, even if someone has clicked on the planet since.
-    if (this.rules.scene === 'transfer') this.subject = 1;
+    if (FLIGHTS.includes(this.rules.scene)) this.subject = 1;
     const i = this.subject === null ? -1 : this.sim.find(this.subject);
     if (i >= 0) this.sim.burn(i, share);
     this.refreshStudy();
@@ -183,6 +193,7 @@ export class GravityMode extends RuleMode<GravityRules> {
     watch.el.classList.add('wide');
     const path = toggle({ label: 'Draw its path', value: true, hint: 'Where it would go if only it and the body it circles existed. The arrow shows its speed and direction.', onChange: (v) => (this.path = v) });
     const times = toggle({ label: 'Shade equal times', value: false, hint: 'Cuts the path into 12 slices that take equally long to cross', onChange: (v) => (this.times = v) });
+    const long = toggle({ label: 'Long trails', value: false, hint: 'Lets old paths show for much longer', onChange: (v) => (this.view.long = v) });
     const engine = () => [-0.05, -0.01, 0.01, 0.05].map((share) => {
       const text = `${share > 0 ? '+' : '−'}${Math.abs(share * 100)}%`;
       return h('button', { type: 'button', class: 'btn', 'aria-label': `${share > 0 ? 'Speed up' : 'Slow down'} by ${Math.abs(share * 100)}%`, onclick: () => this.burn(share) }, text);
@@ -196,6 +207,7 @@ export class GravityMode extends RuleMode<GravityRules> {
       tool.set(this.tool);
       watch.set(this.watching);
       times.set(this.times);
+      long.set(this.view.long);
       adding.hidden = this.tool !== 'add';
       this.refreshStudy();
     };
@@ -217,9 +229,10 @@ export class GravityMode extends RuleMode<GravityRules> {
     return h('div', { class: 'panel-inner' },
       section('Presets', picker.el),
       section('When you click in the dish', tool.el, adding),
-      section('Orbit', this.mission, this.noOrbit, this.factList,
+      section('Orbit', this.mission, this.flightFacts, this.noOrbit,
         field('Engine', h('div', { class: 'burns', role: 'group', 'aria-label': 'Engine' }, here), 'Speeds up or slows down the body you are studying, without turning it. This works while paused.'),
-        path.el, times.el, field('Watch from', watch.el, 'Close up follows the largest planet. Turning goes around with it, so the planet and star both stand still.'),
+        this.factList,
+        path.el, times.el, long.el, field('Watch from', watch.el, 'Close up follows the largest planet. Turning goes around with it, so the planet and star both stand still.'),
         h('p', { class: 'hint' }, 'Its speed over time, as seen from the star'), this.speedChart.el),
       section('The law of gravity', law.map((s) => s.el), merge.el),
       section('The beginning', field('Scene', scene, 'What the dish starts with'), beginning.map((s) => s.el), h('div', { class: 'row' }, button({ icon: 'reset', label: 'Start over', onClick: () => this.reset() }))),
@@ -230,8 +243,19 @@ export class GravityMode extends RuleMode<GravityRules> {
 
   override step(): void {
     const before = this.climb();
+    const gap = this.gap();
     this.sim.step();
     this.waiting = false;
+    if (gap) {
+      const now = this.gap();
+      const closing = !!now && now.far < gap.far;
+      // As near as it will get this time around.
+      if (this.closing && !closing && now && now.far < BESIDE && !this.arrived) {
+        this.waiting = true;
+        this.app.setPlaying(false);
+      }
+      this.closing = closing;
+    }
     // It has just stopped climbing, with the ring in reach.
     if (before > 0 && this.climb() <= 0 && !this.arrived) {
       const o = orbitOf(this.sim, this.sim.find(1));
@@ -254,6 +278,7 @@ export class GravityMode extends RuleMode<GravityRules> {
     const frame = frameOf(this.sim, this.watching);
     this.view.draw(this.dish, this.sim, frame);
     if (this.rules.scene === 'transfer') this.view.target(this.dish, this.sim, frame);
+    if (this.rules.scene === 'meet' && this.sim.find(2) >= 0) this.view.tag(this.dish, this.sim, frame, this.sim.find(2), 'Station');
     const i = this.subject === null ? -1 : this.sim.find(this.subject);
     // An ellipse only holds its shape in a view that does not turn.
     if (i >= 0) this.view.study(this.dish, this.sim, frame, i, { path: this.path && this.watching !== 'turn', times: this.times });
@@ -294,6 +319,31 @@ export class GravityMode extends RuleMode<GravityRules> {
     if (i < 0) return 0;
     return (sim.x[i]! - sim.x[star]!) * (sim.vx[i]! - sim.vx[star]!) + (sim.y[i]! - sim.y[star]!) * (sim.vy[i]! - sim.vy[star]!);
   }
+  /** Distance and difference in speed between the ship and the station. */
+  private gap(): { far: number; speed: number } | null {
+    const { sim } = this;
+    if (sim.rules.scene !== 'meet') return null;
+    const [i, j] = [sim.find(1), sim.find(2)];
+    return i < 0 || j < 0 ? null : { far: Math.hypot(sim.x[i]! - sim.x[j]!, sim.y[i]! - sim.y[j]!), speed: Math.hypot(sim.vx[i]! - sim.vx[j]!, sim.vy[i]! - sim.vy[j]!) };
+  }
+  /** Where the meeting with the station stands, in words. */
+  private meeting(): string {
+    const { sim } = this;
+    const gap = this.gap();
+    if (!gap) return 'The ship is lost. Press Restart to try again.';
+    const [ship, station] = [orbitOf(sim, sim.find(1)), orbitOf(sim, sim.find(2))];
+    if (!ship || !station) return 'Set Fades with distance back to 2 to fly this one.';
+    if (gap.far < BESIDE && gap.speed < MATCHED) {
+      if (!this.arrived) this.app.chime('win');
+      this.arrived = true;
+    }
+    if (this.arrived) return 'You made it. The ship and the station now travel side by side.';
+    if (this.waiting) return 'Step 2 of 2. You are beside the station, but moving slower, and time is paused for you. Speed up by as much as you slowed down, to stay with it.';
+    if (ship.period > station.period * 1.002) return 'Now a lap takes you longer than the station, so it is pulling away. Slow down to take a shorter path.';
+    const pass = closestPass(sim, sim.find(1), sim.find(2));
+    if (pass !== null && pass < 10) return 'Good. Now let the ship coast for a lap. Time will pause when you are beside the station.';
+    return 'Step 1 of 2. The station is ahead. Slow down, 1% at a time, until Closest next lap reads under 10.';
+  }
   /** Where the flight to the ring stands, in words. */
   private flight(o: Orbit | null): string {
     const planet = this.sim.find(2);
@@ -314,15 +364,20 @@ export class GravityMode extends RuleMode<GravityRules> {
     const { sim, facts } = this;
     const i = this.subject === null ? -1 : sim.find(this.subject);
     const o = i < 0 ? null : orbitOf(sim, i);
-    this.mission.hidden = this.rules.scene !== 'transfer';
+    const { scene } = this.rules;
+    this.mission.hidden = !FLIGHTS.includes(scene);
     if (!this.mission.hidden) {
-      const text = this.flight(sim.find(1) < 0 ? null : orbitOf(sim, sim.find(1)));
+      const text = scene === 'meet' ? this.meeting() : this.flight(sim.find(1) < 0 ? null : orbitOf(sim, sim.find(1)));
       if (this.mission.textContent !== text) this.mission.textContent = text;
       this.mission.classList.toggle('done', this.arrived);
     }
     this.hud.hidden = this.mission.hidden;
     if (!this.hud.hidden && this.hudText.textContent !== this.mission.textContent) this.hudText.textContent = this.mission.textContent;
-    this.hudFacts.textContent = o ? `Nearest ${Math.round(o.nearest)} · Farthest ${o.farthest < Infinity ? Math.round(o.farthest) : 'no limit'}` : '';
+    const gap = this.gap();
+    const pass = gap && !this.arrived ? closestPass(sim, sim.find(1), sim.find(2)) : null;
+    this.flightFacts.hidden = !gap;
+    if (gap) this.hudFacts.textContent = this.flightFacts.textContent = `Station ${Math.round(gap.far)} px away${this.waiting || this.arrived ? ` · Speed difference ${gap.speed.toFixed(2)}` : pass === null ? '' : ` · Closest next lap ${Math.round(pass)} px`}`;
+    else this.hudFacts.textContent = o ? `Nearest ${Math.round(o.nearest)} · Farthest ${o.farthest < Infinity ? Math.round(o.farthest) : 'no limit'}` : '';
     for (const b of this.burns) b.disabled = i < 0;
     this.factList.hidden = !o;
     this.noOrbit.hidden = !!o;

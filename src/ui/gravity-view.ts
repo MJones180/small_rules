@@ -53,6 +53,8 @@ export class GravityView {
   private frames = 0;
   private tints = new Map<string, string>();
   private following = -1;
+  /** Let trails last about eighty times longer. */
+  long = false;
 
   clear(): void {
     this.at = -1;
@@ -80,7 +82,7 @@ export class GravityView {
     this.following = frame.id;
     if (look.trails && sim.steps !== this.at) {
       // Colors are whole numbers, so many tiny fades would stop short and leave a haze. A few larger ones do not.
-      if (++this.frames % 3 === 0) {
+      if (++this.frames % (this.long ? 240 : 3) === 0) {
         ink.globalCompositeOperation = 'destination-out';
         ink.globalAlpha = 0.12;
         ink.fillRect(0, 0, sheet.width, sheet.height);
@@ -132,6 +134,20 @@ export class GravityView {
       ctx.fill();
     }
   }
+  /** A square around a body, with its name. */
+  tag(dish: Dish, sim: GravitySim, frame: Frame, i: number, name: string): void {
+    const { ctx, scale } = dish;
+    const [x, y] = frame.to(sim.x[i]!, sim.y[i]!);
+    ctx.save();
+    ctx.strokeStyle = ctx.fillStyle = looks.get('gravity').planet;
+    ctx.lineWidth = 1.5 * scale;
+    ctx.strokeRect((x - 5) * scale, (y - 5) * scale, 10 * scale, 10 * scale);
+    ctx.font = `${12 * scale}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(name, x * scale, (y + 20) * scale);
+    ctx.restore();
+  }
+
   /** A dashed circle around the star, for a ship to aim at. */
   target(dish: Dish, sim: GravitySim, frame: Frame): void {
     const star = sim.heaviest();

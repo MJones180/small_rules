@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { defaultGravityRules, FAR, GravitySim, type GravityRules } from '../src/sim/gravity';
-import { equalTimes, orbitOf, orbitPath } from '../src/sim/orbit';
+import { defaultGravityRules, FAR, GravitySim, LEAD, type GravityRules } from '../src/sim/gravity';
+import { closestPass, equalTimes, later, orbitOf, orbitPath } from '../src/sim/orbit';
 
 const make = (patch: Partial<GravityRules>, seed = 1) => new GravitySim(seed, { ...defaultGravityRules(), ...patch });
 const run = (sim: GravitySim, n: number) => {
@@ -99,4 +99,55 @@ test('there is no ellipse without the right law, or without anything to circle',
   expect(orbitOf(make({ scene: 'ellipse', fade: 1.9 }), 1)).toBeNull();
   expect(orbitOf(make({ scene: 'ellipse', pull: 0 }), 1)).toBeNull();
   expect(orbitOf(make({ scene: 'ellipse' }), 0)).toBeNull();
+});
+
+test('the forecast of where a body will be agrees with the simulation', () => {
+  const sim = make({ scene: 'ellipse' });
+  const o = orbitOf(sim, 1)!;
+  const [x, y] = from(sim, 1);
+  for (const t of [40, 200, 500]) {
+    run(sim, t - sim.steps);
+    const [px, py] = later(o, x, y, t);
+    const [sx, sy] = from(sim, 1);
+    expect(Math.hypot(px - sx, py - sy)).toBeLessThan(4);
+  }
+});
+
+test('slowing down catches the station, and speeding up loses it', () => {
+  const lap = (burns: number[]) => {
+    const sim = make({ scene: 'meet' });
+    for (const b of burns) sim.burn(1, b);
+    const forecast = closestPass(sim, 1, 2)!;
+    let least = Infinity;
+    for (let i = 0; i < 330; i++) {
+      sim.step();
+      least = Math.min(least, Math.hypot(...from(sim, 1, 2)));
+    }
+    return { sim, least, forecast };
+  };
+  const slow = lap([-0.01, -0.01, -0.01, -0.01]);
+  expect(slow.least).toBeLessThan(6);
+  expect(Math.abs(slow.least - slow.forecast)).toBeLessThan(4);
+  expect(lap([0.01, 0.01, 0.01, 0.01]).least).toBeGreaterThan(120 * LEAD * 0.9);
+});
+
+test('an ellipse stands still at 2, and turns by the amount theory gives at 2.1', () => {
+  const turned = (fade: number) => {
+    const sim = make({ scene: 'rosette', fade });
+    let [last, climbing] = [0, true];
+    const tips: number[] = [];
+    while (tips.length < 2 && sim.steps < 5000) {
+      sim.step();
+      const [x, y] = from(sim, 1);
+      const d = Math.hypot(x, y);
+      if (climbing && d < last) tips.push(Math.atan2(y, x));
+      climbing = d > last;
+      last = d;
+    }
+    return (((tips[1]! - tips[0]!) * 180) / Math.PI + 540) % 360 - 180;
+  };
+  expect(Math.abs(turned(2))).toBeLessThan(1.5);
+  // Near a circle it would be 360 / sqrt(3 - 2.1) - 360, or 19.5. A long orbit turns a little more.
+  expect(turned(2.1)).toBeGreaterThan(19.5);
+  expect(turned(2.1)).toBeLessThan(23);
 });

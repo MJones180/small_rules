@@ -80,14 +80,47 @@ export function orbitPath(o: Orbit, points: number, reach: number): [number, num
   });
 }
 
+/** Kepler's equation, for the angle E in E - e sin E = mean. It has no direct solution, so close in on it. */
+function kepler(mean: number, e: number): number {
+  let E = e > 0.8 ? Math.PI : mean;
+  for (let i = 0; i < 30; i++) E -= (E - e * Math.sin(E) - mean) / (1 - e * Math.cos(E));
+  return E;
+}
+
+/** Where a body on a closed orbit will be some steps from now, measured from what it goes around. */
+export function later(o: Orbit, x: number, y: number, steps: number): [number, number] {
+  const e = o.stretch;
+  const a = (o.nearest + o.farthest) / 2;
+  const turn = (Math.atan2(y, x) - o.tilt) * o.way;
+  const E0 = 2 * Math.atan(Math.sqrt((1 - e) / (1 + e)) * Math.tan(turn / 2));
+  const mean = E0 - e * Math.sin(E0) + (2 * Math.PI * steps) / o.period;
+  const full = Math.PI * 2;
+  const E = kepler(((mean % full) + full) % full, e);
+  const [u, v] = [a * (Math.cos(E) - e), a * Math.sqrt(1 - e * e) * Math.sin(E) * o.way];
+  return [u * Math.cos(o.tilt) - v * Math.sin(o.tilt), u * Math.sin(o.tilt) + v * Math.cos(o.tilt)];
+}
+
+/** How near two bodies going around the same star will come over the first one's next lap, once it has gone half way. */
+export function closestPass(sim: GravitySim, i: number, j: number): number | null {
+  const [a, b] = [orbitOf(sim, i), orbitOf(sim, j)];
+  if (!a || !b || a.around !== b.around || a.period === Infinity || b.period === Infinity) return null;
+  const [sx, sy] = [sim.x[a.around]!, sim.y[a.around]!];
+  let least = Infinity;
+  for (let k = 100; k <= 220; k++) {
+    const t = (a.period * k) / 200;
+    const [ax, ay] = later(a, sim.x[i]! - sx, sim.y[i]! - sy, t);
+    const [bx, by] = later(b, sim.x[j]! - sx, sim.y[j]! - sy, t);
+    least = Math.min(least, Math.hypot(ax - bx, ay - by));
+  }
+  return least;
+}
+
 /** Angles, from the nearest point, that cut a closed orbit into stretches of equal time. */
 export function equalTimes(o: Orbit, parts: number): number[] {
   const e = o.stretch;
   return Array.from({ length: parts + 1 }, (_, k) => {
     const mean = (2 * Math.PI * k) / parts;
-    // Kepler's equation has no direct solution, so close in on it.
-    let E = e > 0.8 ? Math.PI : mean;
-    for (let i = 0; i < 30; i++) E -= (E - e * Math.sin(E) - mean) / (1 - e * Math.cos(E));
+    const E = kepler(mean, e);
     const turn = 2 * Math.atan(Math.sqrt((1 + e) / (1 - e)) * Math.tan(E / 2));
     return turn < -1e-9 || (k === parts && turn < 1) ? turn + 2 * Math.PI : turn;
   });
