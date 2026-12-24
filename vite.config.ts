@@ -26,7 +26,8 @@ function offline(): Plugin {
     apply: 'build',
     enforce: 'post',
     generateBundle(_, bundle) {
-      const loose = readdirSync('public', { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.name !== 'share.jpg').map((f) => `${f.parentPath}/${f.name}`.replace(/^public\//, ''));
+      const loose = readdirSync('public', { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && !['share.jpg', '_headers'].includes(f.name)).map((f) => `${f.parentPath}/${f.name}`.replace(/^public\//, ''));
+      // share.jpg is only for link previews, and hosts read _headers without serving it.
       // The page is stored as "./" alone. Some hosts redirect index.html, and a redirected copy cannot be opened offline.
       const built = Object.keys(bundle).filter((f) => f !== 'index.html' && !f.endsWith('.map'));
       const files = [...built, ...loose].sort();

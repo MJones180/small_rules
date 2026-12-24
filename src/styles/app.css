@@ -382,7 +382,7 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 7px; border: 1px soli
 
 @media (max-width: 860px) and (min-height: 640px) { .stage { position: sticky; top: 0; z-index: 4; } }
 /* Stacked layout for tablets and phones */
-@media (max-width: 860px) {
+@media (max-width: 860px) and (min-height: 501px), (max-width: 559px) {
   .shell { height: auto; min-height: 100dvh; display: block; }
   .topbar { grid-template-columns: 1fr auto; gap: 0; padding: 0 8px 0 16px; }
   .topbar-end { height: 50px; align-items: center; }
@@ -637,7 +637,7 @@ button.brand { border: 0; background: none; padding: 0; }
 .lesson-card.won .bar i { background: var(--good); }
 .lesson-card .warn { color: var(--repel); }
 
-@media (max-width: 860px) {
+@media (max-width: 860px) and (min-height: 501px), (max-width: 559px) {
   .overview { padding: 26px 16px 48px; }
   .overview h1 { font-size: 32px; }
   .overview section { margin-top: 30px; }
@@ -683,7 +683,7 @@ button.brand { border: 0; background: none; padding: 0; }
 /* These puzzles have nothing to randomize, reseed, or undo. */
 .in-detective .transport .group:first-child .btn:nth-of-type(2), .in-detective .words .btn:nth-child(-n + 3) { display: none; }
 .readout { text-align: center; }
-@media (max-width: 860px) {
+@media (max-width: 860px) and (min-height: 501px), (max-width: 559px) {
   .topbar nav { grid-row: 2; grid-column: 1 / -1; height: 42px; margin: 0 -8px 0 -16px; justify-content: space-between; padding: 0 6px; }
   .tab { height: 42px; padding: 0 10px; gap: 4px; }
   .tab[aria-current]::after { inset: auto 10px 0; }
@@ -812,3 +812,59 @@ button.brand { border: 0; background: none; padding: 0; }
   .topbar .topbar-end .btn { width: 34px; }
 }
 @media (max-width: 379px) { .topbar .brand { font-size: 0; gap: 0; } .transport .group { flex-wrap: wrap; justify-content: center; } }
+/* A phone on its side: the desktop layout, with everything drawn in so that the dish still fits. */
+@media (max-height: 500px) and (min-width: 560px) {
+  .shell { grid-template: 46px minmax(0, 1fr) / minmax(0, 1fr) min(300px, 38vw); padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+  .topbar { gap: 6px; padding: 0 6px 0 12px; }
+  .topbar .brand { gap: 0; font-size: 0; }
+  .topbar .topbar-end { gap: 0; }
+  .topbar .topbar-end .btn { width: 34px; }
+  .tab { height: 46px; padding: 0 9px; }
+  .tab .where, .menu-about, .heading .note, .meta { display: none; }
+  .tab-slot { position: static; }
+  .menu { left: 8px; right: 8px; max-height: calc(100dvh - 58px); overflow: auto; padding: 12px 8px; }
+  .menu-columns { gap: 8px; }
+  .menu section { flex: 1; width: auto; min-width: 0; }
+  main { gap: 6px; padding: 6px 12px 8px; }
+  .heading { min-height: 0; align-items: center; }
+  .heading h1, .title-input { font-size: 19px; }
+  .title-input { height: 26px; }
+  .stage .dish-slot { place-items: center; }
+  .pair { gap: 10px; }
+  .pair figure { gap: 2px; }
+  .timeline { gap: 8px; }
+  .timeline > output { min-width: 0; }
+  .timeline .group { gap: 2px; }
+  .timeline .btn span { display: none; }
+  .timeline .btn { width: 34px; padding: 0; }
+  .transport, .transport .group { flex-wrap: nowrap; gap: 4px; }
+  .transport .btn, .transport .words .btn { width: 34px; height: 34px; }
+  .transport .btn.primary { width: 40px; height: 36px; border-radius: 18px; margin: 0 2px; }
+  .transport .segmented { margin-left: 2px; }
+  .transport .segmented span { min-width: 28px; padding: 5px 4px; }
+  .dialog, .explain.dialog { max-height: calc(100dvh - 16px); height: auto; }
+  .finder { margin-top: 8px; }
+  .overview { padding-top: 22px; }
+}
+@media (max-height: 500px) and (min-width: 560px) and (max-width: 800px) { .transport .segmented { display: none; } }
+/* Shown only if the app cannot start. */
+.broken { display: grid; justify-items: start; gap: 14px; max-width: 520px; margin: 18vh auto; padding: 0 24px; line-height: 1.5; }
+.broken h1 { font: italic 400 34px/1.1 var(--field); }
+@media (max-height: 500px) and (min-width: 560px) {
+  .readout { flex-wrap: nowrap; gap: 6px; min-height: 22px; font-size: 13px; white-space: nowrap; }
+  .readout b { min-width: 0; }
+  .readout-label:not(:first-child) { margin-left: 4px; }
+}
+@media (max-height: 500px) and (min-width: 560px) and (max-width: 740px) {
+  .tab { padding: 0 7px; font-size: 14px; }
+  .tab .icon { display: none; }
+  .tab[aria-current]::after { inset: auto 7px -1px; }
+  .readout { gap: 3px; font-size: 11px; }
+  .readout-label { font-size: 11px; }
+}
+/* The smallest phones on their side. Theme and sound can be changed after turning back. */
+@media (max-height: 500px) and (min-width: 560px) and (max-width: 640px) {
+  .topbar-end .btn:nth-child(5), .topbar-end .btn:nth-child(6) { display: none; }
+  .transport .btn, .transport .words .btn { width: 31px; }
+}
+@media (max-height: 500px) and (min-width: 560px) and (max-width: 640px) { .readout-label { display: none; } }

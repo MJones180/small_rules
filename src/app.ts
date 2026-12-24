@@ -52,7 +52,7 @@ const THEMES = ['auto', 'light', 'dark'] as const;
 
 const SHORTCUTS: [string, string][] = [
   ['Space', 'Play or pause'], ['.', 'Single step'], ['[ and ]', 'Slower, faster'], ['R', 'Restart with the same seed'], ['N', 'New seed'], ['X', 'Randomize rules'],
-  ['Z', 'Undo rule change'], ['Shift and Z', 'Redo'], ['S', 'Save to gallery'], ['L', 'Copy share link'], ['G', 'Open gallery'], ['T', 'Lessons'], ['H', 'How it works'], ['O', 'Overview of every screen'], ['J', 'Journey'], ['1 to 0, -, =', 'Switch simulation, in menu order'], ['P', 'Puzzles'], ['F', 'Ambient mode'], ['C', 'Compare with a copy'], ['V', 'Record a clip'], ['I', 'Save a picture'], ['/', 'Find anything'], ['E', 'Experiment'], ['Arrows, Enter', 'Move and press inside a focused dish'],
+  ['Z', 'Undo rule change'], ['Shift and Z', 'Redo'], ['S', 'Save to gallery'], ['L', 'Copy share link'], ['G', 'Open gallery'], ['T', 'Lessons'], ['H', 'How it works'], ['O', 'Overview of every screen'], ['J', 'Journey'], ['1 to 0, -, =', 'Switch simulation, in menu order'], ['P', 'Puzzles'], ['F', 'Ambient mode, or a tour from the Overview'], ['C', 'Compare with a copy'], ['V', 'Record a clip'], ['I', 'Save a picture'], ['/', 'Find anything'], ['E', 'Experiment'], ['Arrows, Enter', 'Move and press inside a focused dish'],
 ];
 
 const UNDER_THE_DISH: [IconName, string, string][] = [
@@ -61,7 +61,7 @@ const UNDER_THE_DISH: [IconName, string, string][] = [
   ['captions', 'Live captions', 'Describes what just happened in the dish.'],
   ['picture', 'Save a picture', 'Saves what is in the dish right now as an image.'],
   ['clip', 'Record a clip', 'Saves a short looping video to your downloads.'],
-  ['ambient', 'Ambient mode', 'Fills the screen and moves to a new world every 40 seconds.'],
+  ['ambient', 'Ambient mode', 'Fills the screen and moves to a new world every 40 seconds. Just watch, on the Overview, tours every simulation.'],
   ['reset', 'Restart', 'Goes back to the start with the same seed, so the same rules play out again.'],
   ['dice', 'New seed', 'Keeps the rules but starts from a different random arrangement.'],
   ['step', 'Single step', 'Pauses and moves forward one tick.'],
@@ -113,7 +113,7 @@ export class App implements Services {
   private recording = false;
   private ambientBtn = button({ icon: 'ambient', label: 'Ambient mode', iconOnly: true, kind: 'quiet', key: 'F', onClick: () => this.toggleAmbient() });
   /** Set while the dish fills the screen: what to come back to, and when to move on. */
-  private ambient: { specimen: Specimen | null; moment: unknown; next: number; at: number; resume: boolean } | null = null;
+  private ambient: { put: () => void; next: number; at: number; resume: boolean; tour: boolean; seen: ModeId[] } | null = null;
   private timeline = new Timeline(() => this.mode, () => {
     this.setPlaying(false);
     this.endCompare();
@@ -131,7 +131,7 @@ export class App implements Services {
   });
   private about = new AboutCard({ pick: (name) => { this.mode.pickPreset!(name); this.setPlaying(true); }, explain: () => void this.explain(), experiment: () => this.experiment(), canExperiment: hasBench });
   private bench = new ExperimentBench({ open: (s) => { this.open(s); this.setPlaying(true); } });
-  private overview = createOverview({ open: (id) => this.switchTo(id), journey: () => this.showPage('journey'), surprise: () => this.surprise() });
+  private overview = createOverview({ open: (id) => this.switchTo(id), journey: () => this.showPage('journey'), surprise: () => this.surprise(), watch: () => this.toggleAmbient(true) });
   private journey = new JourneyPage({ go: (s) => this.takeStep(s) });
   /** The journey step being worked on, until it is done. */
   private step: JourneyStep | null = null;
@@ -183,7 +183,11 @@ export class App implements Services {
     // Back, Forward, and links opened in a tab that is already here.
     addEventListener('hashchange', () => {
       this.arriving = true;
-      if (this.ambient) this.toggleAmbient();
+      if (this.ambient) {
+        // The new address says where to go, not the tour.
+        this.ambient.tour = false;
+        this.toggleAmbient();
+      }
       document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((d) => d.close());
       if (!this.route()) this.address(this.place);
       this.arriving = false;
@@ -562,35 +566,64 @@ export class App implements Services {
   }
 
   /** Fill the screen with the dish and wander through this screen's worlds, each with a new seed. */
-  private toggleAmbient(): void {
+  private toggleAmbient(tour = false): void {
     if (this.ambient) {
-      const { specimen, moment, resume } = this.ambient;
+      const { put, resume, tour: toured } = this.ambient;
       this.ambient = null;
       this.stayAwake();
       document.body.classList.remove('ambient');
       if (document.fullscreenElement) void document.exitFullscreen();
-      // Put the player's own dish back just as it was.
-      if (specimen && this.mode.presetNames) {
-        this.open(specimen);
-        this.mode.restore(moment as never);
-      }
+      put();
       this.setPlaying(resume);
+      if (toured) {
+        this.showPage('overview');
+        this.arriving = false;
+      }
       return;
     }
     this.endCompare();
-    this.ambient = { specimen: this.mode.specimen(), moment: this.mode.snapshot(), next: performance.now() + AMBIENT_MS, at: 0, resume: this.playing };
+    const resume = this.playing;
+    if (tour) this.arriving = true;
+    if (tour && isPuzzleKind(this.mode.id)) this.switchTo('particles');
+    this.ambient = { put: this.keepDish(), next: tour ? 0 : performance.now() + AMBIENT_MS, at: 0, resume, tour, seen: [] };
+    if (tour) this.switchTo(this.mode.id);
     document.body.classList.add('ambient');
     this.stayAwake();
     // Not every browser allows it, and the view works without.
     document.documentElement.requestFullscreen?.().catch(() => {});
     this.setPlaying(true);
-    this.say(this.mode.presetNames ? 'Press N to move on, Escape to leave.' : 'Press Escape to leave.');
+    if (!tour) this.say(this.mode.presetNames ? 'Press N to move on, Escape to leave.' : 'Press Escape to leave.');
   }
   private awake: Promise<WakeLockSentinel | null> | null = null;
   /** Ambient mode is for watching, so the screen should not switch itself off. Browsers drop this whenever the page is hidden. */
   private stayAwake(): void {
     void this.awake?.then((lock) => lock?.release());
     this.awake = this.ambient ? (navigator.wakeLock?.request('screen').catch(() => null) ?? null) : null;
+  }
+  /** Remember the dish on screen. Returns what puts it back just as it was. */
+  private keepDish(): () => void {
+    const { mode } = this;
+    if (!mode.presetNames) return () => {};
+    const [specimen, moment, { title, rename }] = [mode.specimen()!, mode.snapshot(), mode.caption()];
+    return () => {
+      if (rename) this.fillIn(specimen);
+      else {
+        mode.pickPreset!(title);
+        mode.reset(specimen.seed);
+      }
+      mode.restore(moment as never);
+    };
+  }
+  /** On a tour, every simulation gets a turn before any comes round again. */
+  private nextStop(a: NonNullable<App['ambient']>): void {
+    a.put();
+    if (a.seen.length >= SIMS.length) a.seen = a.seen.slice(-1);
+    const left = SIMS.filter((id) => !a.seen.includes(id));
+    const id = left[Math.floor(Math.random() * left.length)]!;
+    a.seen.push(id);
+    this.switchTo(id);
+    a.put = this.keepDish();
+    a.at = Math.floor(Math.random() * 100);
   }
   private wander(now: number): void {
     const a = this.ambient;
@@ -599,11 +632,13 @@ export class App implements Services {
     a.next = now + AMBIENT_MS;
     this.stage.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, fill: 'forwards' }).finished.then((fade) => {
       if (this.ambient === a) {
-        a.at = (Math.max(names.indexOf(this.mode.caption().title), a.at) + 1) % names.length;
-        this.mode.pickPreset!(names[a.at]!);
+        if (a.tour) this.nextStop(a);
+        const worlds = this.mode.presetNames!.filter((n) => n !== 'Empty tray');
+        a.at = (a.tour ? a.at : Math.max(worlds.indexOf(this.mode.caption().title), a.at) + 1) % worlds.length;
+        this.mode.pickPreset!(worlds[a.at]!);
         this.mode.reset(freshSeed());
         const c = this.mode.caption();
-        this.say(`${c.title}. ${c.note}`);
+        this.say(a.tour ? `${NAMES[this.mode.id]}: ${c.title}. ${c.note}` : `${c.title}. ${c.note}`);
       }
       fade.cancel();
       this.stage.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900 });
@@ -845,7 +880,7 @@ export class App implements Services {
     const action: Record<string, () => void> = {
       '.': () => this.stepOnce(), '[': () => by(-1), ']': () => by(1), r: () => this.mode.reset(), n: () => this.mode.reset(freshSeed()), x: () => this.mode.randomize(),
       z: () => (e.shiftKey ? this.mode.redo() : this.mode.undo()), i: () => void this.savePicture(), '/': () => this.find(), s: () => this.saveCurrent(), l: () => this.share(), g: () => this.openGallery(), h: () => void this.explain(), '?': () => this.helpBox.open(),
-      t: () => this.guide.open(), f: () => this.toggleAmbient(), c: () => this.toggleCompare(), v: () => void this.recordClip(), e: () => this.experiment(),
+      t: () => this.guide.open(), f: () => this.toggleAmbient(this.onOverview), c: () => this.toggleCompare(), v: () => void this.recordClip(), e: () => this.experiment(),
       ...Object.fromEntries(SIMS.map((id, i) => [SIM_KEYS[i]!, () => this.switchTo(id)])), p: () => this.switchTo('puzzle'),
     };
     action.o = () => this.showPage('overview');
@@ -853,7 +888,7 @@ export class App implements Services {
     const key = e.key.toLowerCase();
     const run = action[key];
     // With no dish on show, only the keys that lead somewhere work.
-    if (!run || (this.onOverview && !`${SIM_KEYS}pghtoj?/`.includes(key))) return;
+    if (!run || (this.onOverview && !`${SIM_KEYS}pghtojf?/`.includes(key))) return;
     e.preventDefault();
     run();
   }

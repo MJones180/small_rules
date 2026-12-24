@@ -22,7 +22,7 @@ export const GROUPS: { title: string; about: string; screens: ModeId[] }[] = [
 ];
 
 /** The front page: a way in, and a picture of every screen. */
-export function createOverview(o: { open: (id: ModeId) => void; journey: () => void; surprise: () => void }): { el: HTMLElement; paint(): void } {
+export function createOverview(o: { open: (id: ModeId) => void; journey: () => void; surprise: () => void; watch: () => void }): { el: HTMLElement; paint(): void } {
   const start = h('div', { class: 'row overview-start' });
   const card = (id: ModeId) => h('li', null, h('button', { type: 'button', class: 'screen', onclick: () => o.open(id) },
     h('img', { src: `${import.meta.env.BASE_URL}overview/${id}.jpg`, alt: '', width: 640, height: 360, loading: 'lazy' }),
@@ -41,6 +41,7 @@ export function createOverview(o: { open: (id: ModeId) => void; journey: () => v
       fill(start,
         button({ icon: 'journey', label: done && done < STEPS.length ? 'Continue the journey' : 'Take the journey', kind: 'primary', onClick: o.journey }),
         button({ icon: 'dice', label: 'Surprise me', onClick: o.surprise }),
+        button({ icon: 'ambient', label: 'Just watch', onClick: o.watch }),
         h('p', { class: 'hint' }, done ? `${done} of ${STEPS.length} steps done` : 'The journey is a guided path through all of it.'));
     },
   };

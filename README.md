@@ -45,7 +45,7 @@ npm run levels     # search for new campaign levels
 
 Set `SITE_URL` to the full address when building to give shared links a preview picture: `SITE_URL=https://example.com npm run build`.
 
-`wrangler.jsonc` is for Cloudflare. Connect the repository under Workers & Pages with the build command `npm run build` and the deploy command `npx wrangler deploy`, and add `SITE_URL` as a build variable. Every push to `main` then goes live.
+`wrangler.jsonc` and `public/_headers` are for Cloudflare. Connect the repository under Workers & Pages with the build command `npm run build` and the deploy command `npx wrangler deploy`, and add `SITE_URL` as a build variable. Every push to `main` then goes live.
 
 ## Puzzle scoring
 
