@@ -66,6 +66,7 @@ export const JOURNEY: Chapter[] = [
     steps: [
       { id: 'curve', title: 'Flatten the curve', why: 'Keep an illness from hitting everyone at once.', task: { lesson: 'curve' } },
       { id: 'bench-epidemic', title: 'How many vaccines are enough?', why: 'Test every answer from none to nearly all.', task: { tryOut: 'bench', on: 'epidemic', preset: 'Outbreak' } },
+      { id: 'bench-fire', title: 'When does a whole forest burn?', why: 'Plant it a little thicker each time, and find where one spark takes everything.', task: { tryOut: 'bench', on: 'automata', preset: 'Dry forest' } },
       { id: 'fuse', title: 'Cut a fuse', why: 'Clear a gap with Air before the flame arrives, and everything past it is safe.', task: { tryOut: 'dish', on: 'sand', preset: 'Fuse' } },
       { id: 'collapse', title: 'Break an ecosystem', why: 'Harder than it sounds, because life adapts.', task: { lesson: 'collapse' } },
     ],

@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { BENCH, benchSpec, settings, tippingPoint, trial, type BenchMode } from '../src/sim/bench';
+import { describe, expect, it, test } from 'vitest';
+import { BENCH, benchSpec, readKnob, settings, tippingPoint, trial, writeKnob, type BenchMode } from '../src/sim/bench';
+import { AUTOMATA_PRESETS, AutomataSim } from '../src/sim/automata';
 import { BODIES } from '../src/sim/bodies';
 import { CreatureSim, defaultCreatureRules } from '../src/sim/creatures';
 import { defaultEpidemicRules } from '../src/sim/epidemic';
@@ -24,6 +25,37 @@ describe('experiment bench', () => {
     expect(tippingPoint([1, 2, 3, 4, 5], [0, 1, 2, 3, 4])).toBeNull();
     expect(tippingPoint([1, 2, 3, 4], [2, 2, 2, 2])).toBeNull();
   });
+});
+
+describe('experiments on a grid', () => {
+  const forest = AUTOMATA_PRESETS['Dry forest']!.make();
+  it('offers a share to start with, and a chance for every rule, on every preset', () => {
+    for (const [name, p] of Object.entries(AUTOMATA_PRESETS)) {
+      const rules = p.make();
+      const { knobs, measures } = benchSpec('automata', rules);
+      expect(knobs, name).toHaveLength(1 + rules.rules.length);
+      expect(measures, name).toHaveLength(rules.states.length + 1);
+      for (const k of knobs) expect(readKnob('automata', writeKnob('automata', rules, k.key, 0.4), k.key), name).toBeCloseTo(0.4, 6);
+    }
+  });
+  it('finds the edge between a small fire and a lost forest', () => {
+    const burnt = (share: number) => trial('automata', forest, 'start', share, 1).state3! / share;
+    expect(burnt(0.3)).toBeLessThan(0.15);
+    expect(burnt(0.5)).toBeGreaterThan(0.9);
+  });
+  it('sees a settled grid as still, and a restless one as busy', () => {
+    const change = (name: string, at: number) => trial('automata', AUTOMATA_PRESETS[name]!.make(), 'start', at, 1).changed!;
+    expect(change('Cave', 0.47)).toBeLessThan(0.001);
+    expect(change('Rock paper scissors', 0.6)).toBeGreaterThan(0.05);
+  });
+});
+
+test('Day and night treats its two colors alike', () => {
+  const rules = AUTOMATA_PRESETS['Day and night']!.make();
+  const [a, b] = [new AutomataSim(4, rules), new AutomataSim(4, rules)];
+  b.setCells(a.cells.map((c) => 1 - c));
+  for (let i = 0; i < 60; i++) { a.step(); b.step(); }
+  expect(b.cells).toEqual(a.cells.map((c) => 1 - c));
 });
 
 describe('drawn bodies', () => {

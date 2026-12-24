@@ -1,3 +1,4 @@
+import { AutomataSim, type AutomataRules } from './automata';
 import { ChemistrySim, type ChemistryRules } from './chemistry';
 import { CreatureSim, type CreatureRules } from './creatures';
 import { EpidemicSim, type EpidemicRules } from './epidemic';
@@ -45,10 +46,59 @@ export interface BenchSpec {
   knobs: Knob[];
   measures: Measure[];
   make(seed: number, rules: never): Bench;
+  /** For screens whose controls depend on the rules in the dish. */
+  shape?(rules: never): { knobs: Knob[]; measures: Measure[] };
+  read?(rules: never, key: string): number;
+  write?(rules: never, key: string, value: number): object;
 }
 const knob = (key: string, label: string, min: number, max: number, step: number, share = false): Knob => ({ key, label, min, max, step, share });
 
+/** The share of cells that do not start in the first state. */
+const startShare = (r: AutomataRules): number => {
+  const total = r.states.reduce((n, s) => n + s.weight, 0) || 1;
+  return 1 - r.states[0]!.weight / total;
+};
+/** Change that share, and keep the balance between the other states. */
+const startWith = (r: AutomataRules, share: number): AutomataRules => {
+  const rest = r.states.slice(1).reduce((n, s) => n + s.weight, 0);
+  return { ...r, states: r.states.map((s, i) => ({ ...s, weight: i === 0 ? 1 - share : rest ? (s.weight / rest) * share : i === 1 ? share : 0 })) };
+};
+/** A grid that also notes how much of it changed in the last step. */
+const watchedGrid = (seed: number, rules: AutomataRules): Bench => {
+  const sim = new AutomataSim(seed, rules);
+  let before = sim.cells;
+  return {
+    setRules: (r) => sim.setRules(r),
+    step: () => {
+      // The grid keeps two buffers and swaps them, so this one still holds the last step.
+      before = sim.cells;
+      sim.step();
+    },
+    stats: () => {
+      let changed = 0;
+      for (let i = 0; i < before.length; i++) if (before[i] !== sim.cells[i]) changed++;
+      return { changed: changed / before.length, ...Object.fromEntries(sim.population.map((n, i) => [`state${i}`, n / before.length])) };
+    },
+  };
+};
+
 export const BENCH = {
+  automata: {
+    steps: 500, seeds: 3, make: watchedGrid, knobs: [], measures: [],
+    shape: (r: AutomataRules) => ({
+      knobs: [
+        knob('start', r.states.length === 2 ? `Starting share of ${r.states[1]!.name}` : `Starting share not ${r.states[0]!.name}`, 0.02, 0.98, 0.01, true),
+        ...r.rules.slice(0, 12).map((_, i) => knob(`chance${i}`, `Chance of rule ${i + 1}`, 0, 1, 0.01, true)),
+      ],
+      measures: [
+        ...r.states.map((s, i) => ({ key: `state${i}`, label: `Grid that is ${s.name}`, share: true })).slice(1),
+        { key: 'state0', label: `Grid that is ${r.states[0]!.name}`, share: true },
+        { key: 'changed', label: 'Cells changing each step', share: true, digits: 1 },
+      ],
+    }),
+    read: (r: AutomataRules, key: string) => (key === 'start' ? startShare(r) : r.rules[+key.slice(6)]!.chance),
+    write: (r: AutomataRules, key: string, v: number) => (key === 'start' ? startWith(r, v) : { ...r, rules: r.rules.map((rule, i) => (i === +key.slice(6) ? { ...rule, chance: v } : rule)) }),
+  },
   particles: {
     steps: 900, seeds: 3, make: (s: number, r: ParticleRules) => new ParticleSim(s, r),
     knobs: [knob('friction', 'Friction', 0.02, 0.6, 0.01), knob('force', 'Force', 0.01, 0.3, 0.005), knob('reach', 'Reach', 20, 120, 1), knob('count', 'Particles', 50, 1200, 10)],
@@ -106,7 +156,13 @@ export const BENCH = {
   },
 } satisfies Record<string, BenchSpec>;
 export type BenchMode = keyof typeof BENCH;
-export const benchSpec = (mode: BenchMode): BenchSpec => BENCH[mode] as BenchSpec;
+export const benchSpec = (mode: BenchMode, rules?: object): BenchSpec => {
+  const spec = BENCH[mode] as BenchSpec;
+  return rules && spec.shape ? { ...spec, ...spec.shape(rules as never) } : spec;
+};
+/** What a slider is set to in these rules, and the rules with it set to something else. */
+export const readKnob = (mode: BenchMode, rules: object, key: string): number => benchSpec(mode).read?.(rules as never, key) ?? Number((rules as Record<string, unknown>)[key]);
+export const writeKnob = (mode: BenchMode, rules: object, key: string, value: number): object => benchSpec(mode).write?.(rules as never, key, value) ?? { ...rules, [key]: value };
 
 /** Evenly spaced settings from one end of the slider to the other, without repeats. */
 export function settings(k: Knob, n: number): number[] {
@@ -119,8 +175,8 @@ export function settings(k: Knob, n: number): number[] {
 
 /** One run: grow the dish at this setting, and read every measure. */
 export function trial(mode: BenchMode, rules: object, key: string, value: number, seed: number): Record<string, number> {
-  const spec = benchSpec(mode);
-  const sim = spec.make(seed, { ...rules, [key]: value } as never);
+  const spec = benchSpec(mode, rules);
+  const sim = spec.make(seed, writeKnob(mode, rules, key, value) as never);
   const sums: Record<string, number> = {};
   let reads = 0;
   const every = Math.max(1, Math.floor(spec.steps / 60));

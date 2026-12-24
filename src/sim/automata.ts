@@ -318,6 +318,73 @@ export const AUTOMATA_PRESETS: Record<string, { about: string; detail: string; m
       rules: [when(0, 1, 3, 8, 1), when(1, 2, 3, 8, 2), when(2, 0, 3, 8, 0)],
     }),
   },
+  'Dry forest': {
+    about: 'A few sparks in a dry wood. Most of it is about to go.',
+    detail: 'Nothing grows back here. A burning tree lights every tree it touches, then turns to ash. So one number decides everything: how thickly the trees stand. When they are sparse, each fire runs out of neighbors and dies. Around 40% they begin to touch all the way across, and one spark can take nearly the whole wood. Press Experiment to find that edge for yourself.',
+    make: () => ({
+      ...size,
+      neighborhood: 8,
+      states: [
+        { name: 'empty', color: '#1b1a18', weight: 0.565 },
+        { name: 'tree', color: '#3d9a5f', weight: 0.4345 },
+        { name: 'fire', color: '#ff8a3d', weight: 0.0005 },
+        { name: 'ash', color: '#6b6460', weight: 0 },
+      ],
+      rules: [when(1, 2, 1, 8, 2), { from: 2, to: 3, chance: 1 }],
+    }),
+  },
+  Cave: {
+    about: 'Every cell copies the crowd, and noise turns into caverns.',
+    detail: 'It starts as random speckle, a little under half of it rock. Floor with 5 or more rocky neighbors fills in, and rock with 3 or fewer crumbles. Lone specks vanish first, then rough edges wear smooth, until only rounded caves are left. Games use this same trick to draw maps that look natural.',
+    make: () => ({
+      ...size,
+      neighborhood: 8,
+      states: [
+        { name: 'floor', color: '#e6d6b4', weight: 0.53 },
+        { name: 'rock', color: '#4a3f3a', weight: 0.47 },
+      ],
+      rules: [when(0, 1, 5, 8, 1, 0.15), when(1, 1, 0, 3, 0, 0.15)],
+    }),
+  },
+  Maze: {
+    about: 'Corridors that lay themselves out, from two numbers.',
+    detail: 'Births work as they do in the Game of Life, with exactly 3 neighbors. The difference is that a wall survives with anything from 1 to 5 neighbors, so it hardly ever dies. Clusters grow outward as winding walls one cell thick, and keep going until they run into each other and the grid is full.',
+    make: () => ({
+      ...size,
+      neighborhood: 8,
+      states: [
+        { name: 'path', color: '#141c20', weight: 0.96 },
+        { name: 'wall', color: '#9fc6e8', weight: 0.04 },
+      ],
+      rules: [when(0, 1, 3, 3, 1), when(1, 1, 0, 0, 0), when(1, 1, 6, 8, 0)],
+    }),
+  },
+  'Day and night': {
+    about: 'Swap the two colors and the rules stay the same.',
+    detail: 'Day follows the same rules inside night as night does inside day, so neither has an advantage. Starting from an even mix, each gathers into patches. Their borders ripple and slowly straighten, small islands shrink away, and the large ones take over.',
+    make: () => ({
+      ...size,
+      neighborhood: 8,
+      states: [
+        { name: 'night', color: '#1d2b53', weight: 0.5 },
+        { name: 'day', color: '#ffd77a', weight: 0.5 },
+      ],
+      rules: [when(0, 1, 3, 3, 1), when(0, 1, 6, 8, 1), when(1, 1, 0, 2, 0), when(1, 1, 5, 5, 0)],
+    }),
+  },
+  Frost: {
+    about: 'Ice that will only grow where it has room.',
+    detail: 'There is a single rule: a bare cell freezes if exactly 1 of its neighbors is ice. With 2 or more it is too crowded and stays bare for good. So ice reaches outward from its corners and leaves gaps behind, and the gaps repeat at every size. That repetition makes it a fractal.',
+    make: () => ({
+      ...size,
+      neighborhood: 8,
+      states: [
+        { name: 'bare', color: '#10202e', weight: 0.9997 },
+        { name: 'ice', color: '#cfeaf7', weight: 0.0003 },
+      ],
+      rules: [when(0, 1, 1, 1, 1)],
+    }),
+  },
 };
 
 /** Random rules over the current states. Every state gets a way in and a way out. */

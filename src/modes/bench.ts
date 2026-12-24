@@ -1,4 +1,4 @@
-import { BENCH, benchSpec, settings, tippingPoint, type BenchMode, type Knob, type Measure } from '../sim/bench';
+import { BENCH, benchSpec, readKnob, settings, tippingPoint, writeKnob, type BenchMode, type Knob, type Measure } from '../sim/bench';
 import type { Specimen } from '../store/codec';
 import { button, dialog, field, select } from '../ui/controls';
 import { fill, h, plural } from '../ui/dom';
@@ -42,8 +42,8 @@ export class ExperimentBench {
   open(s: Specimen): void {
     if (!hasBench(s.mode)) return;
     const mode = s.mode;
-    const spec = benchSpec(mode);
-    const rules = structuredClone(s.rules) as unknown as Record<string, unknown>;
+    const rules = structuredClone(s.rules) as object;
+    const spec = benchSpec(mode, rules);
     let knob = spec.knobs[0]!;
     let measure = spec.measures[0]!;
     let xs: number[] = [];
@@ -60,7 +60,8 @@ export class ExperimentBench {
     const openBtn = button({ icon: 'flask', label: 'Open this setting', onClick: () => {
       if (chosen === null) return;
       this.box.close();
-      this.o.open({ ...s, name: `${knob.label} ${showX(knob, xs[chosen]!)}`.slice(0, 60), rules: { ...rules, [knob.key]: xs[chosen]! } } as unknown as Specimen);
+      // Every run scatters its own start, so a pattern drawn by hand does not carry over.
+      this.o.open({ ...s, cells: undefined, name: `${knob.label} ${showX(knob, xs[chosen]!)}`.slice(0, 60), rules: writeKnob(mode, rules, knob.key, xs[chosen]!) } as unknown as Specimen);
     } });
     const go = button({ icon: 'play', label: 'Run the experiment', kind: 'primary', onClick: () => start() });
     const pickKnob = select({ label: 'Change', options: spec.knobs.map((k) => ({ value: k.key, label: k.label })), value: knob.key, onChange: (v) => { knob = spec.knobs.find((k) => k.key === v)!; clear(); } });
@@ -140,7 +141,7 @@ export class ExperimentBench {
         chart.append(svg('text', { x: px(v), y: H - B + 18, 'text-anchor': t === 0 ? 'start' : t === 1 ? 'end' : 'middle' }, showX(knob, +v.toFixed(3))));
       }
       chart.append(svg('text', { class: 'axis', x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle' }, knob.label));
-      const now = Number(rules[knob.key]);
+      const now = readKnob(mode, rules, knob.key);
       if (now >= knob.min && now <= knob.max) chart.append(svg('line', { class: 'now', x1: px(now), x2: px(now), y1: T, y2: H - B }), svg('text', { x: Math.min(W - R - 60, Math.max(L + 4, px(now) + 5)), y: T + 8 }, 'Your dish'));
       for (const r of results) chart.append(svg('circle', { class: 'run', cx: px(xs[r.at]!), cy: py(r.values[measure.key]!), r: 3 }));
       const known = ys.flatMap((y, i) => (Number.isFinite(y) ? [`${px(xs[i]!)},${py(y)}`] : []));

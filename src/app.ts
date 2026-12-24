@@ -231,6 +231,12 @@ export class App implements Services {
     this.copy(embedCode(`${location.origin}${location.pathname}`, linkFor(s).hash, s.name, width, height), 'Embed code copied. Paste it into the HTML of any page.');
   }
 
+  /** Past the top bar, to the dish or to the first thing on the page. */
+  private skip(): void {
+    const page = [...document.querySelectorAll<HTMLElement>('.stage canvas[tabindex], .overview button')].find((e) => e.checkVisibility());
+    page?.focus();
+  }
+
   private layout(): HTMLElement {
     const soundBtn = button({ icon: 'soundOff', label: 'Turn sound on', iconOnly: true, kind: 'quiet', onClick: async () => {
       const on = await sound.toggle();
@@ -262,6 +268,7 @@ export class App implements Services {
       'div',
       { class: 'shell' },
       h('header', { class: 'topbar' },
+        h('button', { type: 'button', class: 'btn skip', onclick: () => this.skip() }, 'Skip to content'),
         h('button', { type: 'button', class: 'brand', title: 'Overview (O)', onclick: () => this.showPage('overview') }, h('img', { src: `${import.meta.env.BASE_URL}favicon.svg`, alt: '', width: 24, height: 24 }), 'Small Rules'),
         this.nav.el,
         h('div', { class: 'topbar-end' },
@@ -764,7 +771,7 @@ export class App implements Services {
   private experiment(): void {
     const s = this.mode.specimen();
     if (s && hasBench(s.mode)) this.bench.open(s);
-    else toast(`Experiments need sliders, and ${NAMES[this.mode.id]} has none. Try Flocks or Epidemic.`);
+    else toast('Experiments run on the simulations, not the puzzles. Try Flocks or Epidemic.');
   }
 
   /** The math and the code behind the current screen. Loaded on first use. */

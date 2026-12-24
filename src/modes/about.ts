@@ -32,7 +32,7 @@ export const ABOUT: Record<ModeId, About> = {
   automata: {
     what: 'A grid of cells, like graph paper. Each cell is in one of a few states, and each step it looks at its neighbors to decide what to become. This is the family that includes Conway’s Game of Life.',
     see: 'Each color is a state, listed under States. The Rules read as sentences, and you can click any word in one to change it.',
-    tries: [{ text: 'Meet the most famous one', preset: 'Game of Life' }, { text: 'Switch Tool to Inspect and click a cell to learn why it will change' }, { text: 'Paint in the dish while it runs' }],
+    tries: [{ text: 'Meet the most famous one', preset: 'Game of Life' }, { text: 'Drop a few sparks in a dry forest', preset: 'Dry forest' }, { text: 'Switch Tool to Inspect and click a cell to learn why it will change' }, { text: 'Paint in the dish while it runs' }],
   },
   sand: {
     what: 'A tray of tiny grains you can pour, grow, melt, and burn. Every grain follows a rule or two about the cells it touches. Rivers, dunes, and wildfires come from thousands of them at once.',
