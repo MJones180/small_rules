@@ -672,8 +672,9 @@ button.brand { border: 0; background: none; padding: 0; }
   .menu section { width: auto; }
   .menu-about { min-height: 0; }
 }
-.dialog footer.backup { align-items: center; margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--line); }
-.backup .hint { flex: 1; max-width: 56ch; }
+.backup, .dialog footer.backup { display: flex; flex-flow: row wrap; align-items: center; justify-content: space-between; gap: 14px 32px; margin-top: 28px; }
+.dialog footer.backup { padding-top: 18px; border-top: 1px solid var(--line); }
+.backup .hint { flex: 1 1 280px; max-width: 56ch; line-height: 1.5; text-wrap: pretty; }
 .backup .btn { white-space: nowrap; }
 
 /* Experiment bench */
@@ -757,7 +758,6 @@ button.brand { border: 0; background: none; padding: 0; }
 .step-words strong { display: block; font-weight: 600; }
 .step-words small { color: var(--ink-2); font-size: 13.5px; }
 .steps em { flex: none; font-style: normal; font-size: 13px; color: var(--ink-3); }
-.journey .backup { margin-top: 28px; }
 @media (max-width: 860px) {
   .journey-top, .chapters > li { grid-template-columns: minmax(0, 1fr); }
   .tally { flex-wrap: wrap; gap: 18px 28px; }
