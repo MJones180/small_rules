@@ -16,8 +16,8 @@ interface Solved {
 }
 const NEW = /^(gentle|tricky|fiendish)-([1-9]\d{0,4})$/;
 
-/** What the Rulebook and Recipe screens have in common: levels, endless puzzles, checks, hints, and the solved box. */
-export abstract class DetectiveMode<P extends { seed: number }> implements Mode {
+/** What the Rulebook, Recipe, and Lamplighter screens have in common: levels, endless puzzles, checks, hints, and the solved box. */
+export abstract class DetectiveMode<P extends object> implements Mode {
   abstract readonly id: Exclude<PuzzleKind, 'puzzle'>;
   abstract readonly rate: number;
   abstract readonly dishes: Dish[];
@@ -66,6 +66,15 @@ export abstract class DetectiveMode<P extends { seed: number }> implements Mode 
   protected abstract praise(): string;
   protected abstract size(): string;
 
+  /** A puzzle that lives in its own key, such as one a friend drew. */
+  protected custom(_key: string): (P & { title: string; note: string }) | null {
+    return null;
+  }
+  /** Called once a custom puzzle is solved. Returns buttons for the solved box. */
+  protected customWon(): (HTMLElement | false)[] {
+    return [];
+  }
+
   valid(key: string): boolean {
     const n = /^level-(\d{1,2})$/.exec(key);
     return n ? Number(n[1]) >= 1 && Number(n[1]) <= this.levels.length : NEW.test(key) || isPastDate(key);
@@ -90,7 +99,7 @@ export abstract class DetectiveMode<P extends { seed: number }> implements Mode 
     this.paint();
     try {
       const day = isPastDate(key) ? dailyDraft(this.id, key) : null;
-      const p = m ? await this.draft(m[1] as Difficulty, Number(m[2])) : day ? await this.draft(day.difficulty, day.seed) : this.levels[this.n - 1]!;
+      const p = m ? await this.draft(m[1] as Difficulty, Number(m[2])) : day ? await this.draft(day.difficulty, day.seed)  : this.custom(key) ?? this.levels[this.n - 1]!;
       if (this.key !== key) return;
       this.puzzle = p;
     } catch {
@@ -124,7 +133,7 @@ export abstract class DetectiveMode<P extends { seed: number }> implements Mode 
       this.app.chime(verdict.won ? 'win' : 'tick');
       if (verdict.won) {
         const old = this.records[key];
-        if (!old || this.hints < old.hints || (this.hints === old.hints && this.checks < old.checks)) this.records[key] = { checks: this.checks, hints: this.hints };
+        if (!this.custom(key) && (!old || this.hints < old.hints || (this.hints === old.hints && this.checks < old.checks))) this.records[key] = { checks: this.checks, hints: this.hints };
         storage.set(this.id, this.records);
         this.kinds.sync();
         this.celebrate();
@@ -137,14 +146,15 @@ export abstract class DetectiveMode<P extends { seed: number }> implements Mode 
     const s = this.specimen();
     fill(this.result, h('div', { class: 'win' }, h('strong', null, 'Solved'), h('p', null, `${plural(this.checks, 'check')}, ${plural(this.hints, 'hint')}. ${this.praise()}`),
       h('div', { class: 'row' },
+        this.custom(this.key) && this.customWon(),
         next && button({ icon: 'right', label: 'Next puzzle', kind: 'primary', onClick: () => void this.load(`level-${this.n + 1}`) }),
         NEW.test(this.key) && button({ icon: 'dice', label: 'Another one', kind: 'primary', onClick: () => void this.load(`${this.key.split('-')[0]}-${freshSeed()}`) }),
         button({ icon: 'link', label: 'Copy result', onClick: () => this.app.copy(this.resultText(), 'Result copied') }),
         s && button({ icon: 'flask', label: 'Open in lab', onClick: () => this.app.open(s) }))));
   }
   private resultText(): string {
-    const name = this.id === 'rulebook' ? 'Rulebook' : 'Recipe';
-    return `Petri ${name} ${this.n ? `level ${this.n}` : isPastDate(this.key) ? this.key : 'endless puzzle'}\n${this.squares} ${plural(this.checks, 'check')}, ${plural(this.hints, 'hint')}\n${location.origin}${location.pathname}#${this.link()}`;
+    const name = { rulebook: 'Rulebook', recipe: 'Recipe', lamps: 'Lamplighter' }[this.id];
+    return `Small Rules: ${name} ${this.n ? `level ${this.n}` : isPastDate(this.key) ? this.key : this.custom(this.key) ? 'made by a player' : 'endless puzzle'}\n${this.squares} ${plural(this.checks, 'check')}, ${plural(this.hints, 'hint')}\n${location.origin}${location.pathname}#${this.link()}`;
   }
   protected paint(): void {
     const day = today();
@@ -159,7 +169,7 @@ export abstract class DetectiveMode<P extends { seed: number }> implements Mode 
   }
 
   caption(): Caption {
-    const l = this.levels[this.n - 1];
+    const l = this.levels[this.n - 1] ?? this.custom(this.key);
     if (isPastDate(this.key)) return { title: 'Daily puzzle', note: this.puzzle ? `${longDate(this.key)}. ${dailyDraft(this.id, this.key).difficulty === 'fiendish' ? 'Weekends are harder.' : 'Everyone gets the same one.'}` : 'Making today’s puzzle…', meta: this.puzzle ? `${this.size()} · step ${fmt(this.steps())}` : '' };
     const d = this.key.split('-')[0] ?? '';
     return { title: l ? l.title : 'Endless puzzle', note: l ? l.note : this.puzzle ? `${d.charAt(0).toUpperCase()}${d.slice(1)}. Made from scratch.` : 'Making a puzzle…', meta: this.puzzle ? `${this.size()} · step ${fmt(this.steps())}` : '' };

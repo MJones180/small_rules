@@ -2,7 +2,7 @@ import { gallery, storage } from './storage';
 
 /** Everything worth keeping. Caches and the last open screen are left out. */
 const SETTINGS = ['looks', 'theme', 'captions', 'hints', 'aboutClosed', 'lineage'] as const;
-const RECORDS = ['puzzles', 'rulebook', 'recipe'] as const;
+const RECORDS = ['puzzles', 'rulebook', 'recipe', 'lamps'] as const;
 const LISTS = ['lessons', 'journey'] as const;
 type Dict = Record<string, unknown>;
 const dict = (v: unknown): Dict => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Dict) : {});

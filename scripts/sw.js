@@ -1,5 +1,5 @@
 // The build fills in the version and the file list. See vite.config.ts.
-const CACHE = 'petri-__VERSION__';
+const CACHE = 'small-rules-__VERSION__';
 const FILES = [/* files */];
 
 addEventListener('install', (e) => {
@@ -7,7 +7,7 @@ addEventListener('install', (e) => {
 });
 // A new version takes over once every tab of the old one is closed, and then clears up after it.
 addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((all) => Promise.all(all.filter((k) => k.startsWith('petri-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => clients.claim()));
+  e.waitUntil(caches.keys().then((all) => Promise.all(all.filter((k) => k.startsWith('small-rules-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => clients.claim()));
 });
 addEventListener('fetch', (e) => {
   const { request } = e;

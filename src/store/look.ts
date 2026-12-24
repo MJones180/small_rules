@@ -72,7 +72,7 @@ export interface EpidemicLook {
   background: string;
   size: number;
 }
-/** Shared by every game. */
+/** Shared by Rulebook and Lamplighter. Named for the games it was first made for, since saved settings use that name. */
 export interface GamesLook {
   you: string;
   others: string;

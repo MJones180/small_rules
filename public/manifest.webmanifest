@@ -1,6 +1,6 @@
 {
-  "name": "Petri",
-  "short_name": "Petri",
+  "name": "Small Rules",
+  "short_name": "Small Rules",
   "description": "Small worlds where simple rules create surprising behavior.",
   "start_url": "./",
   "scope": "./",

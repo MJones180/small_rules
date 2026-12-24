@@ -1,13 +1,12 @@
+import type { PuzzleKind } from './mode';
 import type { LabMode } from '../store/codec';
 
-/** What a step asks for. The first three are ticked by winning. The last is ticked by having a go. */
+/** What a step asks for. The first three are ticked by solving. The last is ticked by having a go. */
 export type StepTask =
   | { lesson: string }
-  /** A link to a puzzle level or a game level, which is also where its record is kept. */
-  | { puzzle: 'puzzle' | 'rulebook' | 'recipe'; level: number }
-  | { game: string }
+  | { puzzle: PuzzleKind; level: number }
   | { daily: true }
-  | { tryOut: 'universe' | 'body' | 'level' | 'bench'; on?: LabMode; preset?: string };
+  | { tryOut: 'dish' | 'universe' | 'body' | 'level' | 'bench'; on?: LabMode; preset?: string };
 export interface JourneyStep {
   id: string;
   title: string;
@@ -33,7 +32,7 @@ export const JOURNEY: Chapter[] = [
     title: 'Moving as one', idea: 'A flock has no leader. Each bird copies its nearest neighbors, and the crowd turns together.',
     steps: [
       { id: 'flock', title: 'Turn a swarm into a flock', why: 'Find the rule that makes them agree.', task: { lesson: 'flock' } },
-      { id: 'herd', title: 'Herd some sheep', why: 'The same rules, but now you are the hawk.', task: { game: 'herd-1' } },
+      { id: 'hawk', title: 'Send in a hawk', why: 'Watch fear cross the flock faster than any bird can fly.', task: { tryOut: 'dish', on: 'flock', preset: 'Hawk' } },
       { id: 'bench-flock', title: 'Find where a flock falls apart', why: 'Run dozens of flocks at once and read the answer off a graph.', task: { tryOut: 'bench', on: 'flock', preset: 'Starlings' } },
     ],
   },
@@ -42,7 +41,7 @@ export const JOURNEY: Chapter[] = [
     steps: [
       { id: 'explode', title: 'Set Life off', why: 'Change one rule of the most famous grid there is.', task: { lesson: 'explode' } },
       { id: 'rulebook', title: 'Read a rulebook', why: 'Step a grid by hand and fill in the rule that is missing.', task: { puzzle: 'rulebook', level: 1 } },
-      { id: 'lamps', title: 'Light the lamps', why: 'Place a few cells and let the rules carry them.', task: { game: 'lamps-1' } },
+      { id: 'lamps', title: 'Light the lamps', why: 'Place a few cells and predict where the rules will carry them.', task: { puzzle: 'lamps', level: 1 } },
       { id: 'garden', title: 'Make the desert bloom', why: 'Grids can hold water, sand, and plants too.', task: { lesson: 'garden' } },
     ],
   },
@@ -59,7 +58,7 @@ export const JOURNEY: Chapter[] = [
     steps: [
       { id: 'curve', title: 'Flatten the curve', why: 'Keep an illness from hitting everyone at once.', task: { lesson: 'curve' } },
       { id: 'bench-epidemic', title: 'How many vaccines are enough?', why: 'Test every answer from none to nearly all.', task: { tryOut: 'bench', on: 'epidemic', preset: 'Outbreak' } },
-      { id: 'fire', title: 'Stop a fire', why: 'A gap in the right place protects everything behind it.', task: { game: 'fire-1' } },
+      { id: 'fuse', title: 'Cut a fuse', why: 'Clear a gap with Air before the flame arrives, and everything past it is safe.', task: { tryOut: 'dish', on: 'sand', preset: 'Fuse' } },
       { id: 'collapse', title: 'Break an ecosystem', why: 'Harder than it sounds, because life adapts.', task: { lesson: 'collapse' } },
     ],
   },
@@ -68,7 +67,6 @@ export const JOURNEY: Chapter[] = [
     steps: [
       { id: 'mutation', title: 'Where new ideas come from', why: 'See why evolution stalls when copies are perfect.', task: { lesson: 'mutation' } },
       { id: 'pocket', title: 'Escape the pocket', why: 'Evolution chases the score you give it, even into a dead end.', task: { lesson: 'pocket' } },
-      { id: 'race', title: 'Bet on a runner', why: 'Judge evolved bodies by their first few strides.', task: { game: 'race-1' } },
       { id: 'body', title: 'Draw your own creature', why: 'Give it a body, and let evolution teach it to walk.', task: { tryOut: 'body', on: 'creatures', preset: 'First steps' } },
     ],
   },
@@ -76,8 +74,8 @@ export const JOURNEY: Chapter[] = [
     title: 'Make your own', idea: 'You know the pieces now. Put them together.',
     steps: [
       { id: 'universe', title: 'Breed a universe', why: 'Evolve the rules of attraction themselves until they do something you like.', task: { tryOut: 'universe', on: 'particles', preset: 'Chase' } },
-      { id: 'level', title: 'Make a level', why: 'Draw a game level, beat it, and send it to a friend.', task: { tryOut: 'level' } },
-      { id: 'daily', title: 'Solve a puzzle of the day', why: 'Three new ones appear every day.', task: { daily: true } },
+      { id: 'level', title: 'Make a puzzle', why: 'Draw a Lamplighter level, solve it, and send it to a friend.', task: { tryOut: 'level' } },
+      { id: 'daily', title: 'Solve a puzzle of the day', why: 'Four new ones appear every day.', task: { daily: true } },
     ],
   },
 ];

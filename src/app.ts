@@ -12,14 +12,14 @@ import { createLenia } from './modes/lenia';
 import type { App as Services, Mode, ModeId, Twin } from './modes/mode';
 import { isPuzzleKind, freshSeed, type PuzzleKind } from './modes/mode';
 import { ParticleMode } from './modes/particles';
-import { GamesMode, isGameKey } from './modes/games';
+import { LampMode } from './modes/lamps';
 import { isPuzzleKey, PuzzleMode } from './modes/puzzle';
 import { RecipeMode } from './modes/recipe';
 import { RulebookMode } from './modes/rulebook';
 import { decodePuzzle, decodeSpecimen, linkFor, type Specimen } from './store/codec';
 import { STEPS, type JourneyStep } from './modes/journey';
 import { LESSONS } from './modes/lessons';
-import { doneSteps, markTried, today } from './store/progress';
+import { doneSteps, keepOldWins, markTried, today } from './store/progress';
 import { gallery, storage } from './store/storage';
 import { AboutCard } from './ui/about';
 import { JourneyPage } from './ui/journey';
@@ -47,7 +47,7 @@ const THEMES = ['auto', 'light', 'dark'] as const;
 
 const SHORTCUTS: [string, string][] = [
   ['Space', 'Play or pause'], ['.', 'Single step'], ['[ and ]', 'Slower, faster'], ['R', 'Restart with the same seed'], ['N', 'New seed'], ['X', 'Randomize rules'],
-  ['Z', 'Undo rule change'], ['S', 'Save to gallery'], ['L', 'Copy share link'], ['G', 'Open gallery'], ['T', 'Lessons'], ['H', 'How it works'], ['O', 'Overview of every screen'], ['J', 'Journey'], ['1 to 0, -', 'Switch simulation, in menu order'], ['P', 'Puzzles'], ['=', 'Games'], ['F', 'Ambient mode'], ['C', 'Compare with a copy'], ['V', 'Record a clip'], ['E', 'Experiment'], ['Arrows, Enter', 'Move and press inside a focused dish'],
+  ['Z', 'Undo rule change'], ['S', 'Save to gallery'], ['L', 'Copy share link'], ['G', 'Open gallery'], ['T', 'Lessons'], ['H', 'How it works'], ['O', 'Overview of every screen'], ['J', 'Journey'], ['1 to 0, -', 'Switch simulation, in menu order'], ['P', 'Puzzles'], ['F', 'Ambient mode'], ['C', 'Compare with a copy'], ['V', 'Record a clip'], ['E', 'Experiment'], ['Arrows, Enter', 'Move and press inside a focused dish'],
 ];
 
 const UNDER_THE_DISH: [IconName, string, string][] = [
@@ -126,10 +126,6 @@ export class App implements Services {
   private nav = new Nav({
     page: (p) => this.showPage(p),
     go: (id) => this.switchTo(id),
-    game: (name) => {
-      this.switchTo('games');
-      this.mode.pickPreset!(name);
-    },
     daily: (kind) => this.playDaily(kind),
   });
   /** The dashboard is up, and the dishes behind it are standing still. */
@@ -141,6 +137,7 @@ export class App implements Services {
   private helpBox = this.createHelp();
 
   constructor(root: HTMLElement) {
+    keepOldWins();
     this.applyTheme();
     this.listenForNames();
     root.append(this.layout());
@@ -210,7 +207,7 @@ export class App implements Services {
       'div',
       { class: 'shell' },
       h('header', { class: 'topbar' },
-        h('button', { type: 'button', class: 'brand', title: 'Overview (O)', onclick: () => this.showPage('overview') }, h('img', { src: `${import.meta.env.BASE_URL}favicon.svg`, alt: '', width: 24, height: 24 }), 'Petri'),
+        h('button', { type: 'button', class: 'brand', title: 'Overview (O)', onclick: () => this.showPage('overview') }, h('img', { src: `${import.meta.env.BASE_URL}favicon.svg`, alt: '', width: 24, height: 24 }), 'Small Rules'),
         this.nav.el,
         h('div', { class: 'topbar-end' },
           button({ icon: 'sigma', label: 'How it works', kind: 'quiet', key: 'H', onClick: () => void this.explain() }),
@@ -246,7 +243,7 @@ export class App implements Services {
   private getMode(id: ModeId): Mode {
     let m = this.modes.get(id);
     if (!m) {
-      m = { particles: () => new ParticleMode(this), automata: () => new AutomataMode(this), chemistry: () => createChemistry(this), lenia: () => createLenia(this), slime: () => createSlime(this), creatures: () => new CreatureMode(this), flock: () => new FlockMode(this), epidemic: () => new EpidemicMode(this), sand: () => new SandMode(this), evolution: () => new EvolutionMode(this), genetics: () => new GeneticsMode(this), puzzle: () => new PuzzleMode(this), games: () => new GamesMode(this), rulebook: () => new RulebookMode(this), recipe: () => new RecipeMode(this) }[id]();
+      m = { particles: () => new ParticleMode(this), automata: () => new AutomataMode(this), chemistry: () => createChemistry(this), lenia: () => createLenia(this), slime: () => createSlime(this), creatures: () => new CreatureMode(this), flock: () => new FlockMode(this), epidemic: () => new EpidemicMode(this), sand: () => new SandMode(this), evolution: () => new EvolutionMode(this), genetics: () => new GeneticsMode(this), puzzle: () => new PuzzleMode(this), rulebook: () => new RulebookMode(this), recipe: () => new RecipeMode(this), lamps: () => new LampMode(this) }[id]();
       this.modes.set(id, m);
     }
     return m;
@@ -267,7 +264,7 @@ export class App implements Services {
 
   private playDaily(kind: PuzzleKind): void {
     this.switchTo(kind, false);
-    void (this.mode as PuzzleMode | RulebookMode | RecipeMode).load(today());
+    void (this.mode as PuzzleMode | RulebookMode | RecipeMode | LampMode).load(today());
   }
 
   /** Go to a step of the journey and set it up. */
@@ -277,15 +274,15 @@ export class App implements Services {
     this.guide.end();
     if ('lesson' in task) this.guide.begin(LESSONS.find((l) => l.id === task.lesson)!);
     else if ('puzzle' in task) this.openLink(task.puzzle === 'puzzle' ? `p=level-${task.level}` : `p=${task.puzzle}-level-${task.level}`);
-    else if ('game' in task) this.openLink(`g=${task.game}`);
     else if ('daily' in task) this.playDaily('rulebook');
     else {
-      this.switchTo(task.on ?? 'games');
+      this.switchTo(task.on ?? 'lamps');
       if (task.preset) this.mode.pickPreset!(task.preset);
       if (task.tryOut === 'bench') this.experiment();
       else if (task.tryOut === 'universe') (this.mode as ParticleMode).breedUniverse();
       else if (task.tryOut === 'body') (this.mode as CreatureMode).drawBody();
-      else (this.mode as GamesMode).make();
+      else if (task.tryOut === 'level') (this.mode as LampMode).make();
+      else this.setPlaying(true);
       markTried(s.id);
       // Whatever just opened covers the page, so the way onward waits until it closes.
       document.querySelector('dialog[open]')?.addEventListener('close', () => this.stepDone(), { once: true });
@@ -316,8 +313,7 @@ export class App implements Services {
       this.timeline.clear();
       if (next.startsPaused || before?.startsPaused) this.setPlaying(!next.startsPaused);
     }
-    document.body.classList.toggle('in-game', !!next.game);
-    document.body.classList.toggle('in-detective', id === 'rulebook' || id === 'recipe');
+    document.body.classList.toggle('in-detective', isPuzzleKind(id) && id !== 'puzzle');
     storage.set('mode', id);
     this.endCompare();
     this.stage.replaceChildren(this.mode.stage);
@@ -347,9 +343,9 @@ export class App implements Services {
         this.open(s);
         return true;
       }
-    } else if (/^p=(rulebook|recipe)-/.test(hash)) {
-      const [, kind, key] = /^p=(rulebook|recipe)-(.*)$/.exec(hash) as unknown as [string, 'rulebook' | 'recipe', string];
-      const mode = this.getMode(kind) as RulebookMode | RecipeMode;
+    } else if (/^p=(rulebook|recipe|lamps)-/.test(hash)) {
+      const [, kind, key] = /^p=(rulebook|recipe|lamps)-(.*)$/.exec(hash) as unknown as [string, Exclude<PuzzleKind, 'puzzle'>, string];
+      const mode = this.getMode(kind) as RulebookMode | RecipeMode | LampMode;
       if (mode.valid(key)) {
         this.switchTo(kind, false);
         void mode.load(key);
@@ -360,10 +356,12 @@ export class App implements Services {
       void (this.mode as PuzzleMode).load(hash.slice(2));
       return true;
     }
-    else if (hash.startsWith('g=') && isGameKey(hash.slice(2))) {
-      this.switchTo('games');
-      (this.mode as GamesMode).open(hash.slice(2));
-      return true;
+    else if (hash.startsWith('g=')) {
+      // Links from when there were games. Lamplighter is a puzzle now, and the others are gone.
+      if (/^g=lamps-\d/.test(hash)) return this.openLink(hash.replace('g=lamps-', 'p=lamps-level-'));
+      if (hash.startsWith('g=made-')) return this.openLink(hash.replace('g=made-', 'p=lamps-made-'));
+      toast('That game is no longer here. The puzzles are where the challenge is now.');
+      return false;
     }
     else if (hash.startsWith('c=') && decodePuzzle(hash.slice(2))) {
       this.switchTo('puzzle', false);
@@ -500,7 +498,7 @@ export class App implements Services {
     try {
       const { blob, type } = await recordClip(() => (this.mode === mode && this.twin === twin ? shown : []), (left) => (this.clipBtn.title = `Recording, ${Math.ceil(left)} s left`));
       const url = URL.createObjectURL(blob);
-      const name = `${mode.caption().title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'petri'}.${type.includes('mp4') ? 'mp4' : 'webm'}`;
+      const name = `${mode.caption().title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'small-rules'}.${type.includes('mp4') ? 'mp4' : 'webm'}`;
       h('a', { href: url, download: name }).click();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
       toast(`Saved ${name} to your downloads. It loops without a jump.`);
@@ -528,7 +526,7 @@ export class App implements Services {
     if (this.title.textContent !== c.title) this.title.textContent = c.title;
     // Presets have fixed names. Anything else is the player's to name.
     this.title.hidden = !!c.rename;
-    if (!this.onOverview) this.nav.mark(this.mode.id, this.mode.id === 'games' ? (this.mode as GamesMode).gameId : undefined);
+    if (!this.onOverview) this.nav.mark(this.mode.id);
     this.nameInput.hidden = this.pen.hidden = !c.rename;
     if (document.activeElement !== this.nameInput && this.nameInput.value !== c.title) {
       this.nameInput.value = c.title;
@@ -542,7 +540,7 @@ export class App implements Services {
       if (!enabled && document.activeElement === btn) btn.blur();
       btn.disabled = !enabled;
     }
-    this.saveBtn.title = savable ? 'Save to gallery (S)' : this.mode.id === 'rulebook' ? 'Rulebooks cannot be saved. Use Share to keep a link.' : 'Solve the puzzle to save what it hides';
+    this.saveBtn.title = savable ? 'Save to gallery (S)' : this.mode.id === 'rulebook' || this.mode.id === 'lamps' ? 'This kind of puzzle cannot be saved. Use Share to keep a link.' : 'Solve the puzzle to save what it hides';
   }
 
   private listenForNames(): void {
@@ -689,14 +687,14 @@ export class App implements Services {
       '.': () => this.stepOnce(), '[': () => by(-1), ']': () => by(1), r: () => this.mode.reset(), n: () => this.mode.reset(freshSeed()), x: () => this.mode.randomize(),
       z: () => this.mode.undo(), s: () => this.saveCurrent(), l: () => this.share(), g: () => this.openGallery(), h: () => void this.explain(), '?': () => this.helpBox.open(),
       t: () => this.guide.open(), f: () => this.toggleAmbient(), c: () => this.toggleCompare(), v: () => void this.recordClip(), e: () => this.experiment(),
-      ...Object.fromEntries(SIMS.map((id, i) => [SIM_KEYS[i]!, () => this.switchTo(id)])), p: () => this.switchTo('puzzle'), '=': () => this.switchTo('games'),
+      ...Object.fromEntries(SIMS.map((id, i) => [SIM_KEYS[i]!, () => this.switchTo(id)])), p: () => this.switchTo('puzzle'),
     };
     action.o = () => this.showPage('overview');
     action.j = () => this.showPage('journey');
     const key = e.key.toLowerCase();
     const run = action[key];
     // With no dish on show, only the keys that lead somewhere work.
-    if (!run || (this.onOverview && !`${SIM_KEYS}=pghtoj?`.includes(key))) return;
+    if (!run || (this.onOverview && !`${SIM_KEYS}pghtoj?`.includes(key))) return;
     e.preventDefault();
     run();
   }
@@ -705,7 +703,6 @@ export class App implements Services {
 
   /** One step of everything on show. */
   private advance(): void {
-    if (this.mode.game) return this.mode.step();
     this.timeline.observe();
     // A restart or a jump leaves the copy behind, and then there is nothing left to compare.
     if (this.twin && this.twin.t.steps() !== this.mode.steps()) this.endCompare();
@@ -730,7 +727,7 @@ export class App implements Services {
       return;
     }
     if (this.playing) {
-      this.owed += dt * this.mode.rate * (this.mode.game ? 1 : this.speed);
+      this.owed += dt * this.mode.rate * this.speed;
       const start = performance.now();
       while (this.owed >= 1) {
         this.advance();

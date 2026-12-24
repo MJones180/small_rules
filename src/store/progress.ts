@@ -9,7 +9,8 @@ export const isPastDate = (key: string): boolean => /^20\d\d-\d\d-\d\d$/.test(ke
 export const longDate = (key: string): string => new Date(`${key}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 
 /** Where each kind of puzzle keeps what has been solved. */
-export const PUZZLE_STORE: Record<PuzzleKind, string> = { puzzle: 'puzzles', rulebook: 'rulebook', recipe: 'recipe' };
+const KINDS: PuzzleKind[] = ['puzzle', 'rulebook', 'recipe', 'lamps'];
+export const PUZZLE_STORE: Record<PuzzleKind, string> = { puzzle: 'puzzles', rulebook: 'rulebook', recipe: 'recipe', lamps: 'lamps' };
 export function solvedKeys(kind: PuzzleKind): string[] {
   const saved = storage.get(PUZZLE_STORE[kind]);
   return saved && typeof saved === 'object' ? Object.keys(saved) : [];
@@ -25,29 +26,31 @@ export function streakOf(days: ReadonlySet<string>, now: Date): number {
   for (; days.has(dateKey(d)); d.setDate(d.getDate() - 1)) n++;
   return n;
 }
-export const streak = (): number => streakOf(new Set((['puzzle', 'rulebook', 'recipe'] as const).flatMap(solvedKeys).filter((k) => /^20\d\d-/.test(k))), new Date());
+export const streak = (): number => streakOf(new Set(KINDS.flatMap(solvedKeys).filter((k) => /^20\d\d-/.test(k))), new Date());
 
 const listOf = (key: string): string[] => {
   const v = storage.get(key);
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
 };
 export const lessonsDone = (): string[] => listOf('lessons');
-/** Best stars for each game level, keyed like `herd-1`. */
-export function starsWon(): Record<string, number> {
-  const best = (storage.get('games') as { best?: unknown } | null)?.best;
-  return Object.fromEntries(Object.entries(best && typeof best === 'object' ? best : {}).filter((e): e is [string, number] => [1, 2, 3].includes(e[1] as number)));
+/** Lamplighter used to be a game with stars. Levels won back then still count, and restoring an old backup brings them along. */
+export function keepOldWins(): void {
+  const best = (storage.get('games') as { best?: Record<string, unknown> } | null)?.best;
+  if (!best || typeof best !== 'object') return;
+  const now = (storage.get('lamps') ?? {}) as Record<string, unknown>;
+  const old = Object.entries(best).flatMap(([k, stars]) => (/^lamps-[1-7]$/.test(k) && !now[k.replace('lamps', 'level')] ? [[k.replace('lamps', 'level'), { checks: 1, hints: stars === 1 ? 1 : 0 }]] : []));
+  if (old.length) storage.set('lamps', { ...now, ...Object.fromEntries(old) });
 }
 /** Remember that a step with nothing to win has been tried. */
 export const markTried = (id: string): void => void storage.set('journey', [...new Set([...listOf('journey'), id])]);
 
 /** A test for whether a step is done, read once from everything saved. It counts wins from before the journey was started. */
 export function doneSteps(): (s: JourneyStep) => boolean {
-  const [lessons, stars, tried] = [new Set(lessonsDone()), starsWon(), new Set(listOf('journey'))];
-  const daily = (['puzzle', 'rulebook', 'recipe'] as const).some((k) => solvedKeys(k).some((d) => /^20\d\d-/.test(d)));
+  const [lessons, tried] = [new Set(lessonsDone()), new Set(listOf('journey'))];
+  const daily = KINDS.some((k) => solvedKeys(k).some((d) => /^20\d\d-/.test(d)));
   return ({ id, task }) => {
     if ('lesson' in task) return lessons.has(task.lesson);
     if ('puzzle' in task) return solvedKeys(task.puzzle).includes(`level-${task.level}`);
-    if ('game' in task) return !!stars[task.game];
     if ('daily' in task) return daily;
     return tried.has(id);
   };

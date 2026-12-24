@@ -31,7 +31,7 @@ export class Timeline {
 
   /** Where each step is worth studying, every one is kept. */
   private firstGap(): number {
-    return this.mode().rate < 5 ? 1 : FIRST_GAP;
+    return this.mode().rate < 10 ? 1 : FIRST_GAP;
   }
 
   /** Call before and after every step. */

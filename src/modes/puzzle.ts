@@ -300,7 +300,7 @@ export class PuzzleMode implements Mode {
     const n = levelOf(this.key);
     const upTo = this.trials.slice(0, this.trials.findIndex((t) => t.match.total >= PASS) + 1);
     const bars = upTo.map((t) => (t.match.total >= PASS ? '🟩' : t.match.total >= 60 ? '🟨' : '⬜')).join('');
-    return `Petri ${n ? `level ${n}` : this.made ? this.made.title || 'puzzle' : isGrownKey(this.key) ? 'endless puzzle' : this.key}\n${bars} ${Math.floor(upTo.at(-1)?.match.total ?? 0)}%, ${plural(this.hints, 'hint')}\n${location.origin}${location.pathname}#${this.link()}`;
+    return `Small Rules: Attraction ${n ? `level ${n}` : this.made ? this.made.title || 'puzzle' : isGrownKey(this.key) ? 'endless puzzle' : this.key}\n${bars} ${Math.floor(upTo.at(-1)?.match.total ?? 0)}%, ${plural(this.hints, 'hint')}\n${location.origin}${location.pathname}#${this.link()}`;
   }
 
   get dishes() {

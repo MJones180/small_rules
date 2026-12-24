@@ -49,7 +49,7 @@ export class RulebookMode extends DetectiveMode<Puzzle> {
       section('The rulebook', tip('Click a dashed number to set it. ? means you have not decided, and counts as no.'), this.pages, h('div', { class: 'row' }, this.checkBtn, this.hintBtn), this.result),
       section('Notebook', this.notebook),
       this.more(),
-      flatAppearance('games', { colors: [{ key: 'others', label: 'Living cells' }, { key: 'you', label: 'Lens' }, { key: 'background', label: 'Empty cells' }], extra: [tip('These colors are shared with Games.')] }));
+      flatAppearance('games', { colors: [{ key: 'others', label: 'Living cells' }, { key: 'you', label: 'Lens' }, { key: 'background', label: 'Empty cells' }], extra: [tip('These colors are shared with Lamplighter.')] }));
   }
 
   protected draft(d: Difficulty, seed: number): Puzzle {

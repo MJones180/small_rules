@@ -1,6 +1,6 @@
 import { checkSpecimen, type Specimen } from './codec';
 
-/** localStorage that never throws: private windows and full disks just forget. */
+/** localStorage that never throws: private windows and full disks just forget. The prefix is the app's first name, kept so that nobody loses what they saved. */
 export const storage = {
   get(key: string): unknown {
     try {

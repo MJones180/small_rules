@@ -1,6 +1,6 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { mergeBackup } from '../src/store/backup';
-import { dateKey, streakOf } from '../src/store/progress';
+import { dateKey, keepOldWins, streakOf } from '../src/store/progress';
 import { DIFFICULTIES, dailyDraft } from '../src/sim/puzzle';
 
 test('restoring a backup only ever adds', () => {
@@ -38,4 +38,13 @@ test('every date gives each kind its own valid daily puzzle', () => {
     expect(a.seed).not.toBe(b.seed);
     expect(dailyDraft('recipe', date)).toEqual(b);
   }
+});
+
+test('levels won when Lamplighter was a game still count, once', () => {
+  const kept = new Map<string, string>([['petri.games', JSON.stringify({ best: { 'lamps-1': 3, 'lamps-2': 1, 'lamps-9': 3, 'herd-1': 3 } })], ['petri.lamps', JSON.stringify({ 'level-1': { checks: 4, hints: 0 } })]]);
+  vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) });
+  keepOldWins();
+  keepOldWins();
+  expect(JSON.parse(kept.get('petri.lamps')!)).toEqual({ 'level-1': { checks: 4, hints: 0 }, 'level-2': { checks: 1, hints: 1 } });
+  vi.unstubAllGlobals();
 });

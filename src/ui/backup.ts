@@ -18,7 +18,7 @@ export function backupControls(): HTMLElement {
   });
   const save = () => {
     const url = URL.createObjectURL(new Blob([makeBackup()], { type: 'application/json' }));
-    h('a', { href: url, download: `petri-backup-${today()}.json` }).click();
+    h('a', { href: url, download: `small-rules-backup-${today()}.json` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
     toast('Backup saved to your downloads.');
   };

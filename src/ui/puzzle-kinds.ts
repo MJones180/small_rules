@@ -1,6 +1,7 @@
 import type { App, PuzzleKind } from '../modes/mode';
 import { LEVELS } from '../sim/levels';
 import { DIFFICULTIES, type Difficulty } from '../sim/puzzle';
+import { LAMP_LEVELS } from '../sim/lamps';
 import { RECIPE_LEVELS } from '../sim/recipe';
 import { RULEBOOK_LEVELS } from '../sim/rulebook';
 import { levelsSolved } from '../store/progress';
@@ -11,6 +12,7 @@ const KINDS: { id: PuzzleKind; name: string; line: string; levels: number }[] = 
   { id: 'puzzle', name: 'Attraction', line: 'What do these particles feel?', levels: LEVELS.length },
   { id: 'rulebook', name: 'Rulebook', line: 'Which rules is this grid following?', levels: RULEBOOK_LEVELS.length },
   { id: 'recipe', name: 'Recipe', line: 'What is this pattern made from?', levels: RECIPE_LEVELS.length },
+  { id: 'lamps', name: 'Lamplighter', line: 'Which first cells will light every lamp?', levels: LAMP_LEVELS.length },
 ];
 
 /** The switch between kinds of puzzle, at the top of each one's panel. */

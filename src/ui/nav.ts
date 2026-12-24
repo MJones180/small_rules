@@ -1,19 +1,18 @@
 import type { ModeId, PuzzleKind } from '../modes/mode';
 import { isPuzzleKind, PUZZLE_KINDS } from '../modes/mode';
-import { GAMES } from '../modes/plays';
 import { solvedToday, streak } from '../store/progress';
 import { fill, h, plural } from './dom';
 import { icon, type IconName } from './icons';
 import { GROUPS, LINES, NAMES } from './overview';
 
-type MenuId = 'sims' | 'puzzles' | 'games';
+type MenuId = 'sims' | 'puzzles';
 export type Page = 'overview' | 'journey';
-const SIM_GROUPS = GROUPS.filter((g) => g.title !== 'To play');
+const SIM_GROUPS = GROUPS.filter((g) => g.title !== 'Puzzles');
 /** Number keys follow the order of the menu. */
 export const SIMS: ModeId[] = SIM_GROUPS.flatMap((g) => g.screens);
 export const SIM_KEYS = '1234567890-';
 
-/** The top bar: two pages, and three menus that hold everything else. */
+/** The top bar: two pages, and two menus that hold everything else. */
 export class Nav {
   readonly el = h('nav', { 'aria-label': 'Main' });
   private pages = new Map<Page, HTMLButtonElement>();
@@ -21,7 +20,7 @@ export class Nav {
   private items = new Map<string, HTMLButtonElement>();
   private open: MenuId | null = null;
 
-  constructor(o: { page: (p: Page) => void; go: (id: ModeId) => void; game: (name: string) => void; daily: (kind: PuzzleKind) => void }) {
+  constructor(o: { page: (p: Page) => void; go: (id: ModeId) => void; daily: (kind: PuzzleKind) => void }) {
     const page = (id: Page, label: string) => {
       const b = h('button', { type: 'button', class: 'tab', onclick: () => { this.close(); o.page(id); } }, label);
       this.pages.set(id, b);
@@ -38,8 +37,7 @@ export class Nav {
     const puzzles = h('div', { class: 'menu-columns' },
       this.column('Solve', PUZZLE_KINDS.map((id) => this.item(id, NAMES[id], LINES[id], { run: () => o.go(id) }))),
       h('section', null, h('h3', null, 'Today’s puzzles'), daily, foot));
-    const games = h('div', { class: 'menu-columns' }, this.column('Play', GAMES.map((g) => this.item(`game:${g.id}`, g.name, g.line, { icon: g.icon, run: () => o.game(g.name) }))));
-    this.el.append(page('overview', 'Overview'), page('journey', 'Journey'), this.tab('sims', 'Simulations', sims), this.tab('puzzles', 'Puzzles', puzzles, paintDaily), this.tab('games', 'Games', games));
+    this.el.append(page('overview', 'Overview'), page('journey', 'Journey'), this.tab('sims', 'Simulations', sims), this.tab('puzzles', 'Puzzles', puzzles, paintDaily));
     document.addEventListener('pointerdown', (e) => {
       if (this.open && !this.el.contains(e.target as Node)) this.close();
     });
@@ -98,17 +96,17 @@ export class Nav {
     e.stopPropagation();
   }
 
-  /** Mark where the player is. `game` is the id of the game on screen. */
-  mark(at: Page | ModeId, game?: string): void {
+  /** Mark where the player is. */
+  mark(at: Page | ModeId): void {
     const page = this.pages.has(at as Page);
     for (const [id, b] of this.pages) id === at ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
     const id = at as ModeId;
-    const menu: MenuId | null = page ? null : id === 'games' ? 'games' : isPuzzleKind(id) ? 'puzzles' : 'sims';
-    const item = page ? '' : id === 'games' ? `game:${game}` : id;
+    const menu: MenuId | null = page ? null : isPuzzleKind(id) ? 'puzzles' : 'sims';
+    const item = page ? '' : id;
     for (const [k, t] of this.tabs) {
       if (k === menu) t.button.setAttribute('aria-current', 'page');
       else t.button.removeAttribute('aria-current');
-      t.where.textContent = k === menu ? (id === 'games' ? GAMES.find((g) => g.id === game)?.name ?? '' : NAMES[id].replace(' puzzles', '')) : '';
+      t.where.textContent = k === menu ? NAMES[id].replace(' puzzles', '') : '';
     }
     for (const [k, b] of this.items) k === item ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current');
   }
