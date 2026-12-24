@@ -432,6 +432,8 @@ function create() {
     rules = live;
     show(topic);
     box.open();
+    // On a phone the topics are one long row.
+    tabs[TOPICS.findIndex((t) => t.id === topic)]?.scrollIntoView({ block: 'nearest', inline: 'center' });
     article.focus();
   };
 }

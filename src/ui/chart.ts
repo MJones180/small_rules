@@ -94,9 +94,13 @@ export class LineChart {
         ctx.textBaseline = base;
         ctx.fillText(format(Math.round(v)), 0, y);
       };
-      label(hi, 0, 'top');
-      label((hi + lo) / 2, height / 2, 'middle');
-      label(lo, height, 'bottom');
+      // Nothing to read off an empty chart, and no use in the same number twice.
+      if (this.series.some((s) => s.values.length) || this.o.range) {
+        const mid = (hi + lo) / 2;
+        label(hi, 0, 'top');
+        if (Math.round(mid) !== Math.round(hi) && Math.round(mid) !== Math.round(lo)) label(mid, height / 2, 'middle');
+        if (Math.round(lo) !== Math.round(hi)) label(lo, height, 'bottom');
+      }
     }
 
     const n = this.x.length;

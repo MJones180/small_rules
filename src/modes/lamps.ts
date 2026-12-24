@@ -19,6 +19,7 @@ type Verdict = { won: boolean; say: (Node | string)[] };
 export class LampMode extends DetectiveMode<LampLevel> {
   readonly id = 'lamps';
   readonly rate = 9;
+  readonly startsPaused = true;
   private dish = new Dish('The board', 'Arrow keys move a cursor. Enter places or removes a cell.');
   readonly dishes = [this.dish];
   readonly stage = h('div', { class: 'solo' }, this.dish.el);
@@ -129,11 +130,19 @@ export class LampMode extends DetectiveMode<LampLevel> {
     this.placed.clear();
     this.hintBtn.hidden = !this.puzzle!.answer.length;
     this.reset();
-    this.app.setPlaying(true);
+    this.app.setPlaying(false);
+  }
+  /** Nothing moves until the cells are placed, so Play means bringing them to life. */
+  onPlay(): boolean {
+    if (this.phase !== 'edit' || !this.puzzle || this.solved) return false;
+    if (this.placed.size) void this.check();
+    else toast('Place a cell or more in the dashed box first.');
+    return true;
   }
   /** Back to placing cells, with the last ones still there. */
   reset(): void {
     if (!this.puzzle || this.phase === 'run') return;
+    if (this.phase === 'done') this.app.setPlaying(false);
     this.phase = 'edit';
     this.g = new LampGame(this.puzzle, this.placed);
     this.lit = 0;

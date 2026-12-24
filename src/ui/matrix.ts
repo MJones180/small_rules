@@ -1,4 +1,5 @@
 import { clamp } from '../sim/types';
+import { stepped } from './controls';
 import { fill, h, signed } from './dom';
 import { looks } from './looks';
 import { speciesMark } from './species';
@@ -23,6 +24,7 @@ export class MatrixEditor {
   private grid = h('div', { class: 'matrix', role: 'group', 'aria-label': 'Attraction matrix' });
   private sentence = h('p', { class: 'matrix-sentence' });
   private range = h('input', { type: 'range', min: -1, max: 1, class: 'diverging' });
+  private track = stepped(this.range, { down: 'Lower this value', up: 'Raise this value' });
   private readout = h('output', null);
   private notes = new Map<number, string>();
   onSelect: () => void = () => {};
@@ -43,7 +45,7 @@ export class MatrixEditor {
     this.el.append(
       h('div', { class: 'matrix-key' }, h('span', null, 'Row feels about column'), h('span', { class: 'matrix-scale' }, h('span', null, 'repel'), h('i'), h('span', null, 'attract'))),
       this.grid,
-      h('div', { class: 'matrix-detail' }, this.sentence, this.range, this.readout),
+      h('div', { class: 'matrix-detail' }, this.sentence, this.track.el, this.readout),
     );
   }
 
@@ -170,6 +172,7 @@ export class MatrixEditor {
     fill(this.sentence, h('strong', null, names[a]!), ` ${feeling(v)} `, h('strong', null, a === b ? 'its own kind' : names[b]!.toLowerCase()), '.');
     this.range.valueAsNumber = v;
     this.range.disabled = !editable;
+    this.track.sync();
     this.range.setAttribute('aria-label', `${names[a]!} toward ${names[b]!}`);
     this.range.style.setProperty('--at', `${(v + 1) * 50}%`);
     this.readout.textContent = signed(v);

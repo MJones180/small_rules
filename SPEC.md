@@ -1,5 +1,7 @@
 # Petri: an emergence lab and puzzle game
 
+> This is the original plan. The app is now called Small Rules and has grown well past it. See README.md for how it is today.
+
 ## Vision
 
 A browser toy where simple rules produce surprising life. The player changes

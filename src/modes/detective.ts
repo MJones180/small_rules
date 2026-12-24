@@ -112,7 +112,7 @@ export abstract class DetectiveMode<P extends object> implements Mode {
   protected say(...what: (Node | string)[]): void {
     fill(this.result, what.some((w) => w !== '') && h('p', null, ...what));
   }
-  private async check(): Promise<void> {
+  protected async check(): Promise<void> {
     if (!this.puzzle || this.busy || this.solved) return;
     const { key } = this;
     this.busy = true;

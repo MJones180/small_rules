@@ -45,6 +45,8 @@ export interface Mode {
   readonly id: ModeId;
   /** Waits for the player to press Step or Play. */
   readonly startsPaused?: boolean;
+  /** Asked first when the player presses Play. Returns true if it dealt with it. */
+  onPlay?(): boolean;
   /** Called each time the screen is shown. */
   begin?(): void;
   readonly stage: HTMLElement;

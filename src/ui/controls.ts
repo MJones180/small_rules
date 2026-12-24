@@ -30,6 +30,59 @@ export interface Slider {
   set(v: number): void;
 }
 
+const HOLD_MS = 400;
+const REPEAT_MS = 60;
+
+/** A range input between two buttons that move it one step. Holding a button keeps it moving. Call `sync` after setting the value. */
+export function stepped(input: HTMLInputElement, o: { down: string; up: string; icons?: [IconName, IconName] }): { el: HTMLElement; sync(): void } {
+  const [less, more] = o.icons ?? ['minus', 'plus'];
+  const side = (by: -1 | 1, label: string, name: IconName) => {
+    let wait = 0;
+    let repeat = 0;
+    let held = false;
+    const move = () => {
+      const before = input.value;
+      if (by > 0) input.stepUp();
+      else input.stepDown();
+      if (input.value !== before) input.dispatchEvent(new Event('input', { bubbles: true }));
+      sync();
+    };
+    const stop = () => {
+      clearTimeout(wait);
+      clearInterval(repeat);
+    };
+    // The slider itself takes the arrow keys, so these stay out of the tab order.
+    const b = h('button', { type: 'button', class: 'nudge', title: label, 'aria-label': label, tabindex: -1, onclick: () => {
+      if (!held) move();
+      held = false;
+    } }, icon(name, 14));
+    // Waiting before the first repeat also keeps a finger that is only scrolling past from changing anything.
+    b.addEventListener('pointerdown', (e) => {
+      stop();
+      held = false;
+      if (e.button !== 0) return;
+      wait = window.setTimeout(() => {
+        held = true;
+        repeat = window.setInterval(() => (b.disabled || !b.isConnected ? stop() : move()), REPEAT_MS);
+      }, HOLD_MS);
+    });
+    for (const end of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(end, stop);
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+    return b;
+  };
+  const lower = side(-1, o.down, less);
+  const higher = side(1, o.up, more);
+  const sync = () => {
+    for (const [b, end] of [[lower, input.min], [higher, input.max]] as const) {
+      const off = input.disabled || input.valueAsNumber === Number(end);
+      // A disabled button that keeps focus swallows every keyboard shortcut.
+      if (off && document.activeElement === b) b.blur();
+      b.disabled = off;
+    }
+  };
+  return { el: h('div', { class: 'stepped' }, lower, input, higher), sync };
+}
+
 export function slider(o: {
   label: string;
   min: number;
@@ -44,10 +97,12 @@ export function slider(o: {
   const format = o.format ?? String;
   const out = h('output', null);
   const input = h('input', { type: 'range', min: o.min, max: o.max, step: o.step, 'aria-label': o.label });
+  const track = stepped(input, { down: `Lower ${o.label}`, up: `Raise ${o.label}` });
   const show = (v: number) => {
     out.textContent = format(v);
     input.setAttribute('aria-valuetext', format(v));
     input.style.setProperty('--fill', `${((v - o.min) / (o.max - o.min)) * 100}%`);
+    track.sync();
   };
   input.addEventListener('input', () => {
     show(input.valueAsNumber);
@@ -58,7 +113,7 @@ export function slider(o: {
     show(v);
   };
   set(o.value);
-  return { el: h('label', { class: 'slider' }, h('span', { class: 'slider-label' }, o.label), out, input, o.hint && tip(o.hint, 'small')), set };
+  return { el: h('div', { class: 'slider' }, h('span', { class: 'slider-label' }, o.label), out, track.el, o.hint && tip(o.hint, 'small')), set };
 }
 
 export interface Segmented<T> {

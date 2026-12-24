@@ -51,7 +51,7 @@ const SHORTCUTS: [string, string][] = [
 ];
 
 const UNDER_THE_DISH: [IconName, string, string][] = [
-  ['chevron', 'Timeline', 'Drag it back to an earlier moment, then press Play to go on from there.'],
+  ['chevron', 'Timeline', 'Drag it back to an earlier moment, or use its arrows, then press Play to go on from there.'],
   ['split', 'Compare', 'Runs a copy with the old rules beside yours, so you can see what a change did. Nudge changes one thing in the copy by a hair.'],
   ['captions', 'Live captions', 'Describes what just happened in the dish.'],
   ['clip', 'Record a clip', 'Saves a short looping video to your downloads.'],
@@ -90,7 +90,7 @@ export class App implements Services {
   private meta = h('p', { class: 'meta' });
   private stage = h('div', { class: 'stage' });
   private panel = h('aside', { class: 'panel', 'aria-label': 'Controls' });
-  private playBtn = button({ icon: 'play', label: 'Play', iconOnly: true, kind: 'primary', key: 'Space', onClick: () => this.setPlaying(!this.playing) });
+  private playBtn = button({ icon: 'play', label: 'Play', iconOnly: true, kind: 'primary', key: 'Space', onClick: () => this.togglePlay() });
   private undoBtn = button({ icon: 'undo', label: 'Undo', key: 'Z', onClick: () => this.mode.undo() });
   private saveBtn = button({ icon: 'save', label: 'Save', key: 'S', onClick: () => this.saveCurrent() });
   private speedSeg = segmented<number>({ label: 'Speed', options: SPEEDS.map((v) => ({ value: v, label: `${v}×`.replace('0.25', '¼').replace('0.5', '½') })), value: 1, onChange: (v) => (this.speed = v) });
@@ -119,7 +119,7 @@ export class App implements Services {
   });
   private about = new AboutCard({ pick: (name) => { this.mode.pickPreset!(name); this.setPlaying(true); }, explain: () => void this.explain(), experiment: () => this.experiment(), canExperiment: hasBench });
   private bench = new ExperimentBench({ open: (s) => { this.open(s); this.setPlaying(true); } });
-  private overview = createOverview({ open: (id) => this.switchTo(id), explain: (id) => { this.switchTo(id); void this.explain(); }, journey: () => this.showPage('journey') });
+  private overview = createOverview({ open: (id) => this.switchTo(id), journey: () => this.showPage('journey') });
   private journey = new JourneyPage({ go: (s) => this.takeStep(s) });
   /** The journey step being worked on, until it is done. */
   private step: JourneyStep | null = null;
@@ -254,6 +254,7 @@ export class App implements Services {
     this.onOverview = true;
     document.body.classList.add('on-overview');
     this.nav.mark(page);
+    document.title = page === 'journey' ? 'The journey · Small Rules' : 'Small Rules';
     if (page === 'journey') this.journey.paint();
     for (const [el, id] of [[this.overview, 'overview'], [this.journey.el, 'journey']] as const) {
       el.hidden = page !== id;
@@ -315,6 +316,7 @@ export class App implements Services {
     }
     document.body.classList.toggle('in-detective', isPuzzleKind(id) && id !== 'puzzle');
     storage.set('mode', id);
+    document.title = `${NAMES[id]} · Small Rules`;
     this.endCompare();
     this.stage.replaceChildren(this.mode.stage);
     this.mode.dishes.at(-1)!.overlay.append(this.live);
@@ -575,6 +577,10 @@ export class App implements Services {
     }
   }
 
+  private togglePlay(): void {
+    if (!this.playing && this.mode.onPlay?.()) return;
+    this.setPlaying(!this.playing);
+  }
   setPlaying(on: boolean): void {
     this.playing = on;
     this.owed = 0;
@@ -675,7 +681,7 @@ export class App implements Services {
         el.blur(); // Firefox clicks a focused button on key up regardless.
       }
       e.preventDefault();
-      this.setPlaying(!this.playing);
+      this.togglePlay();
       return;
     }
     const by = (d: number) => {

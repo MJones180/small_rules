@@ -16,8 +16,8 @@ npm run levels     # search for new campaign levels
 - `src/sim/brain.ts` is the swimmers’ neural network, and `src/sim/universe.ts` breeds whole particle rule sets toward a goal.
 - `src/sim/creatures.ts` breeds walking bodies, `src/sim/slime.ts` is a slime mold, and `src/sim/chemistry-map.ts` grows every Chemistry recipe at once.
 - `src/sim/flock.ts` is boids with hawks, and `src/sim/sand.ts` is a falling-sand tray with 12 materials.
-- `src/modes/about.ts` holds the plain-words introduction to each screen, shown in its panel and on the Overview dashboard (`src/ui/overview.ts`). Sliders and switches must be given a hint, or they do not compile.
-- `public/overview` holds the dashboard pictures, which are captures of the screens.
+- `src/modes/about.ts` holds the plain-words introduction to each screen, shown in its panel. `src/ui/overview.ts` is the front page, with a picture and one line for each. Sliders and switches must be given a hint, or they do not compile.
+- `public/overview` holds the front page pictures, which are captures of the screens.
 - `src/sim/rulebook.ts` and `src/sim/recipe.ts` hold the logic and pattern puzzles, with their levels and fairness checks. `src/modes/detective.ts` is their shared screen.
 - `src/sim/lamps.ts` holds the Lamplighter puzzles, their levels, and the maker of new ones. `src/modes/lamps.ts` is the screen.
 - `src/sim/epidemic.ts` spreads an illness through a moving crowd.

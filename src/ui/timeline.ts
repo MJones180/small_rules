@@ -1,4 +1,5 @@
 import type { Mode } from '../modes/mode';
+import { stepped } from './controls';
 import { fmt, h } from './dom';
 
 const MOST = 140;
@@ -15,11 +16,12 @@ export class Timeline {
   private at = -1; // entry being shown, or -1 while live
   private seen = 0;
   private range = h('input', { type: 'range', min: 0, max: 0, step: 1, 'aria-label': 'Travel through time' });
+  private track = stepped(this.range, { down: 'Earlier', up: 'Later', icons: ['left', 'right'] });
   private label = h('output', null);
 
   constructor(private mode: () => Mode, private onTravel: () => void, ...tools: HTMLElement[]) {
     this.range.addEventListener('input', () => this.travel(this.range.valueAsNumber));
-    this.el = h('div', { class: 'timeline' }, this.label, this.range, h('div', { class: 'group' }, tools));
+    this.el = h('div', { class: 'timeline' }, this.label, this.track.el, h('div', { class: 'group' }, tools));
   }
 
   clear(): void {
@@ -75,6 +77,7 @@ export class Timeline {
     this.range.disabled = top === 0;
     const index = this.at < 0 ? top : this.at;
     if (document.activeElement !== this.range || this.at < 0) this.range.valueAsNumber = index;
+    this.track.sync();
     this.range.style.setProperty('--fill', `${top ? (index / top) * 100 : 100}%`);
     const step = this.at < 0 ? this.mode().steps() : this.entries[this.at]!.step;
     const back = this.at < 0 ? 0 : this.entries[top]!.step - step;
