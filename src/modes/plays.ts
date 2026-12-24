@@ -1,7 +1,7 @@
 import { ground, JOINTS, LINKS } from '../sim/creatures';
-import { FIRE_H, FIRE_LEVELS, FIRE_W, FireGame, LAND } from '../sim/games/fire';
-import { HERD_LEVELS, HerdGame, SCARE } from '../sim/games/herd';
-import { LAMP_LEVELS, LampGame, LIFE_H, LIFE_W, spotIndex } from '../sim/games/lamps';
+import { FIRE_H, FIRE_LEVELS, FIRE_W, FireGame, LAND, type FireLevel } from '../sim/games/fire';
+import { HERD_LEVELS, HerdGame, SCARE, type HerdLevel } from '../sim/games/herd';
+import { LAMP_LEVELS, LampGame, LIFE_H, LIFE_W, spotIndex, type LampLevel } from '../sim/games/lamps';
 import { RACE_LEVELS, RaceGame, RACES, RUNNERS } from '../sim/games/race';
 import { SWALLOW_LEVELS, SwallowGame, WIN_SIZE } from '../sim/games/swallow';
 import type { Moment } from '../sim/watch';
@@ -38,6 +38,8 @@ export interface Play {
   /** Buttons for the panel. */
   tools?: HTMLElement;
   notes: Moment[];
+  /** After a win: what the maker of a level has shown to be possible. */
+  proof?(): object;
 }
 /** What a game may ask of the screen it runs on. */
 export interface Host {
@@ -54,6 +56,8 @@ export interface GameInfo {
   idea: string;
   levels: { name: string }[];
   create(level: number, seed: number, host: Host): Play;
+  /** Play a level someone made. Only for games with an editor. */
+  make?(level: never, seed: number, host: Host): Play;
 }
 
 /** Rounded up first, so 59.5 seconds reads 1:00 and not 0:60. */
@@ -95,8 +99,8 @@ class HerdPlay implements Play {
   notes: Moment[] = [];
   private g: HerdGame;
   private before = 0;
-  constructor(level: number, seed: number, private host: Host) {
-    this.g = new HerdGame(HERD_LEVELS[level]!, seed);
+  constructor(level: HerdLevel, seed: number, private host: Host) {
+    this.g = new HerdGame(level, seed);
   }
   get steps() {
     return this.g.steps;
@@ -113,6 +117,7 @@ class HerdPlay implements Play {
     this.g.dog.tx = p.x;
     this.g.dog.ty = p.y;
   }
+  proof = () => ({ par: Math.ceil((this.g.steps / 60) * 1.2) });
   meta = () => `${this.g.penned} of ${this.g.n} in the pen · ${time(this.g.left)}`;
   stars = () => (this.g.steps / 60 <= this.g.level.par ? 3 : this.g.steps / 60 <= this.g.level.par * 1.7 ? 2 : 1);
   verdict = () => (this.phase === 'won' ? `All ${this.g.n} sheep home in ${Math.ceil(this.g.steps / 60)} seconds. Three stars takes ${this.g.level.par}.` : `Time ran out with ${this.g.penned} of ${this.g.n} in the pen. Get behind the flock and walk, don’t charge.`);
@@ -176,8 +181,8 @@ class FirePlay implements Play {
   private data = this.pixels.createImageData(FIRE_W, FIRE_H);
   private safe: number;
   tools: HTMLElement;
-  constructor(level: number, _seed: number, host: Host) {
-    this.g = new FireGame(FIRE_LEVELS[level]!);
+  constructor(level: FireLevel, host: Host) {
+    this.g = new FireGame(level);
     this.safe = this.g.level.houses.length;
     const light = button({ icon: 'boom', label: 'Light the fire', kind: 'primary', onClick: () => {
       light.disabled = true;
@@ -287,8 +292,8 @@ class LampPlay implements Play {
   tools: HTMLElement;
   private light: HTMLButtonElement;
   private hint: HTMLButtonElement;
-  constructor(level: number, _seed: number, host: Host, before?: LampPlay) {
-    this.level = LAMP_LEVELS[level]!;
+  constructor(level: LampLevel, host: Host, before?: LampPlay) {
+    this.level = level;
     // A failed try leaves the cells where they were, ready to be moved.
     if (before) [this.placed, this.hints] = [before.placed, before.hints];
     this.g = new LampGame(this.level, this.placed);
@@ -313,10 +318,16 @@ class LampPlay implements Play {
       this.edited();
       host.changed();
     } }));
+    this.hint.hidden = !level.answer.length;
     this.edited();
   }
-  again(level: number, host: Host): LampPlay {
-    return new LampPlay(level, 0, host, this);
+  again(host: Host): LampPlay {
+    return new LampPlay(this.level, host, this);
+  }
+  proof = () => ({ answer: [...this.placed].map((i) => [i % LIFE_W, Math.floor(i / LIFE_W)]) });
+  /** The fewest cells known to work. A level its maker has not beaten has no such number yet. */
+  private get least(): number {
+    return this.level.answer.length || this.placed.size;
   }
   private edited(): void {
     this.g = new LampGame(this.level, this.placed);
@@ -354,9 +365,9 @@ class LampPlay implements Play {
     this.edited();
   }
   meta = () => (this.phase === 'ready' ? `${this.level.budget - this.placed.size} of ${plural(this.level.budget, 'cell')} left` : `${this.g.lit.filter(Boolean).length} of ${plural(this.g.lit.length, 'lamp')} lit · generation ${this.g.steps} of ${this.level.steps}`);
-  stars = () => (this.hints ? 1 : this.placed.size <= this.level.answer.length ? 3 : 2);
+  stars = () => (this.hints ? 1 : this.placed.size <= this.least ? 3 : 2);
   verdict = () => {
-    if (this.phase === 'won') return this.hints ? 'Every lamp is lit. Solve it without hints for more stars.' : this.placed.size <= this.level.answer.length ? `Every lamp lit with only ${plural(this.placed.size, 'cell')}.` : `Every lamp is lit. It can be done with ${this.level.answer.length} cells.`;
+    if (this.phase === 'won') return this.hints ? 'Every lamp is lit. Solve it without hints for more stars.' : this.placed.size <= this.least ? `Every lamp lit with only ${plural(this.placed.size, 'cell')}.` : `Every lamp is lit. It can be done with ${this.least} cells.`;
     return this.g.burst ? 'Life touched a thorn. Your cells are still there, so move a few and try again.' : 'The lamps went cold before life reached them all. Your cells are still there, so move a few and try again.';
   };
   draw(dish: Dish, look: GamesLook): void {
@@ -626,21 +637,24 @@ export const GAMES: GameInfo[] = [
     how: ['Move the pointer and the dog follows. On a phone, drag.', 'Sheep walk away from the dog when it enters the faint ring.', 'Get behind them and walk. If you charge, the flock splits.', 'The dog can jump fences. Sheep cannot.'],
     stars: 'Finish faster for more stars.',
     idea: 'The sheep use the same rules as Flocks: keep a gap, match your neighbors, stay together. You never steer a sheep. You only change what one part of the flock is reacting to.',
-    create: (l, s, host) => new HerdPlay(l, s, host),
+    create: (l, s, host) => new HerdPlay(HERD_LEVELS[l]!, s, host),
+    make: (l: HerdLevel, s, host) => new HerdPlay(l, s, host),
   },
   {
     id: 'fire', name: 'Firebreak', icon: 'wall', line: 'Dig before the fire reaches the houses.', levels: FIRE_LEVELS,
     how: ['Drag to clear land. Bare ground cannot burn, but you can only dig so much.', 'Press Light the fire when you are ready. The red circles show where it starts.', 'You can keep digging while it burns, if you have any left.', 'Woods burn longer and throw sparks downwind, so make breaks wider there.'],
     stars: 'Save half the houses to win, and all of them for three stars.',
     idea: 'Each burning cell can only light the cells around it, like the Forest fire preset in Automata. A gap in the fuel stops it. Real fire crews clear strips of land for the same reason.',
-    create: (l, s, host) => new FirePlay(l, s, host),
+    create: (l, _s, host) => new FirePlay(FIRE_LEVELS[l]!, host),
+    make: (l: FireLevel, _s, host) => new FirePlay(l, host),
   },
   {
     id: 'lamps', name: 'Lamplighter', icon: 'hint', line: 'Aim living patterns at the lamps.', levels: LAMP_LEVELS,
     how: ['Click inside the dashed box to place living cells.', 'Press Bring it to life. From then on the Game of Life takes over: a cell survives with 2 or 3 living neighbors, and an empty cell with exactly 3 comes alive.', 'Life must touch every green lamp before the generations run out.', 'Keep off the red thorns.'],
     stars: 'Use few cells and no hints for three stars.',
     idea: 'You choose only the first moment. Some patterns blink, some explode, and one called a glider walks across the board forever. Finding out which is which is how people have explored this rule since 1970.',
-    create: (l, s, host) => new LampPlay(l, s, host),
+    create: (l, _s, host) => new LampPlay(LAMP_LEVELS[l]!, host),
+    make: (l: LampLevel, _s, host) => new LampPlay(l, host),
   },
   {
     id: 'swallow', name: 'Big Fish', icon: 'microbe', line: 'Eat what is smaller. Flee what is bigger.', levels: SWALLOW_LEVELS,
@@ -658,4 +672,4 @@ export const GAMES: GameInfo[] = [
   },
 ];
 /** A lost lamp puzzle goes back to its drawing board. Everything else starts fresh. */
-export const retry = (game: GameInfo, level: number, seed: number, host: Host, last: Play | null): Play => (last instanceof LampPlay && last.phase !== 'won' ? last.again(level, host) : game.create(level, seed, host));
+export const retry = (last: Play | null, host: Host, fresh: () => Play): Play => (last instanceof LampPlay && last.phase !== 'won' ? last.again(host) : fresh());

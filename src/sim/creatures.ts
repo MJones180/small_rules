@@ -19,7 +19,20 @@ export interface CreatureRules {
   /** Steps each generation gets. */
   life: number;
   goal: CreatureGoal;
+  /** A body drawn by hand, or null to begin with random tangles. */
+  body: CreatureBody | null;
+  /** Keep the drawn body as it is, and let breeding change only the rhythm. */
+  keepBody: boolean;
 }
+export interface CreatureBody {
+  /** Six joints: x, y, and grip from 0 to 1. */
+  joints: [number, number, number][];
+  /** Which entries of LINKS have a muscle. Joints next to each other in the list always do. */
+  links: number[];
+}
+/** How far joints may be from the middle, and how high. */
+export const BODY_SPAN = 33;
+export const BODY_TALL = 52;
 
 export const CREATURE_LIMITS = {
   population: [10, 150],
@@ -30,7 +43,7 @@ export const CREATURE_LIMITS = {
   life: [200, 1500],
 } as const;
 
-export const defaultCreatureRules = (): CreatureRules => ({ population: 60, mutation: 0.08, elite: 3, gravity: 0.14, hills: 0, life: 600, goal: 'far' });
+export const defaultCreatureRules = (): CreatureRules => ({ population: 60, mutation: 0.08, elite: 3, gravity: 0.14, hills: 0, life: 600, goal: 'far', body: null, keepBody: true });
 
 export const JOINTS = 6;
 /** Every pair of joints can be linked. */
@@ -60,6 +73,19 @@ export function ground(x: number, hills: number): number {
 }
 
 const squash = (v: number) => 1 / (1 + Math.exp(-v));
+const unsquash = (v: number) => {
+  const p = Math.min(0.98, Math.max(0.02, v));
+  return Math.log(p / (1 - p));
+};
+/** Write a drawn body into a genome. How the muscles beat is left as it was. */
+export function wearBody(dna: Float32Array, at: number, body: CreatureBody): void {
+  body.joints.forEach(([x, y, grip], j) => {
+    dna[at + j * 3] = unsquash(x / 70 + 0.5);
+    dna[at + j * 3 + 1] = unsquash(y / 55);
+    dna[at + j * 3 + 2] = unsquash(grip) / 1.5;
+  });
+  for (let k = 0; k < LINKS.length; k++) dna[at + MUSCLES_AT + k * 3] = body.links.includes(k) ? 1 : -1;
+}
 
 export class CreatureSim implements Simulation<CreatureRules> {
   rules!: CreatureRules;
@@ -101,6 +127,7 @@ export class CreatureSim implements Simulation<CreatureRules> {
     this.history = [];
     this.champions = [];
     this.dna = Float32Array.from({ length: rules.population * CREATURE_GENES }, () => this.rng.normal());
+    if (rules.body) for (let c = 0; c < rules.population; c++) wearBody(this.dna, c * CREATURE_GENES, rules.body);
     this.launch();
   }
 
@@ -247,7 +274,9 @@ export class CreatureSim implements Simulation<CreatureRules> {
   private breed(): void {
     const { rng, rules, dna } = this;
     const scores = Array.from({ length: this.n }, (_, c) => this.score(c));
-    const ranked = scores.map((_, i) => i).sort((a, b) => scores[b]! - scores[a]!);
+    // A drawn body may only know how to go backward at first. Going back less is then the first step forward.
+    const merit = rules.body && rules.goal === 'far' ? scores.map((s, c) => s || this.center(c) - this.from[c]!) : scores;
+    const ranked = scores.map((_, i) => i).sort((a, b) => merit[b]! - merit[a]!);
     const genome = (c: number) => dna.slice(c * CREATURE_GENES, (c + 1) * CREATURE_GENES);
     this.history.push({ generation: this.generation, best: scores[ranked[0]!]!, average: scores.reduce((a, b) => a + b, 0) / this.n });
     this.champions.push(genome(ranked[0]!));
@@ -269,6 +298,7 @@ export class CreatureSim implements Simulation<CreatureRules> {
         if (rng.chance(rules.mutation)) v = rng.chance(0.15) ? rng.normal() : v + rng.normal() * 0.35;
         next[c * CREATURE_GENES + g] = v;
       }
+      if (rules.body && rules.keepBody) wearBody(next, c * CREATURE_GENES, rules.body);
     }
     this.dna = next;
     this.generation++;

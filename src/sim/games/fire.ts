@@ -16,7 +16,8 @@ export interface FireLevel {
   woods: number;
   /** Chance per step that a burning tree throws a spark. */
   sparky: number;
-  river?: (x: number) => number;
+  /** Where a river crosses from top to bottom. */
+  river?: number;
   /** Strokes that save enough: x1, y1, x2, y2. Used to prove the level can be won. */
   answer: readonly (readonly [number, number, number, number])[];
 }
@@ -24,7 +25,7 @@ const ring = (x: number, y: number, x2: number, y2: number) => [[x, y, x2, y], [
 export const FIRE_LEVELS: FireLevel[] = [
   { name: 'Three houses', seed: 4, wind: [0.5, 0], budget: 330, sparks: [[8, 42]], houses: [[96, 34], [106, 40], [97, 46]], sparky: 0.001, woods: 0.3, answer: ring(91, 29, 115, 56) },
   { name: 'Two hamlets', seed: 7, wind: [0.6, 0.2], budget: 540, sparks: [[6, 14], [8, 60]], houses: [[60, 10], [69, 13], [100, 60], [109, 64], [104, 70]], sparky: 0.001, woods: 0.4, answer: [...ring(56, 6, 78, 22), ...ring(96, 56, 118, 79)] },
-  { name: 'Across the river', seed: 11, wind: [0.9, -0.1], budget: 530, sparks: [[6, 20], [10, 50], [6, 74]], houses: [[80, 12], [92, 22], [86, 40], [100, 52], [84, 66], [110, 30]], sparky: 0.0026, woods: 0.55, river: (x) => 60 + 5 * Math.sin(x / 9), answer: [[69, 0, 69, 83], [72, 0, 72, 83]] },
+  { name: 'Across the river', seed: 11, wind: [0.9, -0.1], budget: 530, sparks: [[6, 20], [10, 50], [6, 74]], houses: [[80, 12], [92, 22], [86, 40], [100, 52], [84, 66], [110, 30]], sparky: 0.0026, woods: 0.55, river: 60, answer: [[69, 0, 69, 83], [72, 0, 72, 83]] },
   { name: 'Dry gale', seed: 15, wind: [1, 0.4], budget: 690, sparks: [[4, 4], [4, 30], [30, 4]], houses: [[70, 30], [80, 34], [74, 42], [84, 44], [110, 66], [120, 70]], sparky: 0.0002, woods: 0.6, answer: [...ring(64, 24, 95, 54), ...ring(104, 60, 131, 81)] },
 ];
 
@@ -52,7 +53,7 @@ export class FireGame {
     for (let i = 0; i < land.length; i++) {
       const x = i % FIRE_W;
       const y = (i / FIRE_W) | 0;
-      land[i] = level.river && Math.abs(x - level.river(y)) < 1.6 ? LAND.water : height(x, y) > cut ? LAND.trees : LAND.grass;
+      land[i] = level.river && Math.abs(x - (level.river + 5 * Math.sin(y / 9))) < 1.6 ? LAND.water : height(x, y) > cut ? LAND.trees : LAND.grass;
     }
     for (const [hx, hy] of level.houses) for (let y = -1; y < 6; y++) for (let x = -1; x < 6; x++) {
       land[(hy + y) * FIRE_W + hx + x] = x < 0 || y < 0 || x > 4 || y > 4 ? LAND.grass : LAND.house;

@@ -21,7 +21,7 @@ export const GROUPS: { title: string; about: string; screens: ModeId[] }[] = [
 ];
 
 /** The dashboard: every screen, what it does, what sets it apart, and what it shows. */
-export function createOverview(o: { open: (id: ModeId) => void; explain: (id: ModeId) => void }): HTMLElement {
+export function createOverview(o: { open: (id: ModeId) => void; explain: (id: ModeId) => void; journey: () => void }): HTMLElement {
   const card = (id: ModeId) => {
     const a = ABOUT[id];
     return h('li', { class: 'screen' },
@@ -37,6 +37,7 @@ export function createOverview(o: { open: (id: ModeId) => void; explain: (id: Mo
   return h('div', { class: 'overview', role: 'region', 'aria-label': 'Overview' }, h('div', { class: 'overview-inner' },
     h('h1', null, 'Simple rules, surprising worlds'),
     h('p', { class: 'lead' }, 'Petri is a set of small worlds to play with. In each one, many tiny parts follow a few simple rules, and something appears that nobody put there: a flock, a coral, a creature that walks. Scientists call this emergence. Pick a world, change its rules, and see what happens.'),
+    h('div', { class: 'row overview-start' }, button({ icon: 'journey', label: 'Take the journey', kind: 'primary', onClick: o.journey }), h('p', { class: 'hint' }, 'A guided path through all of it. Or just pick something below.')),
     GROUPS.map((g) => h('section', null, h('h2', null, g.title), h('p', null, g.about), h('ul', { class: 'screens' }, g.screens.map(card)))),
     h('section', null, h('h2', null, 'How they differ at a glance'),
       h('div', { class: 'table-scroll' }, h('table', { class: 'compare-table' },

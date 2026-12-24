@@ -1,11 +1,13 @@
 import { CreatureSim, defaultCreatureRules, ground, JOINTS, LINKS, SETTLE, type CreatureGoal, type CreatureRules } from '../sim/creatures';
+import { BODIES } from '../sim/bodies';
 import { specimenName } from '../sim/names';
 import { Rng } from '../sim/rng';
 import type { Moment } from '../sim/watch';
 import { encodeSpecimen, type Specimen } from '../store/codec';
 import { flatAppearance } from '../ui/appearance';
+import { openBuilder } from './builder';
 import { LineChart } from '../ui/chart';
-import { button, field, presets, section, segmented, slider, tip } from '../ui/controls';
+import { button, field, presets, section, segmented, slider, tip, toggle } from '../ui/controls';
 import { Dish } from '../ui/dish';
 import { fmt, h, inkOn } from '../ui/dom';
 import { looks } from '../ui/looks';
@@ -35,7 +37,9 @@ export class CreatureMode implements Mode {
   private dish = new Dish('Creature track', 'The camera follows whoever is in front.');
   private cameras = new WeakMap<CreatureSim, { x: number; lift: number }>();
   /** Champions of past generations on one track, while racing. */
-  private race: { sim: CreatureSim; generations: number[] } | null = null;
+  private race: { sim: CreatureSim; genomes: Float32Array[]; names: string[] } | null = null;
+  /** Wild creatures being bred in the background to race against a drawn body. */
+  private rival: { sim: CreatureSim; until: number } | null = null;
   private skipTo = 0;
   private told = 1;
   private sync: () => void = () => {};
@@ -85,9 +89,26 @@ export class CreatureMode implements Mode {
     const picks = Math.min(6, champions.length);
     // Spread over the whole history, always with the first and the latest.
     const at = [...new Set(Array.from({ length: picks }, (_, i) => Math.round((i / Math.max(1, picks - 1)) * (champions.length - 1))))];
+    this.line(at.map((i) => champions[i]!), at.map((i) => `Gen ${i + 1}`));
+  }
+  drawBody(): void {
+    openBuilder(this.rules.body ?? BODIES[0]!.body, (body) => {
+      this.change({ body }, 'body');
+      this.reset();
+      this.app.setPlaying(true);
+      this.sync();
+    });
+  }
+  private line(genomes: Float32Array[], names: string[]): void {
     const sim = new CreatureSim(1, this.rules);
-    sim.line(at.map((i) => champions[i]!));
-    this.race = { sim, generations: at.map((i) => i + 1) };
+    sim.line(genomes);
+    this.race = { sim, genomes, names };
+    this.app.setPlaying(true);
+  }
+  /** Breed wild bodies for as many generations as the drawn one has had, then line up both champions. */
+  private challenge(): void {
+    this.race = null;
+    this.rival = { sim: new CreatureSim(this.seed + 1, { ...this.rules, body: null }), until: this.sim.history.length };
     this.app.setPlaying(true);
   }
 
@@ -99,6 +120,11 @@ export class CreatureMode implements Mode {
     const skipping = h('p', { class: 'hint', role: 'status' });
     const raceBtn = button({ icon: 'race', label: 'Race the ancestors', onClick: () => { if (this.race) this.race = null; else this.startRace(); this.refresh(); } });
     const raceNote = h('p', { class: 'hint' });
+    const rivalBtn = button({ icon: 'goal', label: 'Race a wild one', onClick: () => { this.challenge(); this.refresh(); } });
+    const drawn = h('p', { class: 'preset-detail' });
+    const keepBody = toggle({ label: 'Keep my body', value: true, hint: 'On, breeding only changes the rhythm. Off, it may redesign the body too.', onChange: (v) => this.change({ keepBody: v }, 'keepBody') });
+    const wild = button({ icon: 'dice', label: 'Back to wild bodies', kind: 'quiet', onClick: () => { this.change({ body: null }, 'body'); this.reset(); } });
+    const build = button({ icon: 'edit', label: 'Draw a body', onClick: () => this.drawBody() });
     const num = (key: 'population' | 'mutation' | 'elite' | 'gravity' | 'hills' | 'life', o: { label: string; min: number; max: number; step: number; hint: string; format?: (v: number) => string }) => ({ key, ...slider({ ...o, value: this.rules[key], onInput: (v) => this.change({ [key]: v }, key) }) });
     const pct = (v: number) => `${Math.round(v * 100)}%`;
     const world = [
@@ -116,6 +142,11 @@ export class CreatureMode implements Mode {
       picker.set(this.preset);
       for (const s of [...world, ...breeding]) s.set(this.rules[s.key]);
       goal.set(this.rules.goal);
+      const mine = !!this.rules.body;
+      keepBody.set(this.rules.keepBody);
+      keepBody.el.hidden = wild.hidden = rivalBtn.hidden = !mine;
+      build.querySelector('span')!.textContent = mine ? 'Edit my body' : 'Draw a body';
+      drawn.textContent = mine ? 'Everyone starts with the body you drew, each with a different rhythm. Skip ahead and see whether they learn to use it.' : 'Place six joints, choose the muscles between them, and let evolution teach your body to move.';
       this.app.changed();
     };
     this.refreshPanel = () => {
@@ -133,9 +164,11 @@ export class CreatureMode implements Mode {
       skipping.hidden = left <= 0;
       skipping.textContent = `Breeding, ${left} to go…`;
       for (const b of skips) b.disabled = left > 0;
-      raceBtn.disabled = past.length < 2 || left > 0;
+      raceBtn.disabled = past.length < 2 || left > 0 || !!this.rival;
+      rivalBtn.disabled = past.length < 1 || left > 0 || !!this.rival;
+      const stuck = !!this.rules.body && past.length >= 8 && past.at(-1)!.best < 2;
       raceBtn.setAttribute('aria-pressed', String(!!this.race));
-      raceNote.textContent = past.length < 2 ? 'Needs two finished generations.' : this.race ? 'Breeding waits while they race.' : 'Puts the champions of past generations on one track.';
+      raceNote.textContent = stuck ? 'This body hardly moves. Try taller legs, more muscles crossing the middle, or feet with different grip.' : this.rival ? `Breeding a rival, generation ${this.rival.sim.generation} of ${this.rival.until}…` : past.length < 2 ? 'Needs two finished generations.' : this.race ? 'Breeding waits while they race.' : 'Puts the champions of past generations on one track.';
     };
     const metric = (label: string, o: HTMLElement, color?: string) => h('div', { class: 'metric' }, h('span', { class: 'legend-item' }, color && h('i', { style: `background:var(${color})` }), label), o);
     return h('div', { class: 'panel-inner' },
@@ -143,7 +176,8 @@ export class CreatureMode implements Mode {
       section('Progress', metric('Generation', out.generation), h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Skip ahead'), h('div', { class: 'row' }, skips)), skipping, chart.el,
         h('div', { class: 'gene-charts tight' }, metric('Best', out.best, '--accent'), metric('Average', out.average, '--ink-3')),
         tip('One generation is one round: everybody runs, then the best have children.'),
-        h('div', { class: 'row' }, raceBtn), raceNote),
+        h('div', { class: 'row' }, raceBtn, rivalBtn), raceNote),
+      section('Your own creature', drawn, h('div', { class: 'row' }, build, wild), keepBody.el),
       section('World', field('Score', goal.el, 'What the creatures are bred for'), world.map((s) => s.el)),
       section('Breeding', breeding.map((s) => s.el)),
       flatAppearance('creatures', { sizeLabel: 'Joint size', colors: [{ key: 'high', label: 'Pushing' }, { key: 'low', label: 'Pulling' }, { key: 'joint', label: 'Joints' }, { key: 'ground', label: 'Ground' }, { key: 'background', label: 'Sky' }], extra: [h('p', { class: 'hint' }, 'Muscles change color as they beat. A solid joint grips the ground, and a hollow one slides.')] }),
@@ -160,7 +194,7 @@ export class CreatureMode implements Mode {
     return this.sim.snapshot();
   }
   restore(s: never): void {
-    this.race = null;
+    this.race = this.rival = null;
     this.skipTo = 0;
     this.sim.restore(s);
     this.told = this.sim.generation;
@@ -207,11 +241,11 @@ export class CreatureMode implements Mode {
   }
 
   step(): void {
-    if (this.skipTo > this.sim.generation) return; // render does the work, a slice at a time
+    if (this.rival || this.skipTo > this.sim.generation) return; // render does the work, a slice at a time
     if (!this.race) return this.sim.step();
     const { sim } = this.race;
     sim.move();
-    if (sim.clock >= this.rules.life) sim.line(this.race.generations.map((g) => this.sim.champions[g - 1]!));
+    if (sim.clock >= this.rules.life) sim.line(this.race.genomes);
   }
 
   render(): void {
@@ -220,10 +254,19 @@ export class CreatureMode implements Mode {
       while (performance.now() - start < 24 && this.skipTo > this.sim.generation) this.sim.step();
       if (this.skipTo <= this.sim.generation) this.told = this.sim.generation;
     }
-    this.draw(this.dish, this.race?.sim ?? this.sim, this.race?.generations);
+    if (this.rival) {
+      const { sim, until } = this.rival;
+      const start = performance.now();
+      while (performance.now() - start < 24 && sim.history.length < until) sim.step();
+      if (sim.history.length >= until) {
+        this.rival = null;
+        this.line([this.sim.champions.at(-1)!, sim.champions.at(-1)!], ['Yours', 'Wild']);
+      }
+    }
+    this.draw(this.dish, this.race?.sim ?? this.sim, this.race?.names);
   }
 
-  private draw(dish: Dish, sim: CreatureSim, generations?: number[]): void {
+  private draw(dish: Dish, sim: CreatureSim, names?: string[]): void {
     const { ctx, canvas } = dish;
     const look = looks.get('creatures');
     const ink = inkOn(look.background);
@@ -270,7 +313,7 @@ export class CreatureMode implements Mode {
       ctx.fillText(m === 0 ? 'Start' : `${m / 10} m`, X(m), y + 11 * s);
     }
     const last = this.sim.history.at(-1);
-    if (last && !generations) {
+    if (last && !names) {
       const high = this.rules.goal === 'high';
       ctx.strokeStyle = ctx.fillStyle = ink;
       ctx.globalAlpha = 0.5;
@@ -288,7 +331,7 @@ export class CreatureMode implements Mode {
 
     // Everyone else, as one faint tangle.
     ctx.lineCap = 'round';
-    if (!generations) {
+    if (!names) {
       ctx.globalAlpha = 0.16;
       ctx.strokeStyle = ink;
       ctx.lineWidth = 1.6 * s;
@@ -305,7 +348,7 @@ export class CreatureMode implements Mode {
       ctx.stroke();
     }
     const labels: { x: number; y: number }[] = [];
-    const stars = generations ? generations.map((_, c) => c) : [lead];
+    const stars = names ? names.map((_, c) => c) : [lead];
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
     for (const c of stars) {
@@ -333,7 +376,7 @@ export class CreatureMode implements Mode {
         ctx.fill();
         ctx.stroke();
       }
-      if (generations) {
+      if (names) {
         ctx.fillStyle = ink;
         // Step up past any label already there.
         const at = { x: X(sim.center(c)), y: Y(top) - 9 * s };
@@ -342,16 +385,16 @@ export class CreatureMode implements Mode {
           if (hit) at.y -= 4 * s;
         }
         labels.push(at);
-        ctx.fillText(`Gen ${generations[c]}`, at.x, at.y);
+        ctx.fillText(names[c]!, at.x, at.y);
       }
     }
     // Racers left far behind are named at the edge.
-    if (generations) {
-      const gone = stars.filter((c) => X(sim.center(c)) < 0).map((c) => generations[c]);
+    if (names) {
+      const gone = stars.filter((c) => X(sim.center(c)) < 0).map((c) => names[c]);
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.globalAlpha = 0.7;
-      if (gone.length) ctx.fillText(`← Gen ${gone.join(', ')}`, 12 * s, 14 * s);
+      if (gone.length) ctx.fillText(`← ${gone.join(', ')}`, 12 * s, 14 * s);
     }
     ctx.globalAlpha = 1;
   }
@@ -361,7 +404,7 @@ export class CreatureMode implements Mode {
   }
   reset(seed = this.seed): void {
     this.seed = seed;
-    this.race = null;
+    this.race = this.rival = null;
     this.skipTo = 0;
     this.told = 1;
     this.sim.reset(seed, this.rules);
@@ -388,7 +431,7 @@ export class CreatureMode implements Mode {
     return {
       title: this.name,
       note: CREATURE_PRESETS.find((p) => p.name === this.preset)?.about ?? '',
-      meta: this.race ? `Racing ${this.race.generations.length} champions · seed ${this.seed}` : `Generation ${fmt(this.sim.generation)} · step ${this.sim.clock} of ${fmt(this.rules.life)} · seed ${this.seed}`,
+      meta: this.race ? `Racing ${this.race.names.length} champions · seed ${this.seed}` : `Generation ${fmt(this.sim.generation)} · step ${this.sim.clock} of ${fmt(this.rules.life)} · seed ${this.seed}`,
       rename: this.preset ? undefined : (name: string) => {
         this.keep('rename');
         this.name = name;

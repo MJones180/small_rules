@@ -7,7 +7,7 @@ import { icon, type IconName } from './icons';
 import { GROUPS, LINES, NAMES } from './overview';
 
 type MenuId = 'sims' | 'puzzles' | 'games';
-type Page = 'overview';
+export type Page = 'overview' | 'journey';
 const SIM_GROUPS = GROUPS.filter((g) => g.title !== 'To play');
 /** Number keys follow the order of the menu. */
 export const SIMS: ModeId[] = SIM_GROUPS.flatMap((g) => g.screens);
@@ -39,7 +39,7 @@ export class Nav {
       this.column('Solve', PUZZLE_KINDS.map((id) => this.item(id, NAMES[id], LINES[id], { run: () => o.go(id) }))),
       h('section', null, h('h3', null, 'Today’s puzzles'), daily, foot));
     const games = h('div', { class: 'menu-columns' }, this.column('Play', GAMES.map((g) => this.item(`game:${g.id}`, g.name, g.line, { icon: g.icon, run: () => o.game(g.name) }))));
-    this.el.append(page('overview', 'Overview'), this.tab('sims', 'Simulations', sims), this.tab('puzzles', 'Puzzles', puzzles, paintDaily), this.tab('games', 'Games', games));
+    this.el.append(page('overview', 'Overview'), page('journey', 'Journey'), this.tab('sims', 'Simulations', sims), this.tab('puzzles', 'Puzzles', puzzles, paintDaily), this.tab('games', 'Games', games));
     document.addEventListener('pointerdown', (e) => {
       if (this.open && !this.el.contains(e.target as Node)) this.close();
     });

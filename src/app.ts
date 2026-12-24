@@ -10,19 +10,23 @@ import { GeneticsMode } from './modes/genetics';
 import type { FieldMode } from './modes/field';
 import { createLenia } from './modes/lenia';
 import type { App as Services, Mode, ModeId, Twin } from './modes/mode';
-import { isPuzzleKind, freshSeed } from './modes/mode';
+import { isPuzzleKind, freshSeed, type PuzzleKind } from './modes/mode';
 import { ParticleMode } from './modes/particles';
 import { GamesMode, isGameKey } from './modes/games';
 import { isPuzzleKey, PuzzleMode } from './modes/puzzle';
 import { RecipeMode } from './modes/recipe';
 import { RulebookMode } from './modes/rulebook';
 import { decodePuzzle, decodeSpecimen, linkFor, type Specimen } from './store/codec';
-import { today } from './store/progress';
+import { STEPS, type JourneyStep } from './modes/journey';
+import { LESSONS } from './modes/lessons';
+import { doneSteps, markTried, today } from './store/progress';
 import { gallery, storage } from './store/storage';
 import { AboutCard } from './ui/about';
-import { Nav, SIM_KEYS, SIMS } from './ui/nav';
+import { JourneyPage } from './ui/journey';
+import { Nav, SIM_KEYS, SIMS, type Page } from './ui/nav';
 import { createOverview, NAMES } from './ui/overview';
 import { button, dialog, segmented, toast } from './ui/controls';
+import { ExperimentBench, hasBench } from './modes/bench';
 import { recordClip } from './ui/clip';
 import { fill, fmt, h } from './ui/dom';
 import { createGallery } from './ui/gallery';
@@ -43,7 +47,7 @@ const THEMES = ['auto', 'light', 'dark'] as const;
 
 const SHORTCUTS: [string, string][] = [
   ['Space', 'Play or pause'], ['.', 'Single step'], ['[ and ]', 'Slower, faster'], ['R', 'Restart with the same seed'], ['N', 'New seed'], ['X', 'Randomize rules'],
-  ['Z', 'Undo rule change'], ['S', 'Save to gallery'], ['L', 'Copy share link'], ['G', 'Open gallery'], ['T', 'Lessons'], ['H', 'How it works'], ['O', 'Overview of every screen'], ['1 to 0, -', 'Switch simulation, in menu order'], ['P', 'Puzzles'], ['=', 'Games'], ['F', 'Ambient mode'], ['C', 'Compare with a copy'], ['V', 'Record a clip'], ['Arrows, Enter', 'Move and press inside a focused dish'],
+  ['Z', 'Undo rule change'], ['S', 'Save to gallery'], ['L', 'Copy share link'], ['G', 'Open gallery'], ['T', 'Lessons'], ['H', 'How it works'], ['O', 'Overview of every screen'], ['J', 'Journey'], ['1 to 0, -', 'Switch simulation, in menu order'], ['P', 'Puzzles'], ['=', 'Games'], ['F', 'Ambient mode'], ['C', 'Compare with a copy'], ['V', 'Record a clip'], ['E', 'Experiment'], ['Arrows, Enter', 'Move and press inside a focused dish'],
 ];
 
 const UNDER_THE_DISH: [IconName, string, string][] = [
@@ -61,8 +65,9 @@ const UNDER_THE_DISH: [IconName, string, string][] = [
 ];
 const TOP_RIGHT: [IconName, string, string][] = [
   ['sigma', 'How it works', 'The math and the real code behind each screen, and a list of words to know.'],
+  ['chart', 'Experiment', 'In the panel beside the dish. Runs your dish at many settings of one slider and draws a graph.'],
   ['lesson', 'Lessons', 'Short experiments with a goal.'],
-  ['gallery', 'Gallery', 'Everything you have saved.'],
+  ['gallery', 'Gallery', 'Everything you have saved, and a way to back it up along with your progress.'],
   ['soundOn', 'Sound', 'Plays notes when things happen in the dish.'],
 ];
 
@@ -112,19 +117,20 @@ export class App implements Services {
     },
     won: () => this.chime('win'),
   });
-  private about = new AboutCard({ pick: (name) => { this.mode.pickPreset!(name); this.setPlaying(true); }, explain: () => void this.explain() });
-  private overview = createOverview({ open: (id) => this.switchTo(id), explain: (id) => { this.switchTo(id); void this.explain(); } });
+  private about = new AboutCard({ pick: (name) => { this.mode.pickPreset!(name); this.setPlaying(true); }, explain: () => void this.explain(), experiment: () => this.experiment(), canExperiment: hasBench });
+  private bench = new ExperimentBench({ open: (s) => { this.open(s); this.setPlaying(true); } });
+  private overview = createOverview({ open: (id) => this.switchTo(id), explain: (id) => { this.switchTo(id); void this.explain(); }, journey: () => this.showPage('journey') });
+  private journey = new JourneyPage({ go: (s) => this.takeStep(s) });
+  /** The journey step being worked on, until it is done. */
+  private step: JourneyStep | null = null;
   private nav = new Nav({
-    page: () => this.showOverview(),
+    page: (p) => this.showPage(p),
     go: (id) => this.switchTo(id),
     game: (name) => {
       this.switchTo('games');
       this.mode.pickPreset!(name);
     },
-    daily: (kind) => {
-      this.switchTo(kind, false);
-      void (this.mode as PuzzleMode | RulebookMode | RecipeMode).load(today());
-    },
+    daily: (kind) => this.playDaily(kind),
   });
   /** The dashboard is up, and the dishes behind it are standing still. */
   private onOverview = false;
@@ -165,7 +171,7 @@ export class App implements Services {
       const last = (Object.keys(NAMES) as ModeId[]).find((id) => id === storage.get('mode'));
       this.switchTo(last ?? 'particles');
       // A first visit starts with the tour of what is here.
-      if (!last) this.showOverview();
+      if (!last) this.showPage('overview');
     }
     requestAnimationFrame((t) => {
       this.last = t;
@@ -204,7 +210,7 @@ export class App implements Services {
       'div',
       { class: 'shell' },
       h('header', { class: 'topbar' },
-        h('button', { type: 'button', class: 'brand', title: 'Overview (O)', onclick: () => this.showOverview() }, h('img', { src: `${import.meta.env.BASE_URL}favicon.svg`, alt: '', width: 24, height: 24 }), 'Petri'),
+        h('button', { type: 'button', class: 'brand', title: 'Overview (O)', onclick: () => this.showPage('overview') }, h('img', { src: `${import.meta.env.BASE_URL}favicon.svg`, alt: '', width: 24, height: 24 }), 'Petri'),
         this.nav.el,
         h('div', { class: 'topbar-end' },
           button({ icon: 'sigma', label: 'How it works', kind: 'quiet', key: 'H', onClick: () => void this.explain() }),
@@ -231,6 +237,7 @@ export class App implements Services {
             button({ icon: 'link', label: 'Share', key: 'L', onClick: () => this.share() })))),
       this.panel,
       this.overview,
+      this.journey.el,
     );
   }
 
@@ -245,13 +252,55 @@ export class App implements Services {
     return m;
   }
 
-  private showOverview(): void {
+  private showPage(page: Page): void {
     this.endCompare();
     this.onOverview = true;
     document.body.classList.add('on-overview');
-    this.nav.mark('overview');
-    this.overview.scrollTop = 0;
+    this.nav.mark(page);
+    if (page === 'journey') this.journey.paint();
+    for (const [el, id] of [[this.overview, 'overview'], [this.journey.el, 'journey']] as const) {
+      el.hidden = page !== id;
+      el.scrollTop = 0;
+    }
     scrollTo(0, 0);
+  }
+
+  private playDaily(kind: PuzzleKind): void {
+    this.switchTo(kind, false);
+    void (this.mode as PuzzleMode | RulebookMode | RecipeMode).load(today());
+  }
+
+  /** Go to a step of the journey and set it up. */
+  private takeStep(s: JourneyStep): void {
+    const { task } = s;
+    this.step = s;
+    this.guide.end();
+    if ('lesson' in task) this.guide.begin(LESSONS.find((l) => l.id === task.lesson)!);
+    else if ('puzzle' in task) this.openLink(task.puzzle === 'puzzle' ? `p=level-${task.level}` : `p=${task.puzzle}-level-${task.level}`);
+    else if ('game' in task) this.openLink(`g=${task.game}`);
+    else if ('daily' in task) this.playDaily('rulebook');
+    else {
+      this.switchTo(task.on ?? 'games');
+      if (task.preset) this.mode.pickPreset!(task.preset);
+      if (task.tryOut === 'bench') this.experiment();
+      else if (task.tryOut === 'universe') (this.mode as ParticleMode).breedUniverse();
+      else if (task.tryOut === 'body') (this.mode as CreatureMode).drawBody();
+      else (this.mode as GamesMode).make();
+      markTried(s.id);
+      // Whatever just opened covers the page, so the way onward waits until it closes.
+      document.querySelector('dialog[open]')?.addEventListener('close', () => this.stepDone(), { once: true });
+    }
+  }
+  /** Offer the next step once the current one has been won or tried. */
+  private stepDone(): void {
+    const done = doneSteps();
+    if (!this.step || !done(this.step)) return;
+    const { title } = this.step;
+    const at = STEPS.indexOf(this.step);
+    this.step = null;
+    // Onward from here, and only then back to anything skipped.
+    const next = [...STEPS.slice(at), ...STEPS].find((s) => !done(s));
+    toast(next ? `Journey step done: ${title}` : 'That was the last step. You have finished the journey.', next ? { label: `Next: ${next.title}`, run: () => this.takeStep(next) } : { label: 'See it', run: () => this.showPage('journey') });
   }
 
   visit(id: ModeId): void {
@@ -289,6 +338,9 @@ export class App implements Services {
     const hash = location.hash.slice(1);
     if (!hash) return false;
     history.replaceState(null, '', location.pathname + location.search);
+    return this.openLink(hash);
+  }
+  private openLink(hash: string): boolean {
     if (hash.startsWith('s=')) {
       const s = decodeSpecimen(hash.slice(2));
       if (s) {
@@ -476,7 +528,7 @@ export class App implements Services {
     if (this.title.textContent !== c.title) this.title.textContent = c.title;
     // Presets have fixed names. Anything else is the player's to name.
     this.title.hidden = !!c.rename;
-    if (!this.onOverview) this.nav.mark(this.mode.id, this.mode.link().slice(2).split('-')[0]);
+    if (!this.onOverview) this.nav.mark(this.mode.id, this.mode.id === 'games' ? (this.mode as GamesMode).gameId : undefined);
     this.nameInput.hidden = this.pen.hidden = !c.rename;
     if (document.activeElement !== this.nameInput && this.nameInput.value !== c.title) {
       this.nameInput.value = c.title;
@@ -508,6 +560,13 @@ export class App implements Services {
     });
   }
 
+  /** Test the dish on screen at many settings at once. */
+  private experiment(): void {
+    const s = this.mode.specimen();
+    if (s && hasBench(s.mode)) this.bench.open(s);
+    else toast(`Experiments need sliders, and ${NAMES[this.mode.id]} has none. Try Flocks or Epidemic.`);
+  }
+
   /** The math and the code behind the current screen. Loaded on first use. */
   private async explain(): Promise<void> {
     try {
@@ -528,6 +587,8 @@ export class App implements Services {
 
   chime(kind: 'win' | 'tick'): void {
     sound.chime(kind);
+    // A moment later, once the win has been written down.
+    if (kind === 'win') setTimeout(() => this.stepDone(), 60);
   }
 
   copy(text: string, done: string): void {
@@ -581,7 +642,7 @@ export class App implements Services {
   private createHelp() {
     const box = dialog('Help', 'wide help');
     const list = (items: (readonly [IconName, string, string])[]) => h('ul', { class: 'help-list' }, items.map(([i, name, text]) => h('li', null, icon(i), h('p', null, h('strong', null, name), text))));
-    fill(box.body, h('div', null, h('h3', null, 'Under the dish'), list(UNDER_THE_DISH), h('h3', null, 'At the top right'), list(TOP_RIGHT)), h('div', null, h('h3', null, 'Keyboard shortcuts'), h('dl', { class: 'keys' }, SHORTCUTS.map(([k, what]) => h('div', null, h('dt', null, k.split(/( and | to |, )/).map((p, i) => (i % 2 ? p : h('kbd', null, p)))), h('dd', null, what))))));
+    fill(box.body, h('div', null, h('h3', null, 'Under the dish'), list(UNDER_THE_DISH), h('h3', null, 'Everywhere else'), list(TOP_RIGHT)), h('div', null, h('h3', null, 'Keyboard shortcuts'), h('dl', { class: 'keys' }, SHORTCUTS.map(([k, what]) => h('div', null, h('dt', null, k.split(/( and | to |, )/).map((p, i) => (i % 2 ? p : h('kbd', null, p)))), h('dd', null, what))))));
     return box;
   }
 
@@ -627,14 +688,15 @@ export class App implements Services {
     const action: Record<string, () => void> = {
       '.': () => this.stepOnce(), '[': () => by(-1), ']': () => by(1), r: () => this.mode.reset(), n: () => this.mode.reset(freshSeed()), x: () => this.mode.randomize(),
       z: () => this.mode.undo(), s: () => this.saveCurrent(), l: () => this.share(), g: () => this.openGallery(), h: () => void this.explain(), '?': () => this.helpBox.open(),
-      t: () => this.guide.open(), f: () => this.toggleAmbient(), c: () => this.toggleCompare(), v: () => void this.recordClip(),
+      t: () => this.guide.open(), f: () => this.toggleAmbient(), c: () => this.toggleCompare(), v: () => void this.recordClip(), e: () => this.experiment(),
       ...Object.fromEntries(SIMS.map((id, i) => [SIM_KEYS[i]!, () => this.switchTo(id)])), p: () => this.switchTo('puzzle'), '=': () => this.switchTo('games'),
     };
-    action.o = () => this.showOverview();
+    action.o = () => this.showPage('overview');
+    action.j = () => this.showPage('journey');
     const key = e.key.toLowerCase();
     const run = action[key];
     // With no dish on show, only the keys that lead somewhere work.
-    if (!run || (this.onOverview && !`${SIM_KEYS}=pghto?`.includes(key))) return;
+    if (!run || (this.onOverview && !`${SIM_KEYS}=pghtoj?`.includes(key))) return;
     e.preventDefault();
     run();
   }

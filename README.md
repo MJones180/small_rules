@@ -20,6 +20,12 @@ npm run levels     # search for new campaign levels
 - `public/overview` holds the dashboard pictures, which are captures of the screens.
 - `src/sim/rulebook.ts` and `src/sim/recipe.ts` hold the logic and pattern puzzles, with their levels and fairness checks. `src/modes/detective.ts` is their shared screen.
 - `src/sim/games` holds the rules of the five games, each with a simple player or stored answers that prove its levels can be won. `src/modes/plays.ts` draws and scores them.
+- `src/sim/epidemic.ts` spreads an illness through a moving crowd.
+- `src/sim/bench.ts` lists what the Experiment dialog can change and measure on each screen. `src/modes/bench.ts` runs the trials on background threads and draws the graph.
+- `src/sim/bodies.ts` holds starting bodies for the creature builder (`src/modes/builder.ts`).
+- `src/modes/editor.ts` is the level editor for three of the games. `src/store/levels.ts` checks, keeps, and encodes the levels people make.
+- `src/modes/journey.ts` lists the steps of the Journey, and `src/ui/journey.ts` draws the page. `src/store/progress.ts` works out what is done, solved, and in a row.
+- `src/store/backup.ts` saves and merges backups. `src/offline.ts` and `scripts/sw.js` keep a copy of the built app for use without a connection.
 - `src/modes/base.ts` is the shared base for screens with presets and flat rules.
 - `src/sim/watch.ts` notices events for the live captions and the sound. Every simulation has `snapshot()` and `restore()`, which the time machine and Compare rely on.
 - `src/modes/lessons.ts` lists the lessons. `tests/lessons.test.ts` proves that each can be finished and that none is won by waiting.

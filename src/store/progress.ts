@@ -1,3 +1,4 @@
+import type { JourneyStep } from '../modes/journey';
 import type { PuzzleKind } from '../modes/mode';
 import { storage } from './storage';
 
@@ -25,3 +26,29 @@ export function streakOf(days: ReadonlySet<string>, now: Date): number {
   return n;
 }
 export const streak = (): number => streakOf(new Set((['puzzle', 'rulebook', 'recipe'] as const).flatMap(solvedKeys).filter((k) => /^20\d\d-/.test(k))), new Date());
+
+const listOf = (key: string): string[] => {
+  const v = storage.get(key);
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+};
+export const lessonsDone = (): string[] => listOf('lessons');
+/** Best stars for each game level, keyed like `herd-1`. */
+export function starsWon(): Record<string, number> {
+  const best = (storage.get('games') as { best?: unknown } | null)?.best;
+  return Object.fromEntries(Object.entries(best && typeof best === 'object' ? best : {}).filter((e): e is [string, number] => [1, 2, 3].includes(e[1] as number)));
+}
+/** Remember that a step with nothing to win has been tried. */
+export const markTried = (id: string): void => void storage.set('journey', [...new Set([...listOf('journey'), id])]);
+
+/** A test for whether a step is done, read once from everything saved. It counts wins from before the journey was started. */
+export function doneSteps(): (s: JourneyStep) => boolean {
+  const [lessons, stars, tried] = [new Set(lessonsDone()), starsWon(), new Set(listOf('journey'))];
+  const daily = (['puzzle', 'rulebook', 'recipe'] as const).some((k) => solvedKeys(k).some((d) => /^20\d\d-/.test(d)));
+  return ({ id, task }) => {
+    if ('lesson' in task) return lessons.has(task.lesson);
+    if ('puzzle' in task) return solvedKeys(task.puzzle).includes(`level-${task.level}`);
+    if ('game' in task) return !!stars[task.game];
+    if ('daily' in task) return daily;
+    return tried.has(id);
+  };
+}

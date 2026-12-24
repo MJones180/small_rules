@@ -1,8 +1,10 @@
 import type { Moment } from '../sim/watch';
 import type { Specimen } from '../store/codec';
+import { checkLevel, decodeLevel, encodeLevel, madeLevels, type KeptLevel, type MadeLevel } from '../store/levels';
 import { storage } from '../store/storage';
 import { flatAppearance } from '../ui/appearance';
-import { button, section, tip } from '../ui/controls';
+import { button, section, tip, toast } from '../ui/controls';
+import { EDITABLE, openEditor } from './editor';
 import { Dish } from '../ui/dish';
 import { fill, h } from '../ui/dom';
 import { icon } from '../ui/icons';
@@ -19,7 +21,14 @@ function parse(key: string): { game: GameInfo; level: number } | null {
   const level = Number(n) - 1;
   return game && Number.isInteger(level) && game.levels[level] ? { game, level } : null;
 }
-export const isGameKey = (key: string): boolean => parse(key) !== null;
+const MADE = 'made-';
+export const isGameKey = (key: string): boolean => (key.startsWith(MADE) ? decodeLevel(key.slice(MADE.length)) !== null : parse(key) !== null);
+interface Where {
+  game: GameInfo;
+  level: number;
+  /** A level someone drew. It has an id if it was drawn here. */
+  made?: MadeLevel & { id?: string };
+}
 
 export class GamesMode implements Mode {
   readonly id = 'games';
@@ -30,6 +39,7 @@ export class GamesMode implements Mode {
   readonly dishes = [this.dish];
   private info: GameInfo = GAMES[0]!;
   private level = 0;
+  private made: Where['made'] | null = null;
   private play!: Play;
   private best: Record<string, number> = {};
   private card = h('div', { class: 'game-card', role: 'status' });
@@ -39,6 +49,7 @@ export class GamesMode implements Mode {
   private how = h('ul', { class: 'bullets' });
   private starRule = tip('');
   private idea = h('p', null);
+  private yours = h('div', { class: 'made-list' });
 
   constructor(private app: App) {
     const saved = storage.get('games') as { best?: Record<string, unknown>; last?: unknown } | null;
@@ -52,6 +63,7 @@ export class GamesMode implements Mode {
     this.panel = h('div', { class: 'panel-inner' },
       section('Games', this.list),
       section('Level', this.levels, this.starRule),
+      section('Your levels', this.yours, h('div', { class: 'row' }, button({ icon: 'hammer', label: 'Make a level', onClick: () => this.edit(EDITABLE.find((g) => g === this.info.id) ?? 'herd') }))),
       section('How to play', this.how),
       section('The idea behind it', this.idea),
       flatAppearance('games', { colors: [{ key: 'you', label: 'You' }, { key: 'others', label: 'Others' }, { key: 'goal', label: 'Goal' }, { key: 'danger', label: 'Danger' }, { key: 'background', label: 'Background' }], extra: [tip('Runners in the races wear your Particles colors.')] }),
@@ -60,7 +72,26 @@ export class GamesMode implements Mode {
     this.load(last ?? { game: this.info, level: 0 });
   }
 
+  get gameId(): string {
+    return this.info.id;
+  }
+  /** Open the level editor, starting from nothing. */
+  make(): void {
+    this.edit('herd');
+  }
+  private edit(from: KeptLevel | (typeof EDITABLE)[number]): void {
+    openEditor(from, { play: (made) => this.playMade(made), closed: () => this.paintYours() });
+  }
+  private playMade(made: MadeLevel & { id?: string }): void {
+    this.load({ game: GAMES.find((g) => g.id === made.game)!, level: 0, made });
+  }
+  begin(): void {
+    this.paintYours();
+  }
+
   open(key: string): void {
+    const sent = key.startsWith(MADE) ? decodeLevel(key.slice(MADE.length)) : null;
+    if (sent) return this.playMade(sent);
     const to = parse(key);
     if (to) this.load(to);
   }
@@ -77,12 +108,14 @@ export class GamesMode implements Mode {
     return `${this.info.id}-${this.level + 1}`;
   }
 
-  private load(to: { game: GameInfo; level: number }): void {
+  private load(to: Where): void {
     this.info = to.game;
     this.level = to.level;
-    this.store();
-    this.deal(this.info.create(this.level, freshSeed(), this.host));
+    this.made = to.made ?? null;
+    if (!this.made) this.store();
+    this.deal(this.fresh());
   }
+  private fresh = (): Play => (this.made ? this.info.make!(this.made.level as never, freshSeed(), this.host) : this.info.create(this.level, freshSeed(), this.host));
   private store(): void {
     storage.set('games', { best: this.best, last: this.key });
   }
@@ -118,12 +151,28 @@ export class GamesMode implements Mode {
     const total = (g: GameInfo) => g.levels.reduce((s, _, i) => s + (this.best[`${g.id}-${i + 1}`] ?? 0), 0);
     fill(this.list, GAMES.map((g) => h('button', { type: 'button', class: 'game', 'aria-pressed': String(g === this.info), onclick: () => this.load({ game: g, level: this.next(g) }) },
       icon(g.icon, 20), h('span', null, h('strong', null, g.name), h('small', null, g.line)), h('span', { class: 'tally', 'aria-label': `${total(g)} of ${g.levels.length * 3} stars` }, `${total(g)}/${g.levels.length * 3}`, h('i', null, '★')))));
-    fill(this.levels, this.info.levels.map((l, i) => h('button', { type: 'button', class: 'level starred', title: l.name, 'aria-label': `Level ${i + 1}, ${l.name}`, 'aria-pressed': String(i === this.level), onclick: () => this.load({ game: this.info, level: i }) },
+    fill(this.levels, this.info.levels.map((l, i) => h('button', { type: 'button', class: 'level starred', title: l.name, 'aria-label': `Level ${i + 1}, ${l.name}`, 'aria-pressed': String(i === this.level && !this.made), onclick: () => this.load({ game: this.info, level: i }) },
       String(i + 1), starRow(this.best[`${this.info.id}-${i + 1}`] ?? 0))));
     fill(this.tools, this.play.tools);
     fill(this.how, this.info.how.map((t) => h('li', null, t)));
     this.starRule.textContent = this.info.stars;
     this.idea.textContent = this.info.idea;
+    this.paintYours();
+  }
+  private paintYours(): void {
+    const all = madeLevels.all();
+    fill(this.yours, all.length === 0 && tip('Draw your own Sheepdog, Firebreak, or Lamplighter level, beat it, and send it to a friend.'), all.map((l) => h('div', { class: 'made', 'aria-current': this.made?.id === l.id ? 'true' : undefined },
+      h('button', { type: 'button', class: 'made-play', onclick: () => this.playMade(l) }, h('strong', null, l.level.name), h('small', null, `${GAMES.find((g) => g.id === l.game)!.name}, ${l.won ? 'ready to share' : 'not beaten yet'}`)),
+      button({ icon: 'edit', label: `Edit ${l.level.name}`, iconOnly: true, kind: 'quiet', onClick: () => this.edit(l) }),
+      l.won && button({ icon: 'link', label: `Copy a link to ${l.level.name}`, iconOnly: true, kind: 'quiet', onClick: () => this.send(l) }),
+      button({ icon: 'trash', label: `Delete ${l.level.name}`, iconOnly: true, kind: 'quiet', onClick: () => {
+        madeLevels.remove(l.id);
+        this.paintYours();
+        toast(`Deleted ${l.level.name}`, { label: 'Undo', run: () => { madeLevels.replace(all); this.paintYours(); } });
+      } }))));
+  }
+  private send(l: MadeLevel): void {
+    this.app.copy(`${location.origin}${location.pathname}#g=${MADE}${encodeLevel(l)}`, 'Link copied. It opens straight into your level.');
   }
 
   private paintCard(): void {
@@ -134,9 +183,10 @@ export class GamesMode implements Mode {
     if (over) {
       const won = play.phase === 'won';
       const again = button({ icon: 'reset', label: 'Play again', kind: won ? 'plain' : 'primary', onClick: () => this.reset() });
-      const more = won && this.level + 1 < this.info.levels.length && button({ icon: 'right', label: 'Next level', kind: 'primary', onClick: () => this.load({ game: this.info, level: this.level + 1 }) });
+      const mine = won && this.made?.id && this.made;
+      const more = mine ? button({ icon: 'link', label: 'Copy the link', kind: 'primary', onClick: () => this.send(mine) }) : won && !this.made && this.level + 1 < this.info.levels.length && button({ icon: 'right', label: 'Next level', kind: 'primary', onClick: () => this.load({ game: this.info, level: this.level + 1 }) });
       main = more || again;
-      body = [won ? starRow(play.stars()) : null, h('h3', null, won ? (play.stars() === 3 ? 'Perfect' : 'Well done') : 'Not this time'), h('p', null, play.verdict()), h('div', { class: 'row' }, more || null, again)];
+      body = [won ? starRow(play.stars()) : null, h('h3', null, won ? (play.stars() === 3 ? 'Perfect' : 'Well done') : 'Not this time'), h('p', null, mine ? 'You beat your own level, so it can be won. Send it to a friend.' : play.verdict()), h('div', { class: 'row' }, more || null, again)];
     } else if (play.phase === 'ready') {
       const c = play.card?.();
       if (c) body = [h('h3', null, c.title), h('p', null, c.text), ...c.controls];
@@ -155,7 +205,17 @@ export class GamesMode implements Mode {
     if (this.play.phase !== 'play') return;
     this.play.step();
     const phase = this.play.phase as Play['phase'];
-    if (phase === 'won') {
+    if (phase === 'won' && this.made) {
+      if (this.made.id) {
+        // Whatever the maker managed becomes the mark to beat.
+        const { id, game, level, won } = this.made;
+        if (!won) {
+          this.made = { ...checkLevel({ game, won: true, level: { ...level, ...this.play.proof?.() } }), id };
+          madeLevels.keep(this.made as KeptLevel);
+        }
+        this.paintYours();
+      }
+    } else if (phase === 'won') {
       const stars = this.play.stars();
       if (stars > (this.best[this.key] ?? 0)) this.best[this.key] = stars;
       this.store();
@@ -174,14 +234,15 @@ export class GamesMode implements Mode {
   refresh(): void {}
   /** Try the level again. */
   reset(): void {
-    this.deal(retry(this.info, this.level, freshSeed(), this.host, this.play));
+    this.deal(retry(this.play, this.host, this.fresh));
   }
   caption(): Caption {
+    if (this.made) return { title: this.made.level.name, note: `${this.info.name}. ${this.made.id ? 'Your own level.' : this.made.won ? 'Someone made this for you, and has beaten it.' : 'Someone made this. They have not beaten it yet.'}`, meta: this.play.meta() };
     const { name } = this.info.levels[this.level]!;
     return { title: this.info.name, note: `Level ${this.level + 1}. ${name}`, meta: this.play.meta() };
   }
   link(): string {
-    return `g=${this.key}`;
+    return `g=${this.made ? MADE + encodeLevel(this.made) : this.key}`;
   }
   steps(): number {
     return this.play.steps;

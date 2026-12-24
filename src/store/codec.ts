@@ -1,6 +1,6 @@
 import { AUTOMATA_LIMITS, type AutomataRules, type CellRule } from '../sim/automata';
 import { CHEMISTRY_LIMITS, type ChemistryRules } from '../sim/chemistry';
-import { CREATURE_LIMITS, type CreatureRules } from '../sim/creatures';
+import { BODY_SPAN, BODY_TALL, CREATURE_LIMITS, JOINTS, LINKS, type CreatureBody, type CreatureRules } from '../sim/creatures';
 import { EPIDEMIC_LIMITS, type EpidemicRules } from '../sim/epidemic';
 import { FLOCK_LIMITS, type FlockRules } from '../sim/flock';
 import { MATERIALS, SAND_LIMITS, SAND_SCENES, type SandRules } from '../sim/sand';
@@ -31,23 +31,23 @@ export type LabMode = Specimen['mode'];
 export const MAX_LINK = 16000;
 export const MAX_NAME = 60;
 
-class Invalid extends Error {}
+export class Invalid extends Error {}
 type Dict = Record<string, unknown>;
 
-const dict = (v: unknown): Dict => {
+export const dict = (v: unknown): Dict => {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) throw new Invalid('expected an object');
   return v as Dict;
 };
-const num = (v: unknown, [lo, hi]: readonly [number, number], whole = false): number => {
+export const num = (v: unknown, [lo, hi]: readonly [number, number], whole = false): number => {
   if (typeof v !== 'number' || !Number.isFinite(v)) throw new Invalid('expected a number');
   const c = Math.min(hi, Math.max(lo, v));
   return whole ? Math.round(c) : c;
 };
-const list = (v: unknown, [lo, hi]: readonly [number, number]): unknown[] => {
+export const list = (v: unknown, [lo, hi]: readonly [number, number]): unknown[] => {
   if (!Array.isArray(v) || v.length < lo || v.length > hi) throw new Invalid('unexpected list length');
   return v;
 };
-const text = (v: unknown, max: number): string => {
+export const text = (v: unknown, max: number): string => {
   if (typeof v !== 'string') throw new Invalid('expected text');
   // Control characters have no place in a name.
   return v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
@@ -113,7 +113,7 @@ export function checkEvolution(input: unknown): EvolutionRules {
   };
 }
 
-const oneOf = <T extends string>(x: unknown, options: readonly T[]): T => {
+export const oneOf = <T extends string>(x: unknown, options: readonly T[]): T => {
   const hit = options.find((o) => o === x);
   if (!hit) throw new Invalid('unknown option');
   return hit;
@@ -177,6 +177,18 @@ export function checkCreatures(input: unknown): CreatureRules {
   return {
     population: num(v.population, L.population, true), mutation: num(v.mutation, L.mutation), elite: num(v.elite, L.elite, true), gravity: num(v.gravity, L.gravity),
     hills: num(v.hills, L.hills), life: num(v.life, L.life, true), goal: oneOf(v.goal, ['far', 'high']),
+    // Links from before bodies could be drawn do not mention them.
+    body: v.body === undefined || v.body === null ? null : checkBody(v.body), keepBody: v.keepBody !== false,
+  };
+}
+function checkBody(input: unknown): CreatureBody {
+  const v = dict(input);
+  return {
+    joints: list(v.joints, [JOINTS, JOINTS]).map((j) => {
+      const [x, y, grip] = list(j, [3, 3]);
+      return [num(x, [-BODY_SPAN, BODY_SPAN]), num(y, [0, BODY_TALL]), num(grip, [0, 1])];
+    }),
+    links: [...new Set(list(v.links, [0, LINKS.length]).map((k) => num(k, [0, LINKS.length - 1], true)))].sort((a, b) => a - b),
   };
 }
 
@@ -251,8 +263,8 @@ export function checkSpecimen(input: unknown): Specimen {
   }
 }
 
-const toUrl = (s: string) => s.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const fromUrl = (s: string) => s.replace(/-/g, '+').replace(/_/g, '/');
+export const toUrl = (s: string) => s.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+export const fromUrl = (s: string) => s.replace(/-/g, '+').replace(/_/g, '/');
 
 export function encodeSpecimen(s: Specimen): string {
   const bytes = new TextEncoder().encode(JSON.stringify(s));

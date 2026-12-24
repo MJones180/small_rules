@@ -35,7 +35,7 @@ export class LessonGuide {
     this.box.open();
   }
 
-  private begin(l: Lesson): void {
+  begin(l: Lesson): void {
     this.lesson = null; // stay quiet while the dish is being set up
     this.from = structuredClone(this.o.start(l));
     this.lesson = l;
@@ -44,7 +44,7 @@ export class LessonGuide {
     this.paint();
     this.card.parentElement?.scrollTo({ top: 0 });
   }
-  private end(): void {
+  end(): void {
     this.lesson = null;
     this.card.hidden = true;
   }
