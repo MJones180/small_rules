@@ -71,7 +71,7 @@ export function particleAppearance(o: { species: () => number; trails?: boolean 
 }
 
 /** Appearance controls for the screens whose look is a flat list of settings. */
-export function flatAppearance<K extends 'evolution' | 'genetics' | 'creatures' | 'flock' | 'sand' | 'games'>(mode: K, o: {
+export function flatAppearance<K extends 'evolution' | 'genetics' | 'creatures' | 'flock' | 'epidemic' | 'sand' | 'games'>(mode: K, o: {
   colors: { key: string; label: string; /** Settings that must change for this color to show. */ also?: () => Record<string, string> }[];
   sizeLabel?: string;
   extra?: HTMLElement[];

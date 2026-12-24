@@ -1,6 +1,7 @@
-import type { Difficulty } from '../sim/puzzle';
+import { dailyDraft, type Difficulty } from '../sim/puzzle';
 import type { Moment } from '../sim/watch';
 import type { Specimen } from '../store/codec';
+import { isPastDate, longDate, today } from '../store/progress';
 import { storage } from '../store/storage';
 import { button, section } from '../ui/controls';
 import type { Dish } from '../ui/dish';
@@ -33,6 +34,8 @@ export abstract class DetectiveMode<P extends { seed: number }> implements Mode 
   protected checkBtn: HTMLButtonElement;
   protected hintBtn: HTMLButtonElement;
   private records: Record<string, Solved> = {};
+  /** One square per check, for sharing without giving anything away. */
+  private squares = '';
   private grid = h('div', { class: 'levels', role: 'group', 'aria-label': 'Levels' });
   private kinds;
 
@@ -65,7 +68,7 @@ export abstract class DetectiveMode<P extends { seed: number }> implements Mode 
 
   valid(key: string): boolean {
     const n = /^level-(\d{1,2})$/.exec(key);
-    return n ? Number(n[1]) >= 1 && Number(n[1]) <= this.levels.length : NEW.test(key);
+    return n ? Number(n[1]) >= 1 && Number(n[1]) <= this.levels.length : NEW.test(key) || isPastDate(key);
   }
   private get n(): number {
     return this.key.startsWith('level-') ? Number(this.key.slice(6)) : 0;
@@ -79,13 +82,15 @@ export abstract class DetectiveMode<P extends { seed: number }> implements Mode 
   async load(key: string): Promise<void> {
     this.key = key;
     this.checks = this.hints = 0;
+    this.squares = '';
     this.solved = this.busy = false;
     this.puzzle = null;
     this.say('');
     const m = NEW.exec(key);
     this.paint();
     try {
-      const p = m ? await this.draft(m[1] as Difficulty, Number(m[2])) : this.levels[this.n - 1]!;
+      const day = isPastDate(key) ? dailyDraft(this.id, key) : null;
+      const p = m ? await this.draft(m[1] as Difficulty, Number(m[2])) : day ? await this.draft(day.difficulty, day.seed) : this.levels[this.n - 1]!;
       if (this.key !== key) return;
       this.puzzle = p;
     } catch {
@@ -115,6 +120,7 @@ export abstract class DetectiveMode<P extends { seed: number }> implements Mode 
     else {
       this.checks++;
       this.solved = verdict.won;
+      this.squares += verdict.won ? '🟩' : '⬜';
       this.app.chime(verdict.won ? 'win' : 'tick');
       if (verdict.won) {
         const old = this.records[key];
@@ -132,14 +138,20 @@ export abstract class DetectiveMode<P extends { seed: number }> implements Mode 
     fill(this.result, h('div', { class: 'win' }, h('strong', null, 'Solved'), h('p', null, `${plural(this.checks, 'check')}, ${plural(this.hints, 'hint')}. ${this.praise()}`),
       h('div', { class: 'row' },
         next && button({ icon: 'right', label: 'Next puzzle', kind: 'primary', onClick: () => void this.load(`level-${this.n + 1}`) }),
-        !this.n && button({ icon: 'dice', label: 'Another one', kind: 'primary', onClick: () => void this.load(`${this.key.split('-')[0]}-${freshSeed()}`) }),
+        NEW.test(this.key) && button({ icon: 'dice', label: 'Another one', kind: 'primary', onClick: () => void this.load(`${this.key.split('-')[0]}-${freshSeed()}`) }),
+        button({ icon: 'link', label: 'Copy result', onClick: () => this.app.copy(this.resultText(), 'Result copied') }),
         s && button({ icon: 'flask', label: 'Open in lab', onClick: () => this.app.open(s) }))));
   }
+  private resultText(): string {
+    const name = this.id === 'rulebook' ? 'Rulebook' : 'Recipe';
+    return `Petri ${name} ${this.n ? `level ${this.n}` : isPastDate(this.key) ? this.key : 'endless puzzle'}\n${this.squares} ${plural(this.checks, 'check')}, ${plural(this.hints, 'hint')}\n${location.origin}${location.pathname}#${this.link()}`;
+  }
   protected paint(): void {
+    const day = today();
     fill(this.grid, this.levels.map((l, i) => {
       const k = `level-${i + 1}`;
       return h('button', { type: 'button', class: 'level', title: l.title, 'aria-label': `Level ${i + 1}: ${l.title}${this.records[k] ? ', solved' : ''}`, 'aria-pressed': String(k === this.key), onclick: () => void this.load(k) }, String(i + 1), this.records[k] && icon('check', 12));
-    }));
+    }), h('button', { type: 'button', class: 'level daily', 'aria-pressed': String(this.key === day), onclick: () => void this.load(day) }, 'Daily puzzle', this.records[day] && icon('check', 12)));
     this.checkBtn.disabled = !this.puzzle || this.busy || this.solved;
     this.hintBtn.disabled = !this.puzzle || this.solved;
     this.stage?.classList.toggle('solved', this.solved);
@@ -148,6 +160,7 @@ export abstract class DetectiveMode<P extends { seed: number }> implements Mode 
 
   caption(): Caption {
     const l = this.levels[this.n - 1];
+    if (isPastDate(this.key)) return { title: 'Daily puzzle', note: this.puzzle ? `${longDate(this.key)}. ${dailyDraft(this.id, this.key).difficulty === 'fiendish' ? 'Weekends are harder.' : 'Everyone gets the same one.'}` : 'Making today’s puzzle…', meta: this.puzzle ? `${this.size()} · step ${fmt(this.steps())}` : '' };
     const d = this.key.split('-')[0] ?? '';
     return { title: l ? l.title : 'Endless puzzle', note: l ? l.note : this.puzzle ? `${d.charAt(0).toUpperCase()}${d.slice(1)}. Made from scratch.` : 'Making a puzzle…', meta: this.puzzle ? `${this.size()} · step ${fmt(this.steps())}` : '' };
   }

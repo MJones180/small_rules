@@ -2,6 +2,7 @@ import { AutomataMode } from './modes/automata';
 import { createChemistry } from './modes/chemistry';
 import { CreatureMode } from './modes/creatures';
 import { createSlime } from './modes/slime';
+import { EpidemicMode } from './modes/epidemic';
 import { FlockMode } from './modes/flock';
 import { SandMode } from './modes/sand';
 import { EvolutionMode } from './modes/evolution';
@@ -9,16 +10,18 @@ import { GeneticsMode } from './modes/genetics';
 import type { FieldMode } from './modes/field';
 import { createLenia } from './modes/lenia';
 import type { App as Services, Mode, ModeId, Twin } from './modes/mode';
-import { isPuzzleKind, PUZZLE_KINDS, freshSeed } from './modes/mode';
+import { isPuzzleKind, freshSeed } from './modes/mode';
 import { ParticleMode } from './modes/particles';
 import { GamesMode, isGameKey } from './modes/games';
 import { isPuzzleKey, PuzzleMode } from './modes/puzzle';
 import { RecipeMode } from './modes/recipe';
 import { RulebookMode } from './modes/rulebook';
 import { decodePuzzle, decodeSpecimen, linkFor, type Specimen } from './store/codec';
+import { today } from './store/progress';
 import { gallery, storage } from './store/storage';
 import { AboutCard } from './ui/about';
-import { createOverview } from './ui/overview';
+import { Nav, SIM_KEYS, SIMS } from './ui/nav';
+import { createOverview, NAMES } from './ui/overview';
 import { button, dialog, segmented, toast } from './ui/controls';
 import { recordClip } from './ui/clip';
 import { fill, fmt, h } from './ui/dom';
@@ -28,20 +31,6 @@ import { icon, type IconName } from './ui/icons';
 import { sound } from './ui/sound';
 import { Timeline } from './ui/timeline';
 
-const TABS: { id: ModeId; label: string }[] = [
-  { id: 'particles', label: 'Particles' },
-  { id: 'flock', label: 'Flocks' },
-  { id: 'automata', label: 'Automata' },
-  { id: 'sand', label: 'Sand' },
-  { id: 'chemistry', label: 'Chemistry' },
-  { id: 'lenia', label: 'Lenia' },
-  { id: 'slime', label: 'Slime' },
-  { id: 'evolution', label: 'Evolution' },
-  { id: 'genetics', label: 'Genetics' },
-  { id: 'creatures', label: 'Creatures' },
-  { id: 'puzzle', label: 'Puzzles' },
-  { id: 'games', label: 'Games' },
-];
 const SPEEDS = [0.25, 0.5, 1, 2, 4] as const;
 /** Captions stay up this long, and a new one waits at least as long as `CAPTION_GAP`. */
 const CAPTION_MS = 5000;
@@ -54,7 +43,7 @@ const THEMES = ['auto', 'light', 'dark'] as const;
 
 const SHORTCUTS: [string, string][] = [
   ['Space', 'Play or pause'], ['.', 'Single step'], ['[ and ]', 'Slower, faster'], ['R', 'Restart with the same seed'], ['N', 'New seed'], ['X', 'Randomize rules'],
-  ['Z', 'Undo rule change'], ['S', 'Save to gallery'], ['L', 'Copy share link'], ['G', 'Open gallery'], ['T', 'Lessons'], ['H', 'How it works'], ['O', 'Overview of every screen'], ['1 to 0, -, =', 'Switch screen, in tab order'], ['F', 'Ambient mode'], ['C', 'Compare with a copy'], ['V', 'Record a clip'], ['Arrows, Enter', 'Move and press inside a focused dish'],
+  ['Z', 'Undo rule change'], ['S', 'Save to gallery'], ['L', 'Copy share link'], ['G', 'Open gallery'], ['T', 'Lessons'], ['H', 'How it works'], ['O', 'Overview of every screen'], ['1 to 0, -', 'Switch simulation, in menu order'], ['P', 'Puzzles'], ['=', 'Games'], ['F', 'Ambient mode'], ['C', 'Compare with a copy'], ['V', 'Record a clip'], ['Arrows, Enter', 'Move and press inside a focused dish'],
 ];
 
 const UNDER_THE_DISH: [IconName, string, string][] = [
@@ -96,7 +85,6 @@ export class App implements Services {
   private meta = h('p', { class: 'meta' });
   private stage = h('div', { class: 'stage' });
   private panel = h('aside', { class: 'panel', 'aria-label': 'Controls' });
-  private tabs = new Map<ModeId, HTMLButtonElement>();
   private playBtn = button({ icon: 'play', label: 'Play', iconOnly: true, kind: 'primary', key: 'Space', onClick: () => this.setPlaying(!this.playing) });
   private undoBtn = button({ icon: 'undo', label: 'Undo', key: 'Z', onClick: () => this.mode.undo() });
   private saveBtn = button({ icon: 'save', label: 'Save', key: 'S', onClick: () => this.saveCurrent() });
@@ -126,7 +114,18 @@ export class App implements Services {
   });
   private about = new AboutCard({ pick: (name) => { this.mode.pickPreset!(name); this.setPlaying(true); }, explain: () => void this.explain() });
   private overview = createOverview({ open: (id) => this.switchTo(id), explain: (id) => { this.switchTo(id); void this.explain(); } });
-  private overviewTab = h('button', { type: 'button', onclick: () => this.showOverview() }, 'Overview');
+  private nav = new Nav({
+    page: () => this.showOverview(),
+    go: (id) => this.switchTo(id),
+    game: (name) => {
+      this.switchTo('games');
+      this.mode.pickPreset!(name);
+    },
+    daily: (kind) => {
+      this.switchTo(kind, false);
+      void (this.mode as PuzzleMode | RulebookMode | RecipeMode).load(today());
+    },
+  });
   /** The dashboard is up, and the dishes behind it are standing still. */
   private onOverview = false;
   private live = h('p', { class: 'live', role: 'status' });
@@ -163,7 +162,7 @@ export class App implements Services {
     this.stage.addEventListener('click', () => this.ambient && matchMedia('(pointer: coarse)').matches && this.toggleAmbient());
     addEventListener('hashchange', () => this.route());
     if (!this.route()) {
-      const last = [...TABS.map((t) => t.id), ...PUZZLE_KINDS].find((id) => id === storage.get('mode'));
+      const last = (Object.keys(NAMES) as ModeId[]).find((id) => id === storage.get('mode'));
       this.switchTo(last ?? 'particles');
       // A first visit starts with the tour of what is here.
       if (!last) this.showOverview();
@@ -175,7 +174,6 @@ export class App implements Services {
   }
 
   private layout(): HTMLElement {
-    for (const t of TABS) this.tabs.set(t.id, h('button', { type: 'button', onclick: () => this.switchTo(t.id) }, t.label));
     const soundBtn = button({ icon: 'soundOff', label: 'Turn sound on', iconOnly: true, kind: 'quiet', onClick: async () => {
       const on = await sound.toggle();
       soundBtn.replaceChildren(icon(on ? 'soundOn' : 'soundOff'));
@@ -207,7 +205,7 @@ export class App implements Services {
       { class: 'shell' },
       h('header', { class: 'topbar' },
         h('button', { type: 'button', class: 'brand', title: 'Overview (O)', onclick: () => this.showOverview() }, h('img', { src: `${import.meta.env.BASE_URL}favicon.svg`, alt: '', width: 24, height: 24 }), 'Petri'),
-        h('nav', { 'aria-label': 'Screens' }, this.overviewTab, [...this.tabs.values()]),
+        this.nav.el,
         h('div', { class: 'topbar-end' },
           button({ icon: 'sigma', label: 'How it works', kind: 'quiet', key: 'H', onClick: () => void this.explain() }),
           button({ icon: 'lesson', label: 'Lessons', kind: 'quiet', key: 'T', onClick: () => this.guide.open() }),
@@ -241,7 +239,7 @@ export class App implements Services {
   private getMode(id: ModeId): Mode {
     let m = this.modes.get(id);
     if (!m) {
-      m = { particles: () => new ParticleMode(this), automata: () => new AutomataMode(this), chemistry: () => createChemistry(this), lenia: () => createLenia(this), slime: () => createSlime(this), creatures: () => new CreatureMode(this), flock: () => new FlockMode(this), sand: () => new SandMode(this), evolution: () => new EvolutionMode(this), genetics: () => new GeneticsMode(this), puzzle: () => new PuzzleMode(this), games: () => new GamesMode(this), rulebook: () => new RulebookMode(this), recipe: () => new RecipeMode(this) }[id]();
+      m = { particles: () => new ParticleMode(this), automata: () => new AutomataMode(this), chemistry: () => createChemistry(this), lenia: () => createLenia(this), slime: () => createSlime(this), creatures: () => new CreatureMode(this), flock: () => new FlockMode(this), epidemic: () => new EpidemicMode(this), sand: () => new SandMode(this), evolution: () => new EvolutionMode(this), genetics: () => new GeneticsMode(this), puzzle: () => new PuzzleMode(this), games: () => new GamesMode(this), rulebook: () => new RulebookMode(this), recipe: () => new RecipeMode(this) }[id]();
       this.modes.set(id, m);
     }
     return m;
@@ -251,9 +249,7 @@ export class App implements Services {
     this.endCompare();
     this.onOverview = true;
     document.body.classList.add('on-overview');
-    for (const el of this.tabs.values()) el.removeAttribute('aria-current');
-    this.overviewTab.setAttribute('aria-current', 'page');
-    this.overviewTab.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+    this.nav.mark('overview');
     this.overview.scrollTop = 0;
     scrollTo(0, 0);
   }
@@ -264,7 +260,6 @@ export class App implements Services {
   private switchTo(id: ModeId, begin = true): void {
     this.onOverview = false;
     document.body.classList.remove('on-overview');
-    this.overviewTab.removeAttribute('aria-current');
     const next = this.getMode(id);
     const before = this.mode as Mode | undefined;
     this.mode = next;
@@ -284,14 +279,6 @@ export class App implements Services {
     this.about.show(id);
     this.panel.scrollTop = 0;
     this.owed = 0;
-    for (const [key, el] of this.tabs) {
-      if (key === (isPuzzleKind(id) ? 'puzzle' : id)) {
-        el.setAttribute('aria-current', 'page');
-        // On phones the tabs scroll sideways.
-        el.scrollIntoView?.({ block: 'nearest', inline: 'center' });
-      }
-      else el.removeAttribute('aria-current');
-    }
     if (begin) this.mode.begin?.();
     this.mode.refresh();
     this.changed();
@@ -341,6 +328,7 @@ export class App implements Services {
     else if (s.mode === 'automata') (m as AutomataMode).load(s);
     else if (s.mode === 'evolution') (m as EvolutionMode).load(s);
     else if (s.mode === 'genetics') (m as GeneticsMode).load(s);
+    else if (s.mode === 'epidemic') (m as EpidemicMode).load(s);
     else if (s.mode === 'flock') (m as FlockMode).load(s);
     else if (s.mode === 'sand') (m as SandMode).load(s);
     else if (s.mode === 'creatures') (m as CreatureMode).load(s);
@@ -488,6 +476,7 @@ export class App implements Services {
     if (this.title.textContent !== c.title) this.title.textContent = c.title;
     // Presets have fixed names. Anything else is the player's to name.
     this.title.hidden = !!c.rename;
+    if (!this.onOverview) this.nav.mark(this.mode.id, this.mode.link().slice(2).split('-')[0]);
     this.nameInput.hidden = this.pen.hidden = !c.rename;
     if (document.activeElement !== this.nameInput && this.nameInput.value !== c.title) {
       this.nameInput.value = c.title;
@@ -639,13 +628,13 @@ export class App implements Services {
       '.': () => this.stepOnce(), '[': () => by(-1), ']': () => by(1), r: () => this.mode.reset(), n: () => this.mode.reset(freshSeed()), x: () => this.mode.randomize(),
       z: () => this.mode.undo(), s: () => this.saveCurrent(), l: () => this.share(), g: () => this.openGallery(), h: () => void this.explain(), '?': () => this.helpBox.open(),
       t: () => this.guide.open(), f: () => this.toggleAmbient(), c: () => this.toggleCompare(), v: () => void this.recordClip(),
-      ...Object.fromEntries(TABS.map((t, i) => ['1234567890-='[i]!, () => this.switchTo(t.id)])),
+      ...Object.fromEntries(SIMS.map((id, i) => [SIM_KEYS[i]!, () => this.switchTo(id)])), p: () => this.switchTo('puzzle'), '=': () => this.switchTo('games'),
     };
     action.o = () => this.showOverview();
     const key = e.key.toLowerCase();
     const run = action[key];
     // With no dish on show, only the keys that lead somewhere work.
-    if (!run || (this.onOverview && !'1234567890-=ghto?'.includes(key))) return;
+    if (!run || (this.onOverview && !`${SIM_KEYS}=pghto?`.includes(key))) return;
     e.preventDefault();
     run();
   }

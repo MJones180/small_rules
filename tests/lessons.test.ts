@@ -7,6 +7,8 @@ import { AUTOMATA_PRESETS, AutomataSim, type AutomataRules } from '../src/sim/au
 import { CreatureSim, defaultCreatureRules } from '../src/sim/creatures';
 import { defaultFlockRules, FlockSim } from '../src/sim/flock';
 import { defaultSandRules, SandSim } from '../src/sim/sand';
+import { EPIDEMIC_PRESETS } from '../src/modes/epidemic';
+import { defaultEpidemicRules, EpidemicSim } from '../src/sim/epidemic';
 import { FLOCK_PRESETS } from '../src/modes/flock';
 import { SAND_PRESETS } from '../src/modes/sand';
 import { ChemistrySim, defaultChemistryRules } from '../src/sim/chemistry';
@@ -41,6 +43,7 @@ function bench(mode: string, preset: string, setup = {}): Bench {
   if (mode === 'automata') return new AutomataSim(21, AUTOMATA_PRESETS[preset]!.make()) as unknown as Bench;
   if (mode === 'chemistry') return new ChemistrySim(get(CHEMISTRY_PRESETS, preset).seed, { ...defaultChemistryRules(), ...get(CHEMISTRY_PRESETS, preset).rules }) as unknown as Bench;
   if (mode === 'creatures') return new CreatureSim(3, { ...defaultCreatureRules(), ...setup }) as unknown as Bench;
+  if (mode === 'epidemic') return new EpidemicSim(1, { ...defaultEpidemicRules(), ...get(EPIDEMIC_PRESETS, preset).rules, ...setup }) as unknown as Bench;
   if (mode === 'flock') return new FlockSim(1, { ...defaultFlockRules(), ...get(FLOCK_PRESETS, preset).rules, ...setup }) as unknown as Bench;
   if (mode === 'sand') return new SandSim(3, { ...defaultSandRules(), ...get(SAND_PRESETS, preset).rules, ...setup }) as unknown as Bench;
   if (mode === 'lenia') return new LeniaSim(get(LENIA_PRESETS, preset).seed, { ...defaultLeniaRules(), ...get(LENIA_PRESETS, preset).rules }) as unknown as Bench;
@@ -55,7 +58,7 @@ function bench(mode: string, preset: string, setup = {}): Bench {
   return evo as unknown as Bench;
 }
 
-const LIMIT: Record<string, number> = { chemistry: 2400, automata: 600, genetics: 30_000, evolution: 20_000, creatures: 40_000, lenia: 1500, flock: 4000, sand: 5000, particles: 2500 };
+const LIMIT: Record<string, number> = { chemistry: 2400, automata: 600, genetics: 30_000, evolution: 20_000, creatures: 40_000, lenia: 1500, flock: 4000, epidemic: 6000, sand: 5000, particles: 2500 };
 
 test.each(LESSONS.map((l) => [l.id, l] as const))('lesson %s is not won by waiting, and can be won', (_, l) => {
   const run = (answer: Record<string, unknown> | null) => {
@@ -74,7 +77,8 @@ test.each(LESSONS.map((l) => [l.id, l] as const))('lesson %s is not won by waiti
       sim.step();
       if (i % 50) continue;
       const r: Reading = { stats: sim.stats(), changed: changedRules(from, { mode: l.mode, rules: sim.rules } as unknown as Specimen), rules: sim.rules as Record<string, unknown> };
-      expect(l.limit?.(r) ?? null).toBeNull();
+      // Doing nothing may break a condition, such as letting too many fall ill. The answer never does.
+      if (answer) expect(l.limit?.(r) ?? null).toBeNull();
       best = Math.max(best, l.progress(r));
       if (best >= 1) return { best, at: i };
     }

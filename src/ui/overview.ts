@@ -3,12 +3,20 @@ import type { ModeId } from '../modes/mode';
 import { button } from './controls';
 import { h } from './dom';
 
-export const NAMES: Record<ModeId, string> = { particles: 'Particles', flock: 'Flocks', automata: 'Automata', sand: 'Sand', chemistry: 'Chemistry', lenia: 'Lenia', slime: 'Slime', evolution: 'Evolution', genetics: 'Genetics', creatures: 'Creatures', puzzle: 'Attraction puzzles', rulebook: 'Rulebook puzzles', recipe: 'Recipe puzzles', games: 'Games' };
+export const NAMES: Record<ModeId, string> = { particles: 'Particles', flock: 'Flocks', epidemic: 'Epidemic', automata: 'Automata', sand: 'Sand', chemistry: 'Chemistry', lenia: 'Lenia', slime: 'Slime', evolution: 'Evolution', genetics: 'Genetics', creatures: 'Creatures', puzzle: 'Attraction puzzles', rulebook: 'Rulebook puzzles', recipe: 'Recipe puzzles', games: 'Games' };
+
+/** One line each, for menus. */
+export const LINES: Record<ModeId, string> = {
+  particles: 'Dots that chase, flee, and build cells', flock: 'Birds that turn as one', slime: 'Trails that become road networks', epidemic: 'Slow an illness in a crowd',
+  automata: 'Cells that follow rules you write', sand: 'Pour, grow, melt, and burn', chemistry: 'Spots, stripes, and coral', lenia: 'Soft creatures that glide',
+  evolution: 'Survival, hunters, and new species', genetics: 'Breed swimmers that find food', creatures: 'Bodies that learn to walk',
+  puzzle: 'Find what the particles feel', rulebook: 'Work out the rules of a grid', recipe: 'Match a growing pattern', games: 'Quick games built from these worlds',
+};
 
 export const GROUPS: { title: string; about: string; screens: ModeId[] }[] = [
-  { title: 'Crowds', about: 'Many small movers, each reacting only to what is near it.', screens: ['particles', 'flock', 'slime'] },
+  { title: 'Crowds', about: 'Many small movers, each reacting only to what is near it.', screens: ['particles', 'flock', 'slime', 'epidemic'] },
   { title: 'Grids', about: 'Space is cut into cells, and every cell looks at the cells around it.', screens: ['automata', 'sand', 'chemistry', 'lenia'] },
-  { title: 'Things that evolve', about: 'Whatever does well leaves more copies, with small changes. Improvement takes care of itself.', screens: ['evolution', 'genetics', 'creatures'] },
+  { title: 'Evolving life', about: 'Whatever does well leaves more copies, with small changes. Improvement takes care of itself.', screens: ['evolution', 'genetics', 'creatures'] },
   { title: 'To play', about: 'Put what you have learned to use, with levels to beat.', screens: ['games', 'puzzle', 'rulebook', 'recipe'] },
 ];
 

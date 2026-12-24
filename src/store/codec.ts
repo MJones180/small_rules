@@ -1,6 +1,7 @@
 import { AUTOMATA_LIMITS, type AutomataRules, type CellRule } from '../sim/automata';
 import { CHEMISTRY_LIMITS, type ChemistryRules } from '../sim/chemistry';
 import { CREATURE_LIMITS, type CreatureRules } from '../sim/creatures';
+import { EPIDEMIC_LIMITS, type EpidemicRules } from '../sim/epidemic';
 import { FLOCK_LIMITS, type FlockRules } from '../sim/flock';
 import { MATERIALS, SAND_LIMITS, SAND_SCENES, type SandRules } from '../sim/sand';
 import { SLIME_LIMITS, type SlimeRules } from '../sim/slime';
@@ -21,6 +22,7 @@ export type Specimen = { name: string; seed: number } & (
   | { mode: 'slime'; rules: SlimeRules; look?: Looks['slime'] }
   | { mode: 'creatures'; rules: CreatureRules; look?: Looks['creatures'] }
   | { mode: 'sand'; rules: SandRules; cells?: string; look?: Looks['sand'] }
+  | { mode: 'epidemic'; rules: EpidemicRules; look?: Looks['epidemic'] }
   | { mode: 'flock'; rules: FlockRules; look?: Looks['flock'] }
   | { mode: 'lenia'; rules: LeniaRules; look?: Looks['lenia'] }
 );
@@ -150,6 +152,16 @@ export function checkSand(input: unknown): SandRules {
   return { scene: oneOf(v.scene, SAND_SCENES), wind: num(v.wind, L.wind), rain: num(v.rain, L.rain), burn: num(v.burn, L.burn), growth: num(v.growth, L.growth), width: num(v.width, L.width, true), height: num(v.height, L.height, true) };
 }
 
+export function checkEpidemic(input: unknown): EpidemicRules {
+  const v = dict(input);
+  const L = EPIDEMIC_LIMITS;
+  return {
+    people: num(v.people, L.people, true), catching: num(v.catching, L.catching), range: num(v.range, L.range), ill: num(v.ill, L.ill), immunity: num(v.immunity, L.immunity),
+    vaccinated: num(v.vaccinated, L.vaccinated), home: num(v.home, L.home), isolate: num(v.isolate, L.isolate), towns: num(v.towns, L.towns, true), travel: num(v.travel, L.travel),
+    first: num(v.first, L.first, true), width: num(v.width, L.width, true), height: num(v.height, L.height, true),
+  };
+}
+
 export function checkFlock(input: unknown): FlockRules {
   const v = dict(input);
   const L = FLOCK_LIMITS;
@@ -212,6 +224,8 @@ export function checkSpecimen(input: unknown): Specimen {
       return { ...base, mode: 'chemistry', rules: checkChemistry(v.rules), ...look('chemistry') };
     case 'lenia':
       return { ...base, mode: 'lenia', rules: checkLenia(v.rules), ...look('lenia') };
+    case 'epidemic':
+      return { ...base, mode: 'epidemic', rules: checkEpidemic(v.rules), ...look('epidemic') };
     case 'flock':
       return { ...base, mode: 'flock', rules: checkFlock(v.rules), ...look('flock') };
     case 'sand': {

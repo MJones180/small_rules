@@ -34,6 +34,15 @@ export const ABOUT: Record<ModeId, About> = {
     goal: 'No',
     tries: [{ text: 'Send in the hawks', preset: 'Hawk' }, { text: 'Turn Matching off, then slowly back on', preset: 'Gnats' }, { text: 'Drag in the dish to call the birds, or hold Shift to scare them' }],
   },
+  epidemic: {
+    what: 'A crowd of people going about their day, and an illness passing between those who come close. Everyone is healthy, ill, or immune. Doctors have used this simple picture, called SIR, since 1927.',
+    see: 'Large dots are ill, and the faint disc around them is how far it can jump. Small gray dots have recovered. Hollow dots are vaccinated.',
+    unique: 'What happens here depends on who meets whom. Small changes in behavior, spread over a whole crowd, decide whether an outbreak fizzles or takes off.',
+    shows: 'Why outbreaks explode, why they end, and how protecting some people protects the rest.',
+    made: 'People in a crowd',
+    goal: 'No',
+    tries: [{ text: 'See how half a crowd can shield the rest', preset: 'Herd immunity' }, { text: 'Watch it return when immunity fades', preset: 'Waves' }, { text: 'Drag in the dish to vaccinate a ring around the first patients' }],
+  },
   automata: {
     what: 'A grid of cells, like graph paper. Each cell is in one of a few states, and each step it looks at its neighbors to decide what to become. This is the family that includes Conway’s Game of Life.',
     see: 'Each color is a state, listed under States. The Rules read as sentences, and you can click any word in one to change it.',

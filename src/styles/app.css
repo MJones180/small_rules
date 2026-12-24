@@ -56,12 +56,33 @@ output, .meta, b, dd { font-variant-numeric: tabular-nums; }
 .panel-hidden .panel { visibility: hidden; }
 .topbar { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto; gap: 26px; align-items: center; padding: 0 14px 0 20px; background: var(--surface); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 650; letter-spacing: -0.01em; }
-.topbar nav { display: flex; gap: 4px; height: 100%; }
-.topbar nav button { position: relative; border: 0; background: none; padding: 0 14px; color: var(--ink-3); font-weight: 600; height: 56px; }
-.topbar nav button:hover { color: var(--ink); }
-.topbar nav button[aria-current] { color: var(--ink); }
-.topbar nav button[aria-current]::after { content: ''; position: absolute; inset: auto 14px -1px; height: 2px; background: var(--ink); border-radius: 2px; }
-.topbar nav button:focus-visible { outline-offset: -4px; border-radius: var(--r-s); }
+.topbar { position: relative; z-index: 20; }
+.topbar nav { display: flex; gap: 2px; height: 100%; }
+.tab { position: relative; display: flex; align-items: center; gap: 6px; height: 56px; padding: 0 13px; border: 0; background: none; color: var(--ink-3); font-weight: 600; white-space: nowrap; }
+.tab:hover, .tab[aria-current], .tab[aria-expanded='true'] { color: var(--ink); }
+.tab[aria-current]::after { content: ''; position: absolute; inset: auto 13px -1px; height: 2px; background: var(--ink); border-radius: 2px; }
+.tab:focus-visible { outline-offset: -6px; border-radius: 12px; }
+.tab .icon { color: var(--ink-3); transition: rotate 0.15s; }
+.tab[aria-expanded='true'] .icon { rotate: 180deg; }
+.where { font-weight: 500; color: var(--ink-3); }
+.where:empty { display: none; }
+.tab-slot { position: relative; }
+.menu { position: absolute; top: calc(100% + 4px); left: 0; padding: 18px; border-radius: var(--r-l); background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 18px 50px rgb(12 19 22 / 0.2); }
+.menu-columns { display: flex; gap: 22px; }
+.menu section { width: 262px; }
+.menu h3 { padding: 0 10px; font: italic 400 21px/1.2 var(--field); }
+.menu-about { padding: 2px 10px 0; color: var(--ink-3); font-size: 13px; line-height: 1.4; min-height: 57px; }
+.menu-list { display: grid; gap: 2px; margin-top: 8px; }
+.menu-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: none; text-align: left; }
+.menu-item > span { flex: 1; min-width: 0; }
+.menu-item strong { display: block; font-weight: 600; }
+.menu-item small { display: block; color: var(--ink-3); font-size: 13px; line-height: 1.35; }
+.menu-item > .icon { color: var(--ink-3); }
+.menu-item em { font-style: normal; color: var(--ink-3); font-size: 13px; }
+.menu-item:hover, .menu-item[aria-current] { background: var(--sunken); }
+.menu-item:focus-visible { outline-offset: -2px; }
+.menu-foot { padding: 8px 10px 0; color: var(--ink-3); font-size: 13px; }
+@media (hover: none) { .menu-item kbd { display: none; } }
 .topbar-end { display: flex; justify-content: flex-end; gap: 2px; }
 
 main { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 18px 24px 20px; }
@@ -340,9 +361,6 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 7px; border: 1px soli
 @media (max-width: 860px) {
   .shell { height: auto; min-height: 100dvh; display: block; }
   .topbar { grid-template-columns: 1fr auto; gap: 0; padding: 0 8px 0 16px; }
-  .topbar nav { grid-row: 2; grid-column: 1 / -1; height: 42px; margin: 0 -8px; overflow-x: auto; scrollbar-width: none; }
-  .topbar nav button { height: 42px; padding: 0 10px; flex: 1; }
-  .topbar nav button[aria-current]::after { inset: auto 10px 0; }
   .topbar-end { height: 50px; align-items: center; }
   .panel-toggle { display: none; }
   .toast { top: 14px; }
@@ -462,11 +480,9 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 7px; border: 1px soli
 .flow span { display: block; color: var(--ink-3); font-size: 12px; }
 .flow p { margin-top: 8px; color: var(--ink-2); }
 
-@media (min-width: 861px) and (max-width: 1500px) { .topbar { gap: 14px; } .topbar nav { min-width: 0; overflow: auto hidden; scrollbar-width: none; } .topbar nav button { flex: none; padding: 0 10px; } .topbar nav button[aria-current]::after { inset: auto 10px 0; } }
-@media (max-width: 1620px) { .topbar-end .btn:not(.icon-only) span { display: none; } .topbar-end .btn { width: 36px; padding: 0; } }
+@media (max-width: 1240px) { .topbar-end .btn:not(.icon-only) span { display: none; } .topbar-end .btn { width: 36px; padding: 0; } }
 @media (max-width: 860px) {
   .title-input { font-size: 25px; max-width: calc(100vw - 80px); }
-  .topbar nav button { padding: 0 6px; }
   .explain .dialog-body { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
   .explain nav { flex-direction: row; overflow-x: auto; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--line); scrollbar-width: none; }
   .explain article { padding: 20px 18px 40px; }
@@ -616,7 +632,6 @@ button.brand { border: 0; background: none; padding: 0; }
   .timeline .btn span { display: none; }
   .timeline .btn { width: 40px; height: 40px; padding: 0; }
   .timeline .btn.icon-only { width: 40px; }
-  .topbar nav button { flex: none; padding: 0 9px; }
 }
 
 /* Games */
@@ -692,3 +707,17 @@ button.brand { border: 0; background: none; padding: 0; }
 /* These puzzles have nothing to randomize, reseed, or undo. */
 .in-detective .transport .group:first-child .btn:nth-of-type(2), .in-detective .words .btn:nth-child(-n + 2) { display: none; }
 .readout { text-align: center; }
+@media (max-width: 860px) {
+  .topbar nav { grid-row: 2; grid-column: 1 / -1; height: 42px; margin: 0 -8px 0 -16px; justify-content: space-between; padding: 0 6px; }
+  .tab { height: 42px; padding: 0 10px; gap: 4px; }
+  .tab[aria-current]::after { inset: auto 10px 0; }
+  .where { display: none; }
+  .tab-slot { position: static; }
+  .menu { left: 8px; right: 8px; top: calc(100% + 6px); max-height: calc(100dvh - 116px); overflow: auto; padding: 14px 8px; overscroll-behavior: contain; }
+  .menu-columns { flex-direction: column; gap: 18px; }
+  .menu section { width: auto; }
+  .menu-about { min-height: 0; }
+}
+.dialog footer.backup { align-items: center; margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--line); }
+.backup .hint { flex: 1; max-width: 56ch; }
+.backup .btn { white-space: nowrap; }

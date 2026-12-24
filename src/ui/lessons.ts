@@ -4,9 +4,9 @@ import type { Specimen } from '../store/codec';
 import { storage } from '../store/storage';
 import { button, dialog } from './controls';
 import { fill, h } from './dom';
+import { NAMES } from './overview';
 import { icon } from './icons';
 
-const MODE_NAMES = { particles: 'Particles', automata: 'Automata', chemistry: 'Chemistry', lenia: 'Lenia', sand: 'Sand', flock: 'Flocks', slime: 'Slime', creatures: 'Creatures', evolution: 'Evolution', genetics: 'Genetics' };
 /** The goal has to hold this many looks in a row, so a lucky flicker does not count. */
 const HOLD = 5;
 
@@ -31,7 +31,7 @@ export class LessonGuide {
     fill(this.box.body,
       h('p', { class: 'hint', style: 'margin-bottom:14px' }, `Short experiments with a goal. ${this.done.size} of ${LESSONS.length} done.`),
       h('ul', { class: 'lessons' }, LESSONS.map((l) => h('li', null, h('button', { type: 'button', onclick: () => { this.box.close(); this.begin(l); } },
-        h('strong', null, l.title), this.done.has(l.id) && icon('check', 16), h('span', null, l.goal), h('small', null, MODE_NAMES[l.mode]))))));
+        h('strong', null, l.title), this.done.has(l.id) && icon('check', 16), h('span', null, l.goal), h('small', null, NAMES[l.mode]))))));
     this.box.open();
   }
 

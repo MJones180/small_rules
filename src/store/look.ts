@@ -64,6 +64,14 @@ export interface FlockLook {
   size: number;
   trails: boolean;
 }
+export interface EpidemicLook {
+  healthy: string;
+  ill: string;
+  immune: string;
+  vaccinated: string;
+  background: string;
+  size: number;
+}
 /** Shared by every game. */
 export interface GamesLook {
   you: string;
@@ -76,6 +84,7 @@ export interface Looks {
   games: GamesLook;
   sand: SandLook;
   flock: FlockLook;
+  epidemic: EpidemicLook;
   slime: FieldLook;
   creatures: CreatureLook;
   chemistry: FieldLook;
@@ -104,6 +113,7 @@ export const DEFAULT_LOOKS: Looks = {
   games: { you: '#f5c06a', others: '#eef4f1', goal: '#34b98a', danger: '#f0644f', background: DARK },
   sand: SAND_COLORS,
   flock: { body: 'triangle', low: '#2f9be6', high: '#f5c06a', hawk: '#f0644f', background: DARK, size: 1, trails: false },
+  epidemic: { healthy: '#2f9be6', ill: '#f0644f', immune: '#6d7c80', vaccinated: '#cc950f', background: DARK, size: 1 },
   slime: { low: '#11110c', middle: '#a8861d', high: '#fff3b0' },
   creatures: { low: '#2f9be6', high: '#f0a13c', joint: '#eef4f1', ground: '#24322f', background: DARK, size: 1 },
   chemistry: FIELD_STYLES.Lagoon!,
@@ -131,6 +141,11 @@ export const STYLES: { [K in keyof Looks]: Record<string, Partial<Looks[K]>> } =
     Dusk: { ...DEFAULT_LOOKS.flock },
     Ember: { low: '#c9402b', high: '#ffd98a', hawk: '#ffffff', background: '#170d0b' },
     Paper: { low: '#1f66b8', high: '#12324a', hawk: '#c2402b', background: '#f4f1e8' },
+  },
+  epidemic: {
+    Ward: { ...DEFAULT_LOOKS.epidemic },
+    Ember: { healthy: '#e8d5b0', ill: '#ff4b2e', immune: '#7a5a50', vaccinated: '#ffb84d', background: '#170d0b' },
+    Paper: { healthy: '#1f66b8', ill: '#c2402b', immune: '#a3a294', vaccinated: '#8a6100', background: '#f4f1e8' },
   },
   slime: { Physarum: { low: '#11110c', middle: '#a8861d', high: '#fff3b0' }, ...FIELD_STYLES },
   creatures: {

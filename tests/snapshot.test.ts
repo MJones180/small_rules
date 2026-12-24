@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { AUTOMATA_PRESETS, AutomataSim } from '../src/sim/automata';
 import { CreatureSim } from '../src/sim/creatures';
+import { defaultEpidemicRules, EpidemicSim } from '../src/sim/epidemic';
 import { FlockSim, defaultFlockRules } from '../src/sim/flock';
 import { defaultSandRules, SandSim } from '../src/sim/sand';
 import { SlimeSim } from '../src/sim/slime';
@@ -21,6 +22,7 @@ const cases: [string, () => Rewindable, number][] = [
   ['automata', () => new AutomataSim(3, AUTOMATA_PRESETS['Forest fire']!.make()), 80],
   ['chemistry', () => new ChemistrySim(3), 40],
   ['flock', () => new FlockSim(3, { ...defaultFlockRules(), hawks: 2 }), 150],
+  ['epidemic', () => new EpidemicSim(3, { ...defaultEpidemicRules(), towns: 2, immunity: 200, first: 12, isolate: 0.4 }), 300],
   ['sand', () => new SandSim(3, { ...defaultSandRules(), scene: 'volcano', rain: 0.4, wind: 0.5 }), 200],
   ['slime', () => new SlimeSim(3), 60],
   ['creatures', () => new CreatureSim(3), 700],

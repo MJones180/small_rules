@@ -4,6 +4,7 @@ import automataSource from '../sim/automata.ts?raw';
 import brainSource from '../sim/brain.ts?raw';
 import creaturesSource from '../sim/creatures.ts?raw';
 import slimeSource from '../sim/slime.ts?raw';
+import epidemicSource from '../sim/epidemic.ts?raw';
 import flockSource from '../sim/flock.ts?raw';
 import herdSource from '../sim/games/herd.ts?raw';
 import rulebookSource from '../sim/rulebook.ts?raw';
@@ -28,7 +29,7 @@ import { cutSource, SNIPPETS, type SnippetId } from './snippets';
 
 const SOURCES: Record<string, string> = {
   'src/sim/rulebook.ts': rulebookSource, 'src/sim/recipe.ts': recipeSource, 'src/sim/games/herd.ts': herdSource, 'src/sim/games/fire.ts': fireSource,
-  'src/sim/flock.ts': flockSource, 'src/sim/sand.ts': sandSource, 'src/sim/creatures.ts': creaturesSource, 'src/sim/slime.ts': slimeSource, 'src/sim/brain.ts': brainSource, 'src/sim/chemistry.ts': chemistrySource, 'src/sim/lenia.ts': leniaSource, 'src/sim/universe.ts': universeSource,
+  'src/sim/epidemic.ts': epidemicSource, 'src/sim/flock.ts': flockSource, 'src/sim/sand.ts': sandSource, 'src/sim/creatures.ts': creaturesSource, 'src/sim/slime.ts': slimeSource, 'src/sim/brain.ts': brainSource, 'src/sim/chemistry.ts': chemistrySource, 'src/sim/lenia.ts': leniaSource, 'src/sim/universe.ts': universeSource,
   'src/sim/particles.ts': particlesSource, 'src/sim/grid.ts': gridSource, 'src/sim/automata.ts': automataSource, 'src/sim/evolution.ts': evolutionSource,
   'src/sim/genetics.ts': geneticsSource, 'src/sim/fingerprint.ts': fingerprintSource, 'src/sim/rng.ts': rngSource, 'src/app.ts': appSource,
 };
@@ -104,6 +105,28 @@ const TOPICS: { id: Topic; label: string; build: (rules: ParticleRules) => (Node
       p('You might expect agreement to fade gradually as birds wobble more. It does not. In our tests, a wobble of 3° ended near 100% agreement, 23° swung between about 5% and 60%, and 40° stayed under 10%. Sudden changes like this are called phase transitions, and freezing water is one too.'),
       h3('How real birds differ'),
       p('Studies of starlings over Rome found that each bird follows its nearest six or seven neighbors, however far away they are. The birds here follow everyone within a fixed distance, which is simpler and looks much the same.'),
+    ],
+  },
+  {
+    id: 'epidemic', label: 'Epidemic',
+    build: () => [
+      p('Everyone is in one of three boxes: healthy, ill, or immune. Two Scottish scientists, Kermack and McKendrick, published this model in 1927. They wrote it as equations about whole populations. Here it is played out person by person.'),
+      h3('How it spreads'),
+      p('People wander, turning a little at each step. At every step an ill person rolls the dice once for each healthy person within reach.'),
+      code('infect'),
+      p('Time together adds up. If the chance per step is ', h('em', null, 'c'), ', the chance of having caught it after ', h('em', null, 't'), ' steps side by side is'),
+      formula('1', '−', sup(row('(', '1', '−', 'c', ')'), 't')),
+      p('At the usual setting of 0.7%, one second together carries about a 34% risk, and five seconds about 88%.'),
+      h3('The number that decides everything'),
+      p(h('em', null, 'R'), ' is how many others each patient infects. If it is 2, then 1 becomes 2, 4, 8, 16. If it is below 1, every round is smaller than the last and the outbreak ends. The panel counts it directly, by averaging over the latest 60 people to recover.'),
+      p('R is not a fixed fact about the illness. It falls as people become immune, stay home, or move apart, and that is why every outbreak turns around.'),
+      h3('Herd immunity'),
+      p('If a share ', h('em', null, 'v'), ' of people is immune, that share of infections goes nowhere, and R shrinks to match. The outbreak cannot grow once'),
+      formula('R', '×', '(', '1', '−', 'v', ')', '<', '1', '\u2003', 'or', '\u2003', 'v', '>', '1', '−', frac('1', 'R')),
+      p('An illness with an R of 2 needs half the crowd immune. Measles, with an R of 12 or more, needs over 90%.'),
+      p('In our tests of this screen, about 84% of people caught the illness when nobody was vaccinated. With half vaccinated it was about 14%, so roughly 36% of the crowd was spared without a shot of their own.'),
+      h3('What it leaves out'),
+      p('Real outbreaks have ages, households, schools, and people who change their minds. This is a picture of how spreading works, and not a forecast of any real illness.'),
     ],
   },
   {

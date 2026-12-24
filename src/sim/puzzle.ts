@@ -105,6 +105,12 @@ export function dailyPuzzle(date: string): Puzzle {
   return dailyCandidate(date, n);
 }
 
+/** What a date asks of the Rulebook and Recipe puzzles. Weekends are harder, as with the first kind. */
+export function dailyDraft(kind: string, date: string): { difficulty: Difficulty; seed: number } {
+  const day = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return { difficulty: (['fiendish', 'gentle', 'gentle', 'tricky', 'tricky', 'tricky', 'fiendish'] as const)[day]!, seed: 1 + (hashString(`petri ${kind} ${date}`) % 99999) };
+}
+
 export type Hint = 'higher' | 'lower' | 'close';
 export function hintFor(p: Puzzle, guess: number[], index: number): Hint {
   const d = p.matrix[index]! - guess[index]!;

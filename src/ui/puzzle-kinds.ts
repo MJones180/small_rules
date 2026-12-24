@@ -3,14 +3,14 @@ import { LEVELS } from '../sim/levels';
 import { DIFFICULTIES, type Difficulty } from '../sim/puzzle';
 import { RECIPE_LEVELS } from '../sim/recipe';
 import { RULEBOOK_LEVELS } from '../sim/rulebook';
-import { storage } from '../store/storage';
+import { levelsSolved } from '../store/progress';
 import { button, section, segmented, tip } from './controls';
 import { h } from './dom';
 
-const KINDS: { id: PuzzleKind; store: string; name: string; line: string; levels: number }[] = [
-  { id: 'puzzle', store: 'puzzles', name: 'Attraction', line: 'What do these particles feel?', levels: LEVELS.length },
-  { id: 'rulebook', store: 'rulebook', name: 'Rulebook', line: 'Which rules is this grid following?', levels: RULEBOOK_LEVELS.length },
-  { id: 'recipe', store: 'recipe', name: 'Recipe', line: 'What is this pattern made from?', levels: RECIPE_LEVELS.length },
+const KINDS: { id: PuzzleKind; name: string; line: string; levels: number }[] = [
+  { id: 'puzzle', name: 'Attraction', line: 'What do these particles feel?', levels: LEVELS.length },
+  { id: 'rulebook', name: 'Rulebook', line: 'Which rules is this grid following?', levels: RULEBOOK_LEVELS.length },
+  { id: 'recipe', name: 'Recipe', line: 'What is this pattern made from?', levels: RECIPE_LEVELS.length },
 ];
 
 /** The switch between kinds of puzzle, at the top of each one's panel. */
@@ -24,8 +24,7 @@ export function puzzleKinds(app: App, current: PuzzleKind): { el: HTMLElement; s
   const note = h('p', { class: 'hint' });
   const sync = () => {
     const k = KINDS.find((o) => o.id === current)!;
-    const done = Object.keys((storage.get(k.store) ?? {}) as object).filter((key) => key.startsWith('level-')).length;
-    note.textContent = `${k.line} ${done} of ${k.levels} levels solved.`;
+    note.textContent = `${k.line} ${levelsSolved(current)} of ${k.levels} levels solved.`;
   };
   sync();
   return { el: section('Kind of puzzle', pick.el, note), sync };

@@ -111,6 +111,16 @@ export const LESSONS: Lesson[] = [
     answer: { align: 2.5 },
   },
   {
+    id: 'curve', title: 'Flatten the curve', mode: 'epidemic', preset: 'Outbreak',
+    brief: 'Left alone, about four in ten people end up ill at the same time. Suppose the hospitals can only cope with a quarter.',
+    goal: 'See the outbreak through to its end without more than 25% ill at once, moving only Stay home.',
+    hint: 'Set Stay home before the numbers climb, to 80% or more. Then speed time up to 4× and wait.',
+    learned: 'Fewer meetings slow the spread, so the same illness is stretched over more time. Many people still caught it, but never too many at once.',
+    limit: (r) => (r.changed.some((k) => k !== 'home') ? 'Only Stay home may change. Undo the other settings.' : r.stats.peak! > 0.25 ? 'More than 25% were ill at once. Press Start over and act sooner.' : null),
+    progress: (r) => (r.changed.length === 0 ? 0 : r.stats.ill === 0 ? 1 : Math.min(0.95, r.stats.immune!)),
+    answer: { home: 0.85 },
+  },
+  {
     id: 'garden', title: 'Make the desert bloom', mode: 'sand', preset: 'Garden', setup: { rain: 0 },
     brief: 'A few dry shoots sit on the sand. They have not grown at all.',
     goal: 'Cover 4% of the dish with plants, using only the Rain slider.',

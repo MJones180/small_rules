@@ -6,6 +6,7 @@ import { blankGuess, hintFor, isGrownKey, PASS, PUZZLE_DISH, puzzleRules, type P
 import { ParticleWatcher, type Moment } from '../sim/watch';
 import type { Specimen } from '../store/codec';
 import { decodePuzzle } from '../store/codec';
+import { isPastDate, longDate, today } from '../store/progress';
 import { storage } from '../store/storage';
 import { openMaker } from './maker';
 import { particleAppearance } from '../ui/appearance';
@@ -36,17 +37,10 @@ type PuzzleKey = string;
 const levelKey = (n: number): PuzzleKey => `level-${n}`;
 const levelOf = (key: PuzzleKey): number => (key.startsWith('level-') ? Number(key.slice(6)) : 0);
 
-export const today = (): string => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
-const longDate = (key: string): string =>
-  new Date(`${key}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-
 export function isPuzzleKey(key: string): boolean {
   if (isGrownKey(key)) return true;
   if (key.startsWith('level-')) return /^level-\d{1,2}$/.test(key) && levelOf(key) >= 1 && levelOf(key) <= LEVELS.length;
-  return /^20\d\d-\d\d-\d\d$/.test(key) && !Number.isNaN(Date.parse(key)) && key <= today();
+  return isPastDate(key);
 }
 
 export class PuzzleMode implements Mode {

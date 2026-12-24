@@ -9,6 +9,8 @@ import { PARTICLE_PRESETS } from '../src/modes/particles';
 import { AUTOMATA_PRESETS } from '../src/sim/automata';
 import { ABOUT } from '../src/modes/about';
 import { GROUPS } from '../src/ui/overview';
+import { EPIDEMIC_PRESETS } from '../src/modes/epidemic';
+import { defaultEpidemicRules, EpidemicSim } from '../src/sim/epidemic';
 import { FLOCK_PRESETS } from '../src/modes/flock';
 import { SAND_PRESETS } from '../src/modes/sand';
 import { defaultFlockRules, FlockSim } from '../src/sim/flock';
@@ -176,6 +178,7 @@ test('the pattern map agrees with itself and lives only in the crescent', () => 
 
 test('new screens and made puzzles travel in links', () => {
   const all: Specimen[] = [
+    { mode: 'epidemic', name: 'e', seed: 9, rules: { ...defaultEpidemicRules(), towns: 3, home: 0.4 } },
     { mode: 'flock', name: 'f', seed: 7, rules: defaultFlockRules() },
     { mode: 'sand', name: 'g', seed: 8, rules: defaultSandRules(), cells: packCells(new SandSim(8).cells, 4) },
     { mode: 'slime', name: 's', seed: 5, rules: defaultSlimeRules() },
@@ -250,7 +253,7 @@ test('birds agree when steady and disagree when shaky', () => {
 test('every screen is introduced, and introductions point at presets that exist', () => {
   const list = (p: { name: string }[]) => p.map((x) => x.name);
   const names: Record<string, string[]> = {
-    particles: list(PARTICLE_PRESETS), flock: list(FLOCK_PRESETS), automata: Object.keys(AUTOMATA_PRESETS), sand: list(SAND_PRESETS), chemistry: list(CHEMISTRY_PRESETS), lenia: list(LENIA_PRESETS),
+    particles: list(PARTICLE_PRESETS), flock: list(FLOCK_PRESETS), epidemic: list(EPIDEMIC_PRESETS), automata: Object.keys(AUTOMATA_PRESETS), sand: list(SAND_PRESETS), chemistry: list(CHEMISTRY_PRESETS), lenia: list(LENIA_PRESETS),
     slime: list(SLIME_PRESETS), evolution: Object.keys(EVOLUTION_PRESETS), genetics: Object.keys(GENETICS_PRESETS), creatures: list(CREATURE_PRESETS), puzzle: [], rulebook: [], recipe: [], games: GAMES.map((g) => g.name),
   };
   for (const [mode, a] of Object.entries(ABOUT)) for (const t of a.tries) if (t.preset) expect(names[mode]).toContain(t.preset);
@@ -266,3 +269,26 @@ test('a drawing too detailed for a link is left out, and an impossible one is re
   const odd = { ...s, cells: packCells(new Uint8Array(240 * 148).fill(15), 4) };
   expect(decodeSpecimen(encodeSpecimen(odd))).not.toHaveProperty('cells');
 });
+
+test('an outbreak peaks and ends, and each measure does what its preset says', () => {
+  const mean = (patch: object) => {
+    const runs = [1, 2, 3, 4].map((seed) => {
+      const sim = new EpidemicSim(seed, { ...defaultEpidemicRules(), ...patch });
+      while (sim.counts[1] && sim.steps < 8000) sim.step();
+      return sim.stats();
+    });
+    const of = (k: string) => runs.reduce((s, r) => s + r[k]!, 0) / runs.length;
+    return { peak: of('peak'), ever: of('ever'), left: of('ill') };
+  };
+  const free = mean({});
+  expect(free.left).toBe(0);
+  expect(free.ever).toBeGreaterThan(0.7);
+  expect(free.ever).toBeLessThan(1);
+  expect(mean({ home: 0.7 }).peak).toBeLessThan(free.peak * 0.65);
+  // Half are vaccinated, and most of the other half is spared too.
+  expect(mean({ vaccinated: 0.5 }).ever).toBeLessThan(0.3);
+  expect(mean({ isolate: 0.8 }).ever).toBeLessThan(free.ever / 3);
+  // With no travel, the first town is the only one that suffers.
+  expect(mean({ catching: 0.01, towns: 3, travel: 0 }).ever).toBeLessThan(1 / 9 + 0.01);
+  expect(mean({ immunity: 700 }).left).toBeGreaterThan(0);
+}, 20_000);

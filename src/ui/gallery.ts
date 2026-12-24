@@ -1,9 +1,10 @@
 import type { Specimen } from '../store/codec';
 import { gallery, type SavedSpecimen } from '../store/storage';
 import { button, dialog, toast } from './controls';
+import { backupControls } from './backup';
 import { fill, h } from './dom';
+import { NAMES } from './overview';
 
-const MODE_LABEL = { particles: 'Particles', automata: 'Automata', chemistry: 'Chemistry', lenia: 'Lenia', sand: 'Sand', flock: 'Flocks', slime: 'Slime', creatures: 'Creatures', evolution: 'Evolution', genetics: 'Genetics' };
 
 export function createGallery(o: { open: (s: Specimen) => void; copyLink: (s: Specimen) => void }): () => void {
   const box = dialog('Gallery', 'wide');
@@ -20,7 +21,7 @@ export function createGallery(o: { open: (s: Specimen) => void; copyLink: (s: Sp
       h('button', { type: 'button', class: 'card-image', 'aria-label': `Open ${s.name}`, onclick: () => { box.close(); o.open(s); } }, s.thumb && h('img', { src: s.thumb, alt: '', loading: 'lazy' })),
       name,
       h('div', { class: 'card-foot' },
-        h('span', null, `${MODE_LABEL[s.mode]}, seed ${s.seed}`),
+        h('span', null, `${NAMES[s.mode]}, seed ${s.seed}`),
         button({ icon: 'link', label: 'Copy link', iconOnly: true, kind: 'quiet', onClick: () => o.copyLink(s) }),
         button({ icon: 'trash', label: 'Delete', iconOnly: true, kind: 'quiet', onClick: () => {
           const before = gallery.all();
@@ -33,7 +34,7 @@ export function createGallery(o: { open: (s: Specimen) => void; copyLink: (s: Sp
 
   const paint = () => {
     const all = gallery.all();
-    fill(box.body, all.length ? h('ul', { class: 'cards' }, all.map(card)) : h('div', { class: 'blank' }, h('p', null, 'Nothing collected yet.'), h('p', { class: 'hint' }, 'When a dish does something you like, press Save. It keeps the rules and the seed, so you can grow it again from the start.')));
+    fill(box.body, all.length ? h('ul', { class: 'cards' }, all.map(card)) : h('div', { class: 'blank' }, h('p', null, 'Nothing collected yet.'), h('p', { class: 'hint' }, 'When a dish does something you like, press Save. It keeps the rules and the seed, so you can grow it again from the start.')), backupControls());
   };
   return () => {
     paint();
