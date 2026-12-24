@@ -126,7 +126,9 @@ export class ExperimentBench {
     };
 
     const draw = (ys: number[]) => {
-      const [W, H, L, R, T, B] = [640, 300, 54, 14, 16, 40];
+      // Drawn at its real size, so the words stay readable on a phone.
+      const W = Math.max(280, plot.clientWidth || 640);
+      const [H, L, R, T, B] = [Math.round(Math.min(400, Math.max(230, W * 0.45))), 54, 14, 16, 40];
       const all = results.map((r) => r.values[measure.key]!);
       const top = all.length ? niceTop(Math.max(...all, measure.share ? 0.01 : 0.001)) : 1;
       const px = (v: number) => L + ((v - knob.min) / (knob.max - knob.min)) * (W - L - R);
@@ -176,7 +178,7 @@ export class ExperimentBench {
       h('div', { class: 'bench-bar' }, field('Change', pickKnob), field('Measure', pickMeasure), go),
       plot, finding, status, h('div', { class: 'row' }, openBtn),
       h('details', { class: 'bench-table' }, h('summary', null, 'See the numbers'), table));
-    clear();
     this.box.open();
+    clear();
   }
 }

@@ -1,0 +1,7 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "small-rules",
+  "compatibility_date": "2026-12-01",
+  // Only files, no server code, so every request is free.
+  "assets": { "directory": "./dist" }
+}

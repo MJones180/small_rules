@@ -1,6 +1,8 @@
 import type { ModeId } from '../modes/mode';
 import { button } from './controls';
-import { h } from './dom';
+import { STEPS } from '../modes/journey';
+import { doneSteps } from '../store/progress';
+import { fill, h } from './dom';
 
 export const NAMES: Record<ModeId, string> = { particles: 'Particles', flock: 'Flocks', epidemic: 'Epidemic', automata: 'Automata', sand: 'Sand', chemistry: 'Chemistry', lenia: 'Lenia', slime: 'Slime', evolution: 'Evolution', genetics: 'Genetics', creatures: 'Creatures', puzzle: 'Attraction puzzles', rulebook: 'Rulebook puzzles', recipe: 'Recipe puzzles', lamps: 'Lamplighter puzzles' };
 
@@ -20,15 +22,26 @@ export const GROUPS: { title: string; about: string; screens: ModeId[] }[] = [
 ];
 
 /** The front page: a way in, and a picture of every screen. */
-export function createOverview(o: { open: (id: ModeId) => void; journey: () => void }): HTMLElement {
+export function createOverview(o: { open: (id: ModeId) => void; journey: () => void; surprise: () => void }): { el: HTMLElement; paint(): void } {
+  const start = h('div', { class: 'row overview-start' });
   const card = (id: ModeId) => h('li', null, h('button', { type: 'button', class: 'screen', onclick: () => o.open(id) },
     h('img', { src: `${import.meta.env.BASE_URL}overview/${id}.jpg`, alt: '', width: 640, height: 360, loading: 'lazy' }),
     h('strong', null, NAMES[id].replace(' puzzles', '')),
     h('span', null, LINES[id])));
-  return h('div', { class: 'overview', role: 'region', 'aria-label': 'Overview' }, h('div', { class: 'overview-inner' },
+  const el = h('div', { class: 'overview', role: 'region', 'aria-label': 'Overview' }, h('div', { class: 'overview-inner' },
     h('h1', null, 'Simple rules, surprising worlds'),
     h('p', { class: 'lead' }, 'In each of these small worlds, many tiny parts follow a few simple rules, and something appears that nobody put there: a flock, a coral, a creature that walks. Pick one, change its rules, and see what happens.'),
-    h('div', { class: 'row overview-start' }, button({ icon: 'journey', label: 'Take the journey', kind: 'primary', onClick: o.journey }), h('p', { class: 'hint' }, 'A guided path through all of it')),
+    start,
     GROUPS.map((g) => h('section', null, h('h2', null, g.title), h('ul', { class: 'screens' }, g.screens.map(card)))),
   ));
+  return {
+    el,
+    paint() {
+      const done = STEPS.filter(doneSteps()).length;
+      fill(start,
+        button({ icon: 'journey', label: done && done < STEPS.length ? 'Continue the journey' : 'Take the journey', kind: 'primary', onClick: o.journey }),
+        button({ icon: 'dice', label: 'Surprise me', onClick: o.surprise }),
+        h('p', { class: 'hint' }, done ? `${done} of ${STEPS.length} steps done` : 'The journey is a guided path through all of it.'));
+    },
+  };
 }

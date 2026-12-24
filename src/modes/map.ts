@@ -85,6 +85,20 @@ function create() {
       const here = ChemistryMap.place(now.feed, now.kill);
       aim(here.x, here.y);
       box.open();
+      // Slide names down until none covers another.
+      const taken: DOMRect[] = [];
+      for (const el of [...pins.children].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top) as HTMLElement[]) {
+        el.style.marginTop = '0';
+        let r = el.getBoundingClientRect();
+        let down = 0;
+        for (const t of taken.sort((a, b) => a.top - b.top)) {
+          if (r.left >= t.right || r.right <= t.left || r.top >= t.bottom || r.bottom <= t.top) continue;
+          down += t.bottom - r.top + 2;
+          el.style.marginTop = `${down}px`;
+          r = el.getBoundingClientRect();
+        }
+        taken.push(r);
+      }
       cancelAnimationFrame(frame);
       loop();
     },

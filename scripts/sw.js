@@ -12,7 +12,8 @@ addEventListener('activate', (e) => {
 addEventListener('fetch', (e) => {
   const { request } = e;
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
-  const stored = () => caches.open(CACHE).then((c) => c.match(request.mode === 'navigate' ? './' : request));
+  // Some hosts mark files as varying by who asks, which would hide our own copies from us.
+  const stored = () => caches.open(CACHE).then((c) => c.match(request.mode === 'navigate' ? './' : request, { ignoreVary: true }));
   // The page itself comes from the network when there is one, so updates show up at once.
   if (request.mode === 'navigate') e.respondWith(fetch(request).catch(async () => (await stored()) ?? Response.error()));
   else e.respondWith(stored().then((hit) => hit ?? fetch(request)));

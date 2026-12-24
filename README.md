@@ -35,6 +35,14 @@ npm run levels     # search for new campaign levels
 - `src/app.ts` is the shell: fixed timestep loop, transport bar, routing, and shortcuts.
 - `scripts/perf.ts`, `scripts/ecology.ts`, and `scripts/daily.ts` check speed, population stability, and daily puzzles. Run them with `npx vite-node`.
 
+## Putting it online
+
+`npm run build` makes a folder of plain files, `dist/`, that works on any static host and in any folder. It needs HTTPS for the offline copy.
+
+Set `SITE_URL` to the full address when building to give shared links a preview picture: `SITE_URL=https://example.com npm run build`.
+
+`wrangler.jsonc` is for Cloudflare. Connect the repository under Workers & Pages with the build command `npm run build` and the deploy command `npx wrangler deploy`, and add `SITE_URL` as a build variable. Every push to `main` then goes live.
+
 ## Puzzle scoring
 
 Dishes are compared by behavior: spacing between species, speed, who closes in on whom, and clumping. On screened rule sets, the correct rules reach 85% in 98 to 100% of fresh seeds and random rules never did, so 85% is the winning score. Rule sets that settle differently from seed to seed are rejected.

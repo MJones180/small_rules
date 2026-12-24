@@ -2,6 +2,23 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 
+/** Link previews need full addresses, which only the person putting the site up knows: SITE_URL=https://example.com npm run build */
+function linkPreview(): Plugin {
+  return {
+    name: 'link-preview',
+    transformIndexHtml() {
+      if (!process.env.SITE_URL) return [];
+      const site = process.env.SITE_URL.replace(/\/*$/, '/');
+      const image = `${new URL('share.jpg', site)}`;
+      return [
+        { tag: 'link', attrs: { rel: 'canonical', href: site }, injectTo: 'head' },
+        ...Object.entries({ 'og:url': site, 'og:image': image, 'og:image:width': '1200', 'og:image:height': '630', 'og:image:alt': 'Small Rules: simple rules, surprising worlds' }).map(([property, content]) => ({ tag: 'meta', attrs: { property, content }, injectTo: 'head' as const })),
+        { tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' }, injectTo: 'head' },
+      ];
+    },
+  };
+}
+
 /** Writes sw.js, which keeps every file of this build in the browser so the app opens offline. */
 function offline(): Plugin {
   return {
@@ -9,7 +26,7 @@ function offline(): Plugin {
     apply: 'build',
     enforce: 'post',
     generateBundle(_, bundle) {
-      const loose = readdirSync('public', { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => `${f.parentPath}/${f.name}`.replace(/^public\//, ''));
+      const loose = readdirSync('public', { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.name !== 'share.jpg').map((f) => `${f.parentPath}/${f.name}`.replace(/^public\//, ''));
       // The page is stored as "./" alone. Some hosts redirect index.html, and a redirected copy cannot be opened offline.
       const built = Object.keys(bundle).filter((f) => f !== 'index.html' && !f.endsWith('.map'));
       const files = [...built, ...loose].sort();
@@ -25,4 +42,4 @@ function offline(): Plugin {
 }
 
 // Relative paths, so dist/ works from any folder on any static host.
-export default defineConfig({ base: './', plugins: [offline()] });
+export default defineConfig({ base: './', plugins: [offline(), linkPreview()] });

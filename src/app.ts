@@ -119,7 +119,7 @@ export class App implements Services {
   });
   private about = new AboutCard({ pick: (name) => { this.mode.pickPreset!(name); this.setPlaying(true); }, explain: () => void this.explain(), experiment: () => this.experiment(), canExperiment: hasBench });
   private bench = new ExperimentBench({ open: (s) => { this.open(s); this.setPlaying(true); } });
-  private overview = createOverview({ open: (id) => this.switchTo(id), journey: () => this.showPage('journey') });
+  private overview = createOverview({ open: (id) => this.switchTo(id), journey: () => this.showPage('journey'), surprise: () => this.surprise() });
   private journey = new JourneyPage({ go: (s) => this.takeStep(s) });
   /** The journey step being worked on, until it is done. */
   private step: JourneyStep | null = null;
@@ -130,6 +130,9 @@ export class App implements Services {
   });
   /** The dashboard is up, and the dishes behind it are standing still. */
   private onOverview = false;
+  /** The screen named in the address, and whether we are only now arriving there, which should not add a step to the browser's history. */
+  private place: Page | ModeId = 'overview';
+  private arriving = true;
   private live = h('p', { class: 'live', role: 'status' });
   private liveSince = -Infinity;
   private openGallery = createGallery({ open: (s) => this.open(s), copyLink: (s) => this.shareSpecimen(s) });
@@ -163,13 +166,24 @@ export class App implements Services {
     });
     // Touch screens have no Escape key.
     this.stage.addEventListener('click', () => this.ambient && matchMedia('(pointer: coarse)').matches && this.toggleAmbient());
-    addEventListener('hashchange', () => this.route());
+    // Back, Forward, and links opened in a tab that is already here.
+    addEventListener('hashchange', () => {
+      this.arriving = true;
+      if (this.ambient) this.toggleAmbient();
+      document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((d) => d.close());
+      if (!this.route()) this.address(this.place);
+      this.arriving = false;
+    });
     if (!this.route()) {
       const last = (Object.keys(NAMES) as ModeId[]).find((id) => id === storage.get('mode'));
       this.switchTo(last ?? 'particles');
       // A first visit starts with the tour of what is here.
-      if (!last) this.showPage('overview');
+      if (!last) {
+        this.showPage('overview');
+        storage.set('mode', null);
+      }
     }
+    this.arriving = false;
     requestAnimationFrame((t) => {
       this.last = t;
       this.frame(t);
@@ -233,7 +247,7 @@ export class App implements Services {
             this.saveBtn,
             button({ icon: 'link', label: 'Share', key: 'L', onClick: () => this.share() })))),
       this.panel,
-      this.overview,
+      this.overview.el,
       this.journey.el,
     );
   }
@@ -254,13 +268,32 @@ export class App implements Services {
     this.onOverview = true;
     document.body.classList.add('on-overview');
     this.nav.mark(page);
+    this.address(page);
     document.title = page === 'journey' ? 'The journey · Small Rules' : 'Small Rules';
     if (page === 'journey') this.journey.paint();
-    for (const [el, id] of [[this.overview, 'overview'], [this.journey.el, 'journey']] as const) {
+    else this.overview.paint();
+    for (const [el, id] of [[this.overview.el, 'overview'], [this.journey.el, 'journey']] as const) {
       el.hidden = page !== id;
       el.scrollTop = 0;
     }
     scrollTo(0, 0);
+  }
+
+  /** Give each screen an address of its own, so Back works and any screen can be linked to. */
+  private address(at: Page | ModeId): void {
+    this.place = at;
+    if (location.hash === `#${at}`) return;
+    history[this.arriving ? 'replaceState' : 'pushState'](null, '', `#${at}`);
+  }
+
+  /** Any world but the one on screen, with a new seed. */
+  private surprise(): void {
+    const any = <T>(from: readonly T[]): T => from[Math.floor(Math.random() * from.length)]!;
+    this.switchTo(any(SIMS.filter((id) => id !== this.mode.id)));
+    const names = this.mode.presetNames?.filter((n) => n !== 'Empty tray');
+    if (names?.length) this.mode.pickPreset!(any(names));
+    this.mode.reset(freshSeed());
+    this.setPlaying(true);
   }
 
   private playDaily(kind: PuzzleKind): void {
@@ -316,6 +349,7 @@ export class App implements Services {
     }
     document.body.classList.toggle('in-detective', isPuzzleKind(id) && id !== 'puzzle');
     storage.set('mode', id);
+    this.address(id);
     document.title = `${NAMES[id]} · Small Rules`;
     this.endCompare();
     this.stage.replaceChildren(this.mode.stage);
@@ -335,7 +369,16 @@ export class App implements Services {
   private route(): boolean {
     const hash = location.hash.slice(1);
     if (!hash) return false;
-    history.replaceState(null, '', location.pathname + location.search);
+    if (hash === 'overview' || hash === 'journey') {
+      // There is always a dish waiting behind a page.
+      if (!this.mode) this.switchTo((Object.keys(NAMES) as ModeId[]).find((id) => id === storage.get('mode')) ?? 'particles');
+      this.showPage(hash);
+      return true;
+    }
+    if (Object.hasOwn(NAMES, hash)) {
+      this.switchTo(hash as ModeId);
+      return true;
+    }
     return this.openLink(hash);
   }
   private openLink(hash: string): boolean {
