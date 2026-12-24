@@ -32,6 +32,8 @@ export class Dish {
   onResize: () => void = () => {};
 
   private held = false;
+  /** The finger or mouse doing the drawing. Others are ignored, or the brush would jump between them. */
+  private finger = -1;
 
   constructor(label: string, help: string) {
     this.canvas = h('canvas', { tabindex: 0, role: 'img', 'aria-label': `${label}. ${help}` });
@@ -80,6 +82,8 @@ export class Dish {
     const c = this.canvas;
     c.addEventListener('contextmenu', (e) => e.preventDefault());
     c.addEventListener('pointerdown', (e) => {
+      if (this.held && !this.cursor) return;
+      this.finger = e.pointerId;
       c.setPointerCapture(e.pointerId);
       this.cursor = null;
       this.held = true;
@@ -87,6 +91,7 @@ export class Dish {
       this.onPress(this.toWorld(e));
     });
     c.addEventListener('pointermove', (e) => {
+      if (this.held && !this.cursor && e.pointerId !== this.finger) return;
       this.onHover(this.toWorld(e));
       if (this.held && !this.cursor) for (const p of e.getCoalescedEvents?.() ?? [e]) this.onDrag(this.toWorld(p));
     });
@@ -95,8 +100,7 @@ export class Dish {
       this.held = false;
       this.onRelease();
     };
-    c.addEventListener('pointerup', release);
-    c.addEventListener('pointercancel', release);
+    for (const end of ['pointerup', 'pointercancel'] as const) c.addEventListener(end, (e) => e.pointerId === this.finger && release());
     c.addEventListener('blur', () => {
       release();
       this.cursor = null;

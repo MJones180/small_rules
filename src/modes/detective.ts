@@ -3,6 +3,7 @@ import type { Moment } from '../sim/watch';
 import type { Specimen } from '../store/codec';
 import { isPastDate, longDate, today } from '../store/progress';
 import { storage } from '../store/storage';
+import { openCalendar } from '../ui/calendar';
 import { button, section } from '../ui/controls';
 import type { Dish } from '../ui/dish';
 import { fill, fmt, h, plural } from '../ui/dom';
@@ -13,6 +14,8 @@ import { freshSeed, type App, type Caption, type Mode, type PuzzleKind } from '.
 interface Solved {
   checks: number;
   hints: number;
+  /** A daily puzzle solved after its day. */
+  late?: true;
 }
 const NEW = /^(gentle|tricky|fiendish)-([1-9]\d{0,4})$/;
 
@@ -28,6 +31,7 @@ export abstract class DetectiveMode<P extends object> implements Mode {
   protected puzzle: P | null = null;
   protected checks = 0;
   protected hints = 0;
+  private late = false;
   protected solved = false;
   protected busy = false;
   protected result = h('div', { class: 'result', role: 'status' });
@@ -41,7 +45,7 @@ export abstract class DetectiveMode<P extends object> implements Mode {
 
   constructor(protected app: App, kind: Exclude<PuzzleKind, 'puzzle'>, private levels: (P & { title: string; note: string })[], words: { check: string; hint: string }) {
     const saved = storage.get(kind);
-    if (saved && typeof saved === 'object') for (const [k, v] of Object.entries(saved as Record<string, Solved>)) if (this.valid(k) && Number.isFinite(v?.checks)) this.records[k] = { checks: v.checks, hints: Number(v.hints) || 0 };
+    if (saved && typeof saved === 'object') for (const [k, v] of Object.entries(saved as Record<string, Solved>)) if (this.valid(k) && Number.isFinite(v?.checks)) this.records[k] = { checks: v.checks, hints: Number(v.hints) || 0, ...(v.late && { late: true }) };
     this.kinds = puzzleKinds(app, kind);
     this.checkBtn = button({ icon: 'compare', label: words.check, kind: 'primary', onClick: () => void this.check() });
     this.hintBtn = button({ icon: 'hint', label: words.hint, onClick: () => {
@@ -90,6 +94,7 @@ export abstract class DetectiveMode<P extends object> implements Mode {
   }
   async load(key: string): Promise<void> {
     this.key = key;
+    this.late = isPastDate(key) && key !== today();
     this.checks = this.hints = 0;
     this.squares = '';
     this.solved = this.busy = false;
@@ -133,7 +138,7 @@ export abstract class DetectiveMode<P extends object> implements Mode {
       this.app.chime(verdict.won ? 'win' : 'tick');
       if (verdict.won) {
         const old = this.records[key];
-        if (!this.custom(key) && (!old || this.hints < old.hints || (this.hints === old.hints && this.checks < old.checks))) this.records[key] = { checks: this.checks, hints: this.hints };
+        if (!this.custom(key) && (!old || this.hints < old.hints || (this.hints === old.hints && this.checks < old.checks))) this.records[key] = { checks: this.checks, hints: this.hints, ...((old ? old.late : this.late) && { late: true }) };
         storage.set(this.id, this.records);
         this.kinds.sync();
         this.celebrate();
@@ -161,7 +166,8 @@ export abstract class DetectiveMode<P extends object> implements Mode {
     fill(this.grid, this.levels.map((l, i) => {
       const k = `level-${i + 1}`;
       return h('button', { type: 'button', class: 'level', title: l.title, 'aria-label': `Level ${i + 1}: ${l.title}${this.records[k] ? ', solved' : ''}`, 'aria-pressed': String(k === this.key), onclick: () => void this.load(k) }, String(i + 1), this.records[k] && icon('check', 12));
-    }), h('button', { type: 'button', class: 'level daily', 'aria-pressed': String(this.key === day), onclick: () => void this.load(day) }, 'Daily puzzle', this.records[day] && icon('check', 12)));
+    }), h('button', { type: 'button', class: 'level daily', 'aria-pressed': String(this.key === day), onclick: () => void this.load(day) }, 'Daily puzzle', this.records[day] && icon('check', 12)),
+      h('button', { type: 'button', class: 'level archive', onclick: () => openCalendar(this.id, this.key, (d) => void this.load(d)) }, 'Earlier days'));
     this.checkBtn.disabled = !this.puzzle || this.busy || this.solved;
     this.hintBtn.disabled = !this.puzzle || this.solved;
     this.stage?.classList.toggle('solved', this.solved);

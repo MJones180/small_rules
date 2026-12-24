@@ -2,7 +2,7 @@ import { defaultFlockRules, FlockSim, type FlockRules } from '../sim/flock';
 import type { Moment } from '../sim/watch';
 import { flatAppearance } from '../ui/appearance';
 import { LineChart } from '../ui/chart';
-import { button, field, presets, section, segmented, slider, tip, toggle } from '../ui/controls';
+import { button, field, keyHint, presets, section, segmented, slider, tip, toggle } from '../ui/controls';
 import { Dish } from '../ui/dish';
 import { fmt, h } from '../ui/dom';
 import { looks } from '../ui/looks';
@@ -92,7 +92,7 @@ export class FlockMode extends RuleMode<FlockRules> {
       section('Agreement', h('div', { class: 'metric' }, h('span', null, 'Flying the same way'), this.agreement), this.chart.el, tip('100% means every bird has the same heading. Near 0%, their headings cancel out.')),
       section('The three rules', three.map((s) => s.el), h('div', { class: 'row' }, button({ icon: 'shuffle', label: 'Scatter the birds', onClick: () => this.reset() }))),
       section('Birds', birds.map((s) => s.el)),
-      section('Pointer', field('Drag to', pull.el), tip('Birds near the pointer come to it or flee from it. Hold Shift to do the opposite.')),
+      section('Pointer', field('Drag to', pull.el), tip('Birds near the pointer come to it or flee from it.', 'p', keyHint('Hold Shift to do the opposite.'))),
       flatAppearance('flock', { sizeLabel: 'Bird size', colors: [{ key: 'low', label: 'Flying left' }, { key: 'high', label: 'Flying right' }, { key: 'hawk', label: 'Hawks' }, { key: 'background', label: 'Sky' }], extra: [trails.el, tip('Color shows heading, so a turn sweeps through the flock as a wave of color.')], onSync: () => trails.set(looks.get('flock').trails) }),
     );
   }

@@ -17,7 +17,7 @@ export const ABOUT: Record<ModeId, About> = {
   flock: {
     what: 'Hundreds of birds, each watching only its nearest neighbors. No bird leads and none can see the whole flock. This model, called boids, was made by Craig Reynolds in 1986 and has animated flocks in films ever since.',
     see: 'Each shape points where it is flying, and its color shows its heading. When the whole sky is one color, the flock has agreed on a direction.',
-    tries: [{ text: 'Send in the hawks', preset: 'Hawk' }, { text: 'Turn Matching off, then slowly back on', preset: 'Gnats' }, { text: 'Drag in the dish to call the birds, or hold Shift to scare them' }],
+    tries: [{ text: 'Send in the hawks', preset: 'Hawk' }, { text: 'Turn Matching off, then slowly back on', preset: 'Gnats' }, { text: 'Drag in the dish to call the birds, or set Pointer to scare them' }],
   },
   epidemic: {
     what: 'A crowd of people going about their day, and an illness passing between those who come close. Everyone is healthy, ill, or immune. Doctors have used this simple picture, called SIR, since 1927.',

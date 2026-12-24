@@ -3,7 +3,7 @@ import { chaseMatrix, defaultParticleRules, ParticleSim, randomMatrix, resizeMat
 import { Rng } from '../sim/rng';
 import { encodeSpecimen, type Specimen } from '../store/codec';
 import { particleAppearance } from '../ui/appearance';
-import { button, field, presets, section, segmented, slider, tip } from '../ui/controls';
+import { button, field, keyHint, presets, section, segmented, slider, tip } from '../ui/controls';
 import { Dish } from '../ui/dish';
 import { fmt, h } from '../ui/dom';
 import { looks } from '../ui/looks';
@@ -172,7 +172,7 @@ export class ParticleMode implements Mode {
       section(
         'Pointer',
         field('Drag to', segmented<1 | -1>({ label: 'Drag to', options: [{ value: 1, label: 'Attract' }, { value: -1, label: 'Repel' }], value: 1, onChange: (v) => (this.tool = v) }).el),
-        h('p', { class: 'hint' }, 'Hold Shift while dragging to do the opposite.'),
+        h('p', { class: 'hint' }, keyHint('Hold Shift while dragging to do the opposite.')),
       ),
     );
   }

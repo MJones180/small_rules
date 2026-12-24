@@ -10,6 +10,7 @@ import { isPastDate, longDate, today } from '../store/progress';
 import { storage } from '../store/storage';
 import { openMaker } from './maker';
 import { particleAppearance } from '../ui/appearance';
+import { openCalendar } from '../ui/calendar';
 import { button, section } from '../ui/controls';
 import { Dish } from '../ui/dish';
 import { fill, fmt, h, plural } from '../ui/dom';
@@ -30,6 +31,8 @@ interface Record_ {
   best: number;
   trials: number;
   hints: number;
+  /** A daily puzzle solved after its day. */
+  late?: true;
 }
 
 /** 'level-3' or a date such as '2026-12-22'. */
@@ -64,6 +67,7 @@ export class PuzzleMode implements Mode {
   private targetDish = new Dish('Target creature', 'This is the behavior to match.');
   private myDish = new Dish('Your dish', 'Arrow keys move a cursor, Enter attracts, Shift Enter repels.');
   private notes = [this.targetSim, this.mySim].map((sim) => ({ sim, el: h('div', { class: 'readout' }), speed: [] as number[], clumps: 0 }));
+  private late = false;
   private records: Record<PuzzleKey, Record_> = {};
 
   private levelGrid = h('div', { class: 'levels', role: 'group', 'aria-label': 'Levels' });
@@ -81,7 +85,7 @@ export class PuzzleMode implements Mode {
     const saved = storage.get('puzzles');
     if (saved && typeof saved === 'object') {
       for (const [k, v] of Object.entries(saved as Record<string, Record_>)) {
-        if (isPuzzleKey(k) && Number.isFinite(v?.best)) this.records[k] = { best: v.best, trials: Number(v.trials) || 1, hints: Number(v.hints) || 0 };
+        if (isPuzzleKey(k) && Number.isFinite(v?.best)) this.records[k] = { best: v.best, trials: Number(v.trials) || 1, hints: Number(v.hints) || 0, ...(v.late && { late: true }) };
       }
     }
     for (const [dish, sim] of [[this.targetDish, () => this.targetSim], [this.myDish, () => this.mySim]] as const) {
@@ -125,6 +129,7 @@ export class PuzzleMode implements Mode {
 
   async load(key: PuzzleKey): Promise<void> {
     this.key = key;
+    this.late = isPastDate(key) && key !== today();
     this.made = key.startsWith('made-') ? decodePuzzle(key.slice(5)) : null;
     this.ready = null;
     this.trials = [];
@@ -220,7 +225,7 @@ export class PuzzleMode implements Mode {
     if (won && !this.solved) {
       this.solved = true;
       const old = this.records[key];
-      const now = { best: Math.round(match.total), trials: this.trials.length, hints: this.hints };
+      const now = { best: Math.round(match.total), trials: this.trials.length, hints: this.hints, ...((old ? old.late : this.late) && { late: true as const }) };
       if (!this.made && (!old || now.hints < old.hints || (now.hints === old.hints && now.trials < old.trials))) this.records[key] = now;
       if (!this.made) storage.set('puzzles', this.records);
       this.kinds.sync();
@@ -247,9 +252,10 @@ export class PuzzleMode implements Mode {
       this.levelGrid,
       LEVELS.map((l, i) => h('button', { type: 'button', class: 'level', title: l.title, 'aria-label': `Level ${i + 1}: ${l.title}${this.records[levelKey(i + 1)] ? ', solved' : ''}`, 'aria-pressed': String(n === i + 1), onclick: () => void this.load(levelKey(i + 1)) }, String(i + 1), mark(levelKey(i + 1)))),
       h('button', { type: 'button', class: 'level daily', 'aria-pressed': String(this.key === today()), onclick: () => void this.load(today()) }, 'Daily puzzle', mark(today())),
+      h('button', { type: 'button', class: 'level archive', onclick: () => openCalendar('puzzle', this.key, (d) => void this.load(d)) }, 'Earlier days'),
     );
     this.compareBtn.disabled = !this.ready || this.busy;
-    this.compareBtn.querySelector('span')!.textContent = this.busy ? 'Comparing…' : this.ready ? 'Compare dishes' : n || this.made ? 'Preparing…' : isGrownKey(this.key) ? 'Growing a puzzle…' : 'Growing today’s puzzle…';
+    this.compareBtn.querySelector('span')!.textContent = this.busy ? 'Comparing…' : this.ready ? 'Compare dishes' : n || this.made ? 'Preparing…' : isGrownKey(this.key) ? 'Growing a puzzle…' : this.key === today() ? 'Growing today’s puzzle…' : 'Growing that day’s puzzle…';
     this.hintBtn.disabled = !this.ready;
     this.stage.classList.toggle('solved', this.solved);
     this.paintResult();

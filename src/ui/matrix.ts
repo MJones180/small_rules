@@ -157,7 +157,7 @@ export class MatrixEditor {
       el.textContent = signed(v);
       el.style.setProperty('--v', `${Math.round(Math.abs(v) * 100)}%`);
       el.classList.toggle('neg', v < 0);
-      el.classList.toggle('strong', Math.abs(v) >= 0.9);
+      el.classList.toggle('strong', Math.abs(v) > 0.95);
       el.setAttribute('aria-pressed', String(i === this.selected));
       el.tabIndex = i === this.selected ? 0 : -1;
       const note = this.notes.get(i);

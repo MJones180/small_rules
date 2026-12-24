@@ -27,7 +27,15 @@ export function mergeBackup(mine: Dict, theirs: Dict): Dict {
   if (mine.lineage && (Number(a.steps) || 0) >= (Number(b.steps) || 0)) out.lineage = mine.lineage;
   for (const key of RECORDS) {
     const merged = { ...dict(mine[key]) };
-    for (const [k, v] of Object.entries(dict(theirs[key]))) if (!merged[k] || effort(v) < effort(merged[k])) merged[k] = v;
+    for (const [k, v] of Object.entries(dict(theirs[key]))) {
+      const old = merged[k];
+      if (!old) merged[k] = v;
+      else {
+        // A daily puzzle solved on its day in either place was solved on its day.
+        const { late, ...best } = dict(effort(v) < effort(old) ? v : old);
+        merged[k] = late && dict(v).late && dict(old).late ? { ...best, late } : best;
+      }
+    }
     out[key] = merged;
   }
   for (const key of LISTS) out[key] = [...new Set([mine[key], theirs[key]].flatMap((v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [])))];

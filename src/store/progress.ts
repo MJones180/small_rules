@@ -8,6 +8,9 @@ export const today = (): string => dateKey(new Date());
 export const isPastDate = (key: string): boolean => /^20\d\d-\d\d-\d\d$/.test(key) && !Number.isNaN(Date.parse(key)) && key <= today();
 export const longDate = (key: string): string => new Date(`${key}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 
+/** How far back the calendar goes. */
+export const FIRST_DAY = '2026-01-01';
+
 /** Where each kind of puzzle keeps what has been solved. */
 const KINDS: PuzzleKind[] = ['puzzle', 'rulebook', 'recipe', 'lamps'];
 export const PUZZLE_STORE: Record<PuzzleKind, string> = { puzzle: 'puzzles', rulebook: 'rulebook', recipe: 'recipe', lamps: 'lamps' };
@@ -26,7 +29,12 @@ export function streakOf(days: ReadonlySet<string>, now: Date): number {
   for (; days.has(dateKey(d)); d.setDate(d.getDate() - 1)) n++;
   return n;
 }
-export const streak = (): number => streakOf(new Set(KINDS.flatMap(solvedKeys).filter((k) => /^20\d\d-/.test(k))), new Date());
+/** Days whose puzzle was solved while it was new. Catching up later is allowed, but it does not mend a streak. */
+export const daysKept = (): Set<string> => new Set(KINDS.flatMap((kind) => {
+  const saved = storage.get(PUZZLE_STORE[kind]) as Record<string, { late?: boolean } | null> | null;
+  return solvedKeys(kind).filter((k) => /^20\d\d-/.test(k) && !saved![k]?.late);
+}));
+export const streak = (): number => streakOf(daysKept(), new Date());
 
 const listOf = (key: string): string[] => {
   const v = storage.get(key);

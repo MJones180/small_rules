@@ -3,7 +3,7 @@ import type { Moment } from '../sim/watch';
 import { packCells, unpackCells, type Specimen } from '../store/codec';
 import { flatAppearance } from '../ui/appearance';
 import { LineChart } from '../ui/chart';
-import { button, presets, section, slider, tip, toggle } from '../ui/controls';
+import { button, keyHint, presets, section, slider, tip, toggle } from '../ui/controls';
 import { Dish } from '../ui/dish';
 import { fmt, h } from '../ui/dom';
 import { looks } from '../ui/looks';
@@ -145,7 +145,7 @@ export class SandMode extends RuleMode<SandRules> {
       section('Pour', h('div', { class: 'materials', role: 'group', 'aria-label': 'Material' }, buttons), words,
         slider({ label: 'Brush size', min: 1, max: 14, step: 1, value: this.brush, hint: 'Width of the stream', onInput: (v) => (this.brush = v) }).el,
         h('div', { class: 'row' }, button({ icon: 'eraser', label: 'Empty the tray', onClick: () => this.pickPreset('Empty tray') })),
-        tip('Drag in the dish to pour. Hold Shift to clear instead. It works while paused too.')),
+        tip('Drag in the dish to pour. It works while paused too.', 'p', keyHint('Hold Shift to clear instead.'))),
       section('Weather', sliders.map((s) => s.el)),
       section('In the dish', this.chart.el, h('div', { class: 'legend' }, TRACKED.map((m) => h('span', { class: 'legend-item' }, h('i', { 'data-material': m }), ABOUT.find(([id]) => id === m)![1]))), tip('How much of the dish each one covers, over time.')),
       flatAppearance('sand', { colors: [...ABOUT.slice(0, -1).map(([key, label]) => ({ key, label })), { key: 'background', label: 'Air' }], extra: [grain.el], onSync: () => grain.set(looks.get('sand').grain) }),

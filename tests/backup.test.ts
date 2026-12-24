@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { mergeBackup } from '../src/store/backup';
-import { dateKey, keepOldWins, streakOf } from '../src/store/progress';
+import { dateKey, daysKept, keepOldWins, streakOf } from '../src/store/progress';
 import { DIFFICULTIES, dailyDraft } from '../src/sim/puzzle';
 
 test('restoring a backup only ever adds', () => {
@@ -47,4 +47,15 @@ test('levels won when Lamplighter was a game still count, once', () => {
   keepOldWins();
   expect(JSON.parse(kept.get('petri.lamps')!)).toEqual({ 'level-1': { checks: 4, hints: 0 }, 'level-2': { checks: 1, hints: 1 } });
   vi.unstubAllGlobals();
+});
+
+test('a daily puzzle solved late does not count toward the streak', () => {
+  const kept = new Map<string, string>([['petri.rulebook', JSON.stringify({ '2026-03-01': { checks: 1, hints: 0 }, '2026-02-28': { checks: 1, hints: 0, late: true }, 'level-1': { checks: 1, hints: 0 } })], ['petri.lamps', JSON.stringify({ '2026-02-27': { checks: 1, hints: 0 } })]]);
+  vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) });
+  expect([...daysKept()].sort()).toEqual(['2026-02-27', '2026-03-01']);
+  vi.unstubAllGlobals();
+  const day = (checks: number, late?: true) => ({ rulebook: { '2026-03-01': { checks, hints: 0, ...(late && { late }) } } });
+  const merged = (a: object, b: object) => (mergeBackup(a as never, b as never).rulebook as Record<string, unknown>)['2026-03-01'];
+  expect(merged(day(5), day(1, true))).toEqual({ checks: 1, hints: 0 });
+  expect(merged(day(5, true), day(1, true))).toEqual({ checks: 1, hints: 0, late: true });
 });

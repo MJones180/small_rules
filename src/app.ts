@@ -77,6 +77,9 @@ const TOP_RIGHT: [IconName, string, string][] = [
   ['soundOn', 'Sound', 'Plays notes when things happen in the dish.'],
 ];
 
+const onPhone = (): boolean => !!navigator.share && matchMedia('(pointer: coarse)').matches;
+const canSend = (file: File): boolean => onPhone() && !!navigator.canShare?.({ files: [file] });
+
 export class App implements Services {
   private modes = new Map<ModeId, Mode>();
   private mode!: Mode;
@@ -183,7 +186,7 @@ export class App implements Services {
       if (!this.route()) this.address(this.place);
       this.arriving = false;
     });
-    addEventListener('visibilitychange', () => document.hidden && this.keepDishes());
+    addEventListener('visibilitychange', () => (document.hidden ? this.keepDishes() : this.stayAwake()));
     addEventListener('pagehide', () => this.keepDishes());
     if (!this.route()) {
       const last = (Object.keys(NAMES) as ModeId[]).find((id) => id === storage.get('mode'));
@@ -557,6 +560,7 @@ export class App implements Services {
     if (this.ambient) {
       const { specimen, moment, resume } = this.ambient;
       this.ambient = null;
+      this.stayAwake();
       document.body.classList.remove('ambient');
       if (document.fullscreenElement) void document.exitFullscreen();
       // Put the player's own dish back just as it was.
@@ -570,10 +574,17 @@ export class App implements Services {
     this.endCompare();
     this.ambient = { specimen: this.mode.specimen(), moment: this.mode.snapshot(), next: performance.now() + AMBIENT_MS, at: 0, resume: this.playing };
     document.body.classList.add('ambient');
+    this.stayAwake();
     // Not every browser allows it, and the view works without.
     document.documentElement.requestFullscreen?.().catch(() => {});
     this.setPlaying(true);
     this.say(this.mode.presetNames ? 'Press N to move on, Escape to leave.' : 'Press Escape to leave.');
+  }
+  private awake: Promise<WakeLockSentinel | null> | null = null;
+  /** Ambient mode is for watching, so the screen should not switch itself off. Browsers drop this whenever the page is hidden. */
+  private stayAwake(): void {
+    void this.awake?.then((lock) => lock?.release());
+    this.awake = this.ambient ? (navigator.wakeLock?.request('screen').catch(() => null) ?? null) : null;
   }
   private wander(now: number): void {
     const a = this.ambient;
@@ -595,17 +606,29 @@ export class App implements Services {
 
   private async savePicture(): Promise<void> {
     try {
-      this.download(await takePicture(this.twin ? [this.twin.t.dish, ...this.mode.dishes] : this.mode.dishes), 'png', '');
+      const file = this.named(await takePicture(this.twin ? [this.twin.t.dish, ...this.mode.dishes] : this.mode.dishes), 'png');
+      // On a phone, the share sheet is the way to the photo library.
+      if (canSend(file)) await this.send(file);
+      else this.download(file, '');
     } catch {
       toast('The picture could not be saved. Try again.');
     }
   }
-  private download(blob: Blob, kind: string, note: string): void {
-    const url = URL.createObjectURL(blob);
-    const name = `${this.mode.caption().title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'small-rules'}.${kind}`;
-    h('a', { href: url, download: name }).click();
+  private named(blob: Blob, kind: string): File {
+    return new File([blob], `${this.mode.caption().title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'small-rules'}.${kind}`, { type: blob.type.split(';')[0] });
+  }
+  private download(file: File, note: string): void {
+    const url = URL.createObjectURL(file);
+    h('a', { href: url, download: file.name }).click();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    toast(`Saved ${name} to your downloads.${note}`);
+    toast(`Saved ${file.name} to your downloads.${note}`, canSend(file) ? { label: 'Share', run: () => void this.send(file) } : undefined);
+  }
+  private async send(file: File): Promise<void> {
+    try {
+      await navigator.share({ files: [file] });
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === 'AbortError')) this.download(file, '');
+    }
   }
 
   private async recordClip(): Promise<void> {
@@ -617,7 +640,7 @@ export class App implements Services {
     const shown = twin ? [twin.t.dish, ...mode.dishes] : mode.dishes;
     try {
       const { blob, type } = await recordClip(() => (this.mode === mode && this.twin === twin ? shown : []), (left) => (this.clipBtn.title = `Recording, ${Math.ceil(left)} s left`));
-      this.download(blob, type.includes('mp4') ? 'mp4' : 'webm', ' It loops without a jump.');
+      this.download(this.named(blob, type.includes('mp4') ? 'mp4' : 'webm'), ' It loops without a jump.');
     } catch (e) {
       toast(e instanceof Error && e.message === 'unsupported' ? 'This browser cannot record video.' : 'The clip could not be recorded. Try again.');
     }
@@ -716,7 +739,7 @@ export class App implements Services {
   private copyLink(hash: string, done = 'Link copied'): void {
     const url = `${location.origin}${location.pathname}#${hash}`;
     // Phones have a share sheet, which also offers to copy.
-    if (!navigator.share || !matchMedia('(pointer: coarse)').matches) return this.copy(url, done);
+    if (!onPhone()) return this.copy(url, done);
     navigator.share({ title: `${this.mode.caption().title} · Small Rules`, url }).catch((e: unknown) => {
       if (!(e instanceof DOMException && e.name === 'AbortError')) this.copy(url, done);
     });

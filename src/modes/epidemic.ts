@@ -2,7 +2,7 @@ import { defaultEpidemicRules, EpidemicSim, HEALTHY, ILL, IMMUNE, VACCINATED, ty
 import type { Moment } from '../sim/watch';
 import { flatAppearance } from '../ui/appearance';
 import { LineChart } from '../ui/chart';
-import { button, field, presets, section, segmented, slider, tip } from '../ui/controls';
+import { button, field, keyHint, presets, section, segmented, slider, tip } from '../ui/controls';
 import { Dish } from '../ui/dish';
 import { fmt, h } from '../ui/dom';
 import { looks } from '../ui/looks';
@@ -110,7 +110,7 @@ export class EpidemicMode extends RuleMode<EpidemicRules> {
       section('Measures', measures.map((s) => s.el)),
       section('The illness', illness.map((s) => s.el)),
       section('The crowd', field('Towns', towns.el, 'Separate towns, joined only by travelers. Starts over.'), people.map((s) => s.el), h('div', { class: 'row' }, button({ icon: 'reset', label: 'Start over', onClick: () => this.reset() }))),
-      section('Brush', field('Drag to', brush.el), tip('Changes the healthy people under the pointer. Hold Shift to do the opposite.')),
+      section('Brush', field('Drag to', brush.el), tip('Changes the healthy people under the pointer.', 'p', keyHint('Hold Shift to do the opposite.'))),
       flatAppearance('epidemic', { sizeLabel: 'Person size', colors: [{ key: 'healthy', label: 'Healthy' }, { key: 'ill', label: 'Ill' }, { key: 'immune', label: 'Recovered' }, { key: 'vaccinated', label: 'Vaccinated' }, { key: 'background', label: 'Background' }], extra: [tip('Ill people are drawn larger with a ring, and vaccinated people are hollow, so color is never the only clue.')] }),
     );
   }

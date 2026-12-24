@@ -23,7 +23,9 @@ export function button(o: ButtonOptions): HTMLButtonElement {
 }
 
 /** A short explanation. The player can switch all of these off. */
-export const tip = (text: string, tag: 'p' | 'small' = 'p'): HTMLElement => h(tag, { class: 'hint tip' }, text);
+export const tip = (text: string, tag: 'p' | 'small' = 'p', more?: HTMLElement): HTMLElement => h(tag, { class: 'hint tip' }, text, more);
+/** Advice about a key, left out where there is no keyboard. */
+export const keyHint = (text: string): HTMLElement => h('span', { class: 'with-keys' }, ` ${text}`);
 
 export interface Slider {
   el: HTMLElement;

@@ -2,7 +2,7 @@ import type { Moment } from '../sim/watch';
 import type { FieldLook } from '../store/look';
 import { fieldAppearance } from '../ui/appearance';
 import { LineChart } from '../ui/chart';
-import { presets, section, segmented, slider, field, button, tip } from '../ui/controls';
+import { button, field, keyHint, presets, section, segmented, slider, tip } from '../ui/controls';
 import { Dish } from '../ui/dish';
 import { fmt, h } from '../ui/dom';
 import { looks } from '../ui/looks';
@@ -180,7 +180,7 @@ export class FieldMode<R extends Size> implements Mode {
       section(o.rulesTitle, sliders.map((s) => s.el), extra?.el),
       section('Brush', field('Drag to', tool.el), slider({ label: 'Brush size', min: 1, max: 20, step: 1, value: this.brush, hint: 'Width of the brush, in cells', onInput: (v) => (this.brush = v) }).el,
         h('div', { class: 'row' }, button({ icon: 'eraser', label: 'Empty the dish', onClick: () => this.sim.paint(this.rules.width / 2, this.rules.height / 2, this.rules.width, 0) })),
-        h('p', { class: 'hint' }, 'Hold Shift while dragging to do the opposite. Painting is not part of a saved replay.')),
+        h('p', { class: 'hint' }, 'Painting is not part of a saved replay.', keyHint('Hold Shift while dragging to do the opposite.'))),
       fieldAppearance(o.id),
       section(`${o.amount} over time`, this.chart.el, tip('How much of the dish is more than faintly filled.')),
     );
