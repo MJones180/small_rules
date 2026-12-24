@@ -179,6 +179,10 @@ export abstract class DetectiveMode<P extends object> implements Mode {
   }
   randomize(): void {}
   undo(): void {}
+  redo(): void {}
+  canRedo(): boolean {
+    return false;
+  }
   canUndo(): boolean {
     return false;
   }

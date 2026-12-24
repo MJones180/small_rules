@@ -61,6 +61,8 @@ export interface Mode {
   randomize(): void;
   undo(): void;
   canUndo(): boolean;
+  redo(): void;
+  canRedo(): boolean;
   caption(): Caption;
   /** Start a preset by name. Absent on screens without presets. */
   pickPreset?(name: string): void;
@@ -88,31 +90,48 @@ export interface Mode {
   handleKey?(key: string, down: boolean): boolean;
 }
 
-/** Undo stack for rules. Rapid edits to the same control collapse into one entry. */
+/** Undo and redo for rules. Rapid edits to the same control collapse into one entry. */
 export class History<R> {
   private stack: R[] = [];
+  private undone: R[] = [];
   private lastKey = '';
   private lastTime = 0;
+
+  /** `now` reads the current state, so that undoing it can itself be undone. */
+  constructor(private now: () => R) {}
 
   record(before: R, key: string): void {
     const now = performance.now();
     const same = key === this.lastKey && now - this.lastTime < 900;
     this.lastKey = key;
     this.lastTime = now;
+    this.undone = [];
     if (same) return;
     this.stack.push(structuredClone(before));
     if (this.stack.length > 100) this.stack.shift();
   }
   undo(): R | undefined {
+    return this.swap(this.stack, this.undone);
+  }
+  redo(): R | undefined {
+    return this.swap(this.undone, this.stack);
+  }
+  private swap(from: R[], to: R[]): R | undefined {
     this.lastKey = '';
-    return this.stack.pop();
+    const state = from.pop();
+    if (state !== undefined) to.push(structuredClone(this.now()));
+    return state;
   }
   clear(): void {
     this.stack = [];
+    this.undone = [];
     this.lastKey = '';
   }
   get size(): number {
     return this.stack.length;
+  }
+  get undoneSize(): number {
+    return this.undone.length;
   }
 }
 

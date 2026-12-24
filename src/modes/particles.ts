@@ -47,7 +47,7 @@ export class ParticleMode implements Mode {
   private name = PARTICLE_PRESETS[0]!.name;
   private preset: Preset | null = PARTICLE_PRESETS[0]!;
   private sim = new ParticleSim(this.seed, defaultParticleRules());
-  private history = new History<{ rules: ParticleRules; name: string; preset: string | null }>();
+  private history = new History<{ rules: ParticleRules; name: string; preset: string | null }>(() => ({ rules: this.rules, name: this.name, preset: this.preset?.name ?? null }));
   private dish = new Dish('Particle dish', 'Arrow keys move a cursor, Enter attracts, Shift Enter repels.');
   private tool: 1 | -1 = 1;
   private fresh = true;
@@ -245,7 +245,12 @@ export class ParticleMode implements Mode {
     this.show({ ...this.rules, matrix: randomMatrix(this.rules.species, new Rng(seed)) }, seed, specimenName(seed), null);
   }
   undo(): void {
-    const before = this.history.undo();
+    this.goTo(this.history.undo());
+  }
+  redo(): void {
+    this.goTo(this.history.redo());
+  }
+  private goTo(before: ReturnType<typeof this.history.undo>): void {
     if (!before) return;
     this.name = before.name;
     this.preset = PARTICLE_PRESETS.find((p) => p.name === before.preset) ?? null;
@@ -254,6 +259,9 @@ export class ParticleMode implements Mode {
   }
   canUndo(): boolean {
     return this.history.size > 0;
+  }
+  canRedo(): boolean {
+    return this.history.undoneSize > 0;
   }
   caption() {
     return { title: this.name, note: this.preset?.about ?? '', meta: `${fmt(this.sim.n)} particles · seed ${this.seed} · step ${fmt(this.sim.steps)}`, rename: this.preset ? undefined : (name: string) => this.rename(name) };

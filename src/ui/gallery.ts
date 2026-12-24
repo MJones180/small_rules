@@ -1,10 +1,10 @@
 import type { Specimen } from '../store/codec';
 import { gallery, type SavedSpecimen } from '../store/storage';
 import { button, dialog, toast } from './controls';
+import { search } from './finder';
 import { backupControls } from './backup';
 import { fill, h } from './dom';
 import { NAMES } from './overview';
-
 
 export function createGallery(o: { open: (s: Specimen) => void; copyLink: (s: Specimen) => void }): () => void {
   const box = dialog('Gallery', 'wide');
@@ -32,11 +32,24 @@ export function createGallery(o: { open: (s: Specimen) => void; copyLink: (s: Sp
     );
   };
 
+  const cards = h('ul', { class: 'cards' });
+  const none = h('p', { class: 'hint' }, 'Nothing saved by that name.');
+  const find = h('input', { type: 'search', class: 'gallery-find', placeholder: 'Find by name or screen', 'aria-label': 'Find in the gallery', oninput: () => filter() });
+  const filter = () => {
+    const found = search(gallery.all().map((s) => ({ s, name: s.name, place: NAMES[s.mode] })), find.value).map((f) => card(f.s));
+    fill(cards, found);
+    none.hidden = found.length > 0;
+  };
   const paint = () => {
     const all = gallery.all();
-    fill(box.body, all.length ? h('ul', { class: 'cards' }, all.map(card)) : h('div', { class: 'blank' }, h('p', null, 'Nothing collected yet.'), h('p', { class: 'hint' }, 'When a dish does something you like, press Save. It keeps the rules and the seed, so you can grow it again from the start.')), backupControls());
+    // A handful can be seen at a glance.
+    const many = all.length > 6;
+    if (!many) find.value = '';
+    filter();
+    fill(box.body, all.length ? [many && find, cards, none] : h('div', { class: 'blank' }, h('p', null, 'Nothing collected yet.'), h('p', { class: 'hint' }, 'When a dish does something you like, press Save. It keeps the rules and the seed, so you can grow it again from the start.')), backupControls());
   };
   return () => {
+    find.value = '';
     paint();
     box.open();
   };

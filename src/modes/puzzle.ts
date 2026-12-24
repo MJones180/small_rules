@@ -58,7 +58,7 @@ export class PuzzleMode implements Mode {
   private seed = 1;
   /** Set while playing a puzzle someone sent. */
   private made: (Puzzle & { title: string }) | null = null;
-  private history = new History<number[]>();
+  private history = new History<number[]>(() => this.guess);
   private targetSim = new ParticleSim(1, { ...PUZZLE_DISH, species: 2, matrix: [0, 0, 0, 0] });
   private mySim = new ParticleSim(2, { ...PUZZLE_DISH, species: 2, matrix: [0, 0, 0, 0] });
   private targetDish = new Dish('Target creature', 'This is the behavior to match.');
@@ -377,11 +377,19 @@ export class PuzzleMode implements Mode {
     this.setGuess(this.guess.map((v, i) => (this.puzzle!.hidden.includes(i) ? Math.round(Math.random() * 20 - 10) / 10 : v)));
   }
   undo(): void {
-    const before = this.history.undo();
+    this.goTo(this.history.undo());
+  }
+  redo(): void {
+    this.goTo(this.history.redo());
+  }
+  private goTo(before: ReturnType<typeof this.history.undo>): void {
     if (before) this.setGuess(before);
   }
   canUndo(): boolean {
     return this.history.size > 0;
+  }
+  canRedo(): boolean {
+    return this.history.undoneSize > 0;
   }
   caption() {
     const n = levelOf(this.key);

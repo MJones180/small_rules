@@ -58,7 +58,7 @@ export class EvolutionMode implements Mode {
   private name = 'Meadow';
   private preset: string | null = 'Meadow';
   private sim = new EvolutionSim(this.seed, defaultEvolutionRules());
-  private history = new History<{ rules: EvolutionRules; name: string; preset: string | null }>();
+  private history = new History<{ rules: EvolutionRules; name: string; preset: string | null }>(() => ({ rules: this.rules, name: this.name, preset: this.preset }));
   private dish = new Dish('Evolution dish', 'Arrow keys move a cursor. Enter selects the nearest organism.');
   private colorBy: ColorBy = 'size';
   private selected = -1;
@@ -625,7 +625,12 @@ export class EvolutionMode implements Mode {
     );
   }
   undo(): void {
-    const before = this.history.undo();
+    this.goTo(this.history.undo());
+  }
+  redo(): void {
+    this.goTo(this.history.redo());
+  }
+  private goTo(before: ReturnType<typeof this.history.undo>): void {
     if (!before) return;
     this.name = before.name;
     this.preset = before.preset;
@@ -634,6 +639,9 @@ export class EvolutionMode implements Mode {
   }
   canUndo(): boolean {
     return this.history.size > 0;
+  }
+  canRedo(): boolean {
+    return this.history.undoneSize > 0;
   }
   caption() {
     return {

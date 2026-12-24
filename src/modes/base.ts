@@ -25,7 +25,7 @@ export abstract class RuleMode<R extends object> implements Mode {
   protected seed: number;
   protected name: string;
   protected preset: string | null;
-  protected history = new History<{ rules: R; name: string; preset: string | null }>();
+  protected history = new History<{ rules: R; name: string; preset: string | null }>(() => ({ rules: this.rules, name: this.name, preset: this.preset }));
   protected sync: () => void = () => {};
 
   constructor(protected app: App, protected presets: RulePreset<R>[], private defaults: () => R) {
@@ -112,7 +112,12 @@ export abstract class RuleMode<R extends object> implements Mode {
     this.show({ ...this.rules, ...this.randomRules((lo, hi) => lo + Math.random() * (hi - lo)) }, seed, specimenName(seed), null);
   }
   undo(): void {
-    const before = this.history.undo();
+    this.goTo(this.history.undo());
+  }
+  redo(): void {
+    this.goTo(this.history.redo());
+  }
+  private goTo(before: ReturnType<typeof this.history.undo>): void {
     if (!before) return;
     this.name = before.name;
     this.preset = before.preset;
@@ -121,6 +126,9 @@ export abstract class RuleMode<R extends object> implements Mode {
   }
   canUndo(): boolean {
     return this.history.size > 0;
+  }
+  canRedo(): boolean {
+    return this.history.undoneSize > 0;
   }
   caption() {
     return {

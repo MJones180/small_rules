@@ -33,7 +33,7 @@ export class CreatureMode implements Mode {
   private name = 'First steps';
   private preset: string | null = 'First steps';
   private sim = new CreatureSim(3, defaultCreatureRules());
-  private history = new History<Kept>();
+  private history = new History<Kept>(() => ({ rules: this.rules, name: this.name, preset: this.preset }));
   private dish = new Dish('Creature track', 'The camera follows whoever is in front.');
   private cameras = new WeakMap<CreatureSim, { x: number; lift: number }>();
   /** Champions of past generations on one track, while racing. */
@@ -416,7 +416,12 @@ export class CreatureMode implements Mode {
     this.show({ ...this.rules, gravity: +rng.range(0.04, 0.3).toFixed(2), hills: rng.chance(0.5) ? 0 : rng.int(30), goal: rng.chance(0.75) ? 'far' : 'high' }, seed, specimenName(seed), null);
   }
   undo(): void {
-    const before = this.history.undo();
+    this.goTo(this.history.undo());
+  }
+  redo(): void {
+    this.goTo(this.history.redo());
+  }
+  private goTo(before: ReturnType<typeof this.history.undo>): void {
     if (!before) return;
     this.name = before.name;
     this.preset = before.preset;
@@ -426,6 +431,9 @@ export class CreatureMode implements Mode {
   }
   canUndo(): boolean {
     return this.history.size > 0;
+  }
+  canRedo(): boolean {
+    return this.history.undoneSize > 0;
   }
   caption() {
     return {

@@ -40,7 +40,7 @@ export class AutomataMode implements Mode {
   private name = 'Rock paper scissors';
   private preset: string | null = this.name;
   private sim = new AutomataSim(this.seed, AUTOMATA_PRESETS[this.name]!.make());
-  private history = new History<{ rules: AutomataRules; name: string; preset: string | null }>();
+  private history = new History<{ rules: AutomataRules; name: string; preset: string | null }>(() => ({ rules: this.rules, name: this.name, preset: this.preset }));
   private dish = new Dish('Automata grid', 'Arrow keys move a cursor. Enter starts and stops painting, or inspects a cell.');
   private brush = 1;
   private radius = 1;
@@ -610,7 +610,12 @@ export class AutomataMode implements Mode {
     this.show(randomRules(this.rules, new Rng(seed)), seed, specimenName(seed), null);
   }
   undo(): void {
-    const before = this.history.undo();
+    this.goTo(this.history.undo());
+  }
+  redo(): void {
+    this.goTo(this.history.redo());
+  }
+  private goTo(before: ReturnType<typeof this.history.undo>): void {
     if (!before) return;
     this.name = before.name;
     this.preset = before.preset;
@@ -621,6 +626,9 @@ export class AutomataMode implements Mode {
   }
   canUndo(): boolean {
     return this.history.size > 0;
+  }
+  canRedo(): boolean {
+    return this.history.undoneSize > 0;
   }
   caption() {
     const { width, height } = this.rules;

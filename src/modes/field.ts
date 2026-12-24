@@ -86,7 +86,7 @@ export class FieldMode<R extends Size> implements Mode {
   private seed: number;
   private name: string;
   private preset: string | null;
-  private history = new History<Kept<R>>();
+  private history = new History<Kept<R>>(() => ({ rules: this.rules, name: this.name, preset: this.preset }));
   private tool: 1 | 0 = 1;
   private brush: number;
   private image = document.createElement('canvas');
@@ -230,7 +230,12 @@ export class FieldMode<R extends Size> implements Mode {
     this.show({ ...this.rules, ...this.o.random(this.rules, (lo, hi) => lo + Math.random() * (hi - lo)) }, seed, specimenName(seed), null);
   }
   undo(): void {
-    const before = this.history.undo();
+    this.goTo(this.history.undo());
+  }
+  redo(): void {
+    this.goTo(this.history.redo());
+  }
+  private goTo(before: ReturnType<typeof this.history.undo>): void {
     if (!before) return;
     this.name = before.name;
     this.preset = before.preset;
@@ -240,6 +245,9 @@ export class FieldMode<R extends Size> implements Mode {
   }
   canUndo(): boolean {
     return this.history.size > 0;
+  }
+  canRedo(): boolean {
+    return this.history.undoneSize > 0;
   }
   caption() {
     return {

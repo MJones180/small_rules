@@ -10,7 +10,7 @@ import { GeneticsMode } from './modes/genetics';
 import type { FieldMode } from './modes/field';
 import { createLenia } from './modes/lenia';
 import type { App as Services, Mode, ModeId, Twin } from './modes/mode';
-import { isPuzzleKind, freshSeed, type PuzzleKind } from './modes/mode';
+import { isPuzzleKind, freshSeed, PUZZLE_KINDS, type PuzzleKind } from './modes/mode';
 import { ParticleMode } from './modes/particles';
 import { LampMode } from './modes/lamps';
 import { isPuzzleKey, PuzzleMode } from './modes/puzzle';
@@ -20,14 +20,18 @@ import { decodePuzzle, decodeSpecimen, linkFor, type Specimen } from './store/co
 import { STEPS, type JourneyStep } from './modes/journey';
 import { LESSONS } from './modes/lessons';
 import { doneSteps, keepOldWins, markTried, today } from './store/progress';
+import { keepDrafts, readDraft } from './store/drafts';
 import { gallery, storage } from './store/storage';
 import { AboutCard } from './ui/about';
 import { JourneyPage } from './ui/journey';
 import { Nav, SIM_KEYS, SIMS, type Page } from './ui/nav';
-import { createOverview, NAMES } from './ui/overview';
+import { createOverview, LINES, NAMES } from './ui/overview';
 import { button, dialog, segmented, toast } from './ui/controls';
 import { ExperimentBench, hasBench } from './modes/bench';
 import { recordClip } from './ui/clip';
+import { createFinder, type Findable } from './ui/finder';
+import { takePicture } from './ui/picture';
+import { presetList } from './modes/preset-list';
 import { fill, fmt, h } from './ui/dom';
 import { createGallery } from './ui/gallery';
 import { LessonGuide } from './ui/lessons';
@@ -47,13 +51,14 @@ const THEMES = ['auto', 'light', 'dark'] as const;
 
 const SHORTCUTS: [string, string][] = [
   ['Space', 'Play or pause'], ['.', 'Single step'], ['[ and ]', 'Slower, faster'], ['R', 'Restart with the same seed'], ['N', 'New seed'], ['X', 'Randomize rules'],
-  ['Z', 'Undo rule change'], ['S', 'Save to gallery'], ['L', 'Copy share link'], ['G', 'Open gallery'], ['T', 'Lessons'], ['H', 'How it works'], ['O', 'Overview of every screen'], ['J', 'Journey'], ['1 to 0, -', 'Switch simulation, in menu order'], ['P', 'Puzzles'], ['F', 'Ambient mode'], ['C', 'Compare with a copy'], ['V', 'Record a clip'], ['E', 'Experiment'], ['Arrows, Enter', 'Move and press inside a focused dish'],
+  ['Z', 'Undo rule change'], ['Shift and Z', 'Redo'], ['S', 'Save to gallery'], ['L', 'Copy share link'], ['G', 'Open gallery'], ['T', 'Lessons'], ['H', 'How it works'], ['O', 'Overview of every screen'], ['J', 'Journey'], ['1 to 0, -', 'Switch simulation, in menu order'], ['P', 'Puzzles'], ['F', 'Ambient mode'], ['C', 'Compare with a copy'], ['V', 'Record a clip'], ['I', 'Save a picture'], ['/', 'Find anything'], ['E', 'Experiment'], ['Arrows, Enter', 'Move and press inside a focused dish'],
 ];
 
 const UNDER_THE_DISH: [IconName, string, string][] = [
   ['chevron', 'Timeline', 'Drag it back to an earlier moment, or use its arrows, then press Play to go on from there.'],
   ['split', 'Compare', 'Runs a copy with the old rules beside yours, so you can see what a change did. Nudge changes one thing in the copy by a hair.'],
   ['captions', 'Live captions', 'Describes what just happened in the dish.'],
+  ['picture', 'Save a picture', 'Saves what is in the dish right now as an image.'],
   ['clip', 'Record a clip', 'Saves a short looping video to your downloads.'],
   ['ambient', 'Ambient mode', 'Fills the screen and moves to a new world every 40 seconds.'],
   ['reset', 'Restart', 'Goes back to the start with the same seed, so the same rules play out again.'],
@@ -67,6 +72,7 @@ const TOP_RIGHT: [IconName, string, string][] = [
   ['sigma', 'How it works', 'The math and the real code behind each screen, and a list of words to know.'],
   ['chart', 'Experiment', 'In the panel beside the dish. Runs your dish at many settings of one slider and draws a graph.'],
   ['lesson', 'Lessons', 'Short experiments with a goal.'],
+  ['find', 'Find anything', 'Type a word to jump to any screen, preset, lesson, or daily puzzle.'],
   ['gallery', 'Gallery', 'Everything you have saved, and a way to back it up along with your progress.'],
   ['soundOn', 'Sound', 'Plays notes when things happen in the dish.'],
 ];
@@ -92,12 +98,14 @@ export class App implements Services {
   private panel = h('aside', { class: 'panel', 'aria-label': 'Controls' });
   private playBtn = button({ icon: 'play', label: 'Play', iconOnly: true, kind: 'primary', key: 'Space', onClick: () => this.togglePlay() });
   private undoBtn = button({ icon: 'undo', label: 'Undo', key: 'Z', onClick: () => this.mode.undo() });
+  private redoBtn = button({ icon: 'redo', label: 'Redo', iconOnly: true, key: 'Shift+Z', onClick: () => this.mode.redo() });
   private saveBtn = button({ icon: 'save', label: 'Save', key: 'S', onClick: () => this.saveCurrent() });
   private speedSeg = segmented<number>({ label: 'Speed', options: SPEEDS.map((v) => ({ value: v, label: `${v}×`.replace('0.25', '¼').replace('0.5', '½') })), value: 1, onChange: (v) => (this.speed = v) });
   private twin: { t: Twin; words: HTMLElement; split: number; nudged: string } | null = null;
   private compareBtn = button({ icon: 'split', label: 'Compare', key: 'C', onClick: () => this.toggleCompare() });
   private captionBtn = button({ icon: 'captions', label: 'Live captions', iconOnly: true, kind: 'quiet', onClick: () => this.toggleCaptions() });
   private clipBtn = button({ icon: 'clip', label: 'Record a looping clip', iconOnly: true, kind: 'quiet', key: 'V', onClick: () => void this.recordClip() });
+  private pictureBtn = button({ icon: 'picture', label: 'Save a picture', iconOnly: true, kind: 'quiet', key: 'I', onClick: () => void this.savePicture() });
   private recording = false;
   private ambientBtn = button({ icon: 'ambient', label: 'Ambient mode', iconOnly: true, kind: 'quiet', key: 'F', onClick: () => this.toggleAmbient() });
   /** Set while the dish fills the screen: what to come back to, and when to move on. */
@@ -105,7 +113,7 @@ export class App implements Services {
   private timeline = new Timeline(() => this.mode, () => {
     this.setPlaying(false);
     this.endCompare();
-  }, this.compareBtn, this.captionBtn, this.clipBtn, this.ambientBtn);
+  }, this.compareBtn, this.captionBtn, this.pictureBtn, this.clipBtn, this.ambientBtn);
   private guide = new LessonGuide({
     start: (l) => {
       this.switchTo(l.mode);
@@ -136,6 +144,7 @@ export class App implements Services {
   private live = h('p', { class: 'live', role: 'status' });
   private liveSince = -Infinity;
   private openGallery = createGallery({ open: (s) => this.open(s), copyLink: (s) => this.shareSpecimen(s) });
+  private find = createFinder(() => this.findables());
   private saveBox = this.createSaveDialog();
   private helpBox = this.createHelp();
 
@@ -174,6 +183,8 @@ export class App implements Services {
       if (!this.route()) this.address(this.place);
       this.arriving = false;
     });
+    addEventListener('visibilitychange', () => document.hidden && this.keepDishes());
+    addEventListener('pagehide', () => this.keepDishes());
     if (!this.route()) {
       const last = (Object.keys(NAMES) as ModeId[]).find((id) => id === storage.get('mode'));
       this.switchTo(last ?? 'particles');
@@ -224,6 +235,7 @@ export class App implements Services {
         h('button', { type: 'button', class: 'brand', title: 'Overview (O)', onclick: () => this.showPage('overview') }, h('img', { src: `${import.meta.env.BASE_URL}favicon.svg`, alt: '', width: 24, height: 24 }), 'Small Rules'),
         this.nav.el,
         h('div', { class: 'topbar-end' },
+          button({ icon: 'find', label: 'Find anything', iconOnly: true, kind: 'quiet', key: '/', onClick: () => this.find() }),
           button({ icon: 'sigma', label: 'How it works', kind: 'quiet', key: 'H', onClick: () => void this.explain() }),
           button({ icon: 'lesson', label: 'Lessons', kind: 'quiet', key: 'T', onClick: () => this.guide.open() }),
           button({ icon: 'gallery', label: 'Gallery', kind: 'quiet', key: 'G', onClick: () => this.openGallery() }),
@@ -244,6 +256,7 @@ export class App implements Services {
           h('div', { class: 'group words' },
             button({ icon: 'shuffle', label: 'Randomize', key: 'X', onClick: () => this.mode.randomize() }),
             this.undoBtn,
+            this.redoBtn,
             this.saveBtn,
             button({ icon: 'link', label: 'Share', key: 'L', onClick: () => this.share() })))),
       this.panel,
@@ -259,8 +272,51 @@ export class App implements Services {
     if (!m) {
       m = { particles: () => new ParticleMode(this), automata: () => new AutomataMode(this), chemistry: () => createChemistry(this), lenia: () => createLenia(this), slime: () => createSlime(this), creatures: () => new CreatureMode(this), flock: () => new FlockMode(this), epidemic: () => new EpidemicMode(this), sand: () => new SandMode(this), evolution: () => new EvolutionMode(this), genetics: () => new GeneticsMode(this), puzzle: () => new PuzzleMode(this), rulebook: () => new RulebookMode(this), recipe: () => new RecipeMode(this), lamps: () => new LampMode(this) }[id]();
       this.modes.set(id, m);
+      this.pickUp(m);
     }
     return m;
+  }
+
+  /** Put a screen back to what it showed when the page was last left. */
+  private pickUp(m: Mode): void {
+    const draft = readDraft(m.id);
+    if (!draft) return;
+    if ('specimen' in draft) this.fillIn(draft.specimen);
+    else if (m.presetNames?.includes(draft.preset) && m.caption().title !== draft.preset) m.pickPreset!(draft.preset);
+  }
+  /** Phones close pages without warning, so this runs whenever the page is hidden. */
+  private keepDishes(): void {
+    // Ambient mode wanders. What the player had before it is not on screen.
+    if (this.ambient) return;
+    keepDrafts(Object.fromEntries([...this.modes.values()].filter((m) => m.presetNames).map((m) => {
+      const { title, rename } = m.caption();
+      if (!rename) return [m.id, { preset: title }];
+      // Colors are remembered on their own.
+      const { look: _, ...specimen } = m.specimen()!;
+      return [m.id, { specimen }];
+    })));
+  }
+
+  private findables(): Findable[] {
+    const today = 'Today’s puzzle';
+    return [
+      { name: 'Overview', place: 'Page', line: 'A picture of every screen', icon: 'gallery', run: () => this.showPage('overview') },
+      { name: 'Journey', place: 'Page', line: 'A guided path through all of it', icon: 'journey', run: () => this.showPage('journey') },
+      ...SIMS.map((id): Findable => ({ name: NAMES[id], place: 'Simulation', line: LINES[id], icon: 'flask', run: () => this.switchTo(id) })),
+      ...PUZZLE_KINDS.map((id): Findable => ({ name: NAMES[id], place: 'Puzzle', line: LINES[id], icon: 'puzzle', run: () => this.switchTo(id) })),
+      ...PUZZLE_KINDS.map((id): Findable => ({ name: `${NAMES[id].replace(' puzzles', '')} of the day`, place: today, icon: 'dice', run: () => this.playDaily(id) })),
+      ...LESSONS.map((l): Findable => ({ name: l.title, place: 'Lesson', line: l.goal, icon: 'lesson', run: () => this.guide.begin(l) })),
+      ...presetList().map((p): Findable => ({ name: p.name, place: NAMES[p.mode], line: p.about, icon: 'play', run: () => {
+        this.guide.end();
+        this.switchTo(p.mode);
+        this.mode.pickPreset!(p.name);
+        this.setPlaying(true);
+      } })),
+      { name: 'Surprise me', place: 'Action', line: 'Open a random world', icon: 'shuffle', run: () => this.surprise() },
+      { name: 'How it works', place: 'Action', line: 'The math and the code', icon: 'sigma', run: () => void this.explain() },
+      { name: 'Gallery', place: 'Action', line: 'Everything you have saved', icon: 'gallery', run: () => this.openGallery() },
+      { name: 'Help', place: 'Action', line: 'What each button does, and keyboard shortcuts', icon: 'help', run: () => this.helpBox.open() },
+    ];
   }
 
   private showPage(page: Page): void {
@@ -418,6 +474,11 @@ export class App implements Services {
   }
 
   open(s: Specimen): void {
+    this.fillIn(s);
+    this.switchTo(s.mode);
+  }
+  /** Load a specimen into its screen without going there. */
+  private fillIn(s: Specimen): void {
     const m = this.getMode(s.mode);
     if (s.mode === 'particles') (m as ParticleMode).load(s);
     else if (s.mode === 'automata') (m as AutomataMode).load(s);
@@ -428,7 +489,6 @@ export class App implements Services {
     else if (s.mode === 'sand') (m as SandMode).load(s);
     else if (s.mode === 'creatures') (m as CreatureMode).load(s);
     else (m as unknown as FieldMode<{ width: number; height: number }>).load(s);
-    this.switchTo(s.mode);
   }
 
   // Compare, captions, clips --------------------------------------------------
@@ -533,6 +593,21 @@ export class App implements Services {
     }, () => {});
   }
 
+  private async savePicture(): Promise<void> {
+    try {
+      this.download(await takePicture(this.twin ? [this.twin.t.dish, ...this.mode.dishes] : this.mode.dishes), 'png', '');
+    } catch {
+      toast('The picture could not be saved. Try again.');
+    }
+  }
+  private download(blob: Blob, kind: string, note: string): void {
+    const url = URL.createObjectURL(blob);
+    const name = `${this.mode.caption().title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'small-rules'}.${kind}`;
+    h('a', { href: url, download: name }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    toast(`Saved ${name} to your downloads.${note}`);
+  }
+
   private async recordClip(): Promise<void> {
     if (this.recording) return;
     const { mode, twin } = this;
@@ -542,11 +617,7 @@ export class App implements Services {
     const shown = twin ? [twin.t.dish, ...mode.dishes] : mode.dishes;
     try {
       const { blob, type } = await recordClip(() => (this.mode === mode && this.twin === twin ? shown : []), (left) => (this.clipBtn.title = `Recording, ${Math.ceil(left)} s left`));
-      const url = URL.createObjectURL(blob);
-      const name = `${mode.caption().title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'small-rules'}.${type.includes('mp4') ? 'mp4' : 'webm'}`;
-      h('a', { href: url, download: name }).click();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      toast(`Saved ${name} to your downloads. It loops without a jump.`);
+      this.download(blob, type.includes('mp4') ? 'mp4' : 'webm', ' It loops without a jump.');
     } catch (e) {
       toast(e instanceof Error && e.message === 'unsupported' ? 'This browser cannot record video.' : 'The clip could not be recorded. Try again.');
     }
@@ -580,7 +651,7 @@ export class App implements Services {
     if (this.note.textContent !== c.note) this.note.textContent = c.note;
     this.meta.textContent = c.meta;
     const savable = !isPuzzleKind(this.mode.id) || this.mode.specimen() !== null;
-    for (const [btn, enabled] of [[this.undoBtn, this.mode.canUndo()], [this.saveBtn, savable]] as const) {
+    for (const [btn, enabled] of [[this.undoBtn, this.mode.canUndo()], [this.redoBtn, this.mode.canRedo()], [this.saveBtn, savable]] as const) {
       // A disabled button that keeps focus swallows every keyboard shortcut.
       if (!enabled && document.activeElement === btn) btn.blur();
       btn.disabled = !enabled;
@@ -643,7 +714,12 @@ export class App implements Services {
   }
 
   private copyLink(hash: string, done = 'Link copied'): void {
-    this.copy(`${location.origin}${location.pathname}#${hash}`, done);
+    const url = `${location.origin}${location.pathname}#${hash}`;
+    // Phones have a share sheet, which also offers to copy.
+    if (!navigator.share || !matchMedia('(pointer: coarse)').matches) return this.copy(url, done);
+    navigator.share({ title: `${this.mode.caption().title} · Small Rules`, url }).catch((e: unknown) => {
+      if (!(e instanceof DOMException && e.name === 'AbortError')) this.copy(url, done);
+    });
   }
   private shareSpecimen(s: Specimen): void {
     const { hash, trimmed } = linkFor(s);
@@ -705,6 +781,11 @@ export class App implements Services {
   private onKey(e: KeyboardEvent): void {
     const el = e.target as HTMLElement;
     if (document.querySelector('dialog[open]') || el.closest('input:not([type=range],[type=radio],[type=checkbox]), select, textarea')) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (this.ambient) this.toggleAmbient();
+      return this.find();
+    }
     if (this.ambient) {
       const key = e.key.toLowerCase();
       if (key === 'escape' || key === 'f') this.toggleAmbient();
@@ -734,7 +815,7 @@ export class App implements Services {
     };
     const action: Record<string, () => void> = {
       '.': () => this.stepOnce(), '[': () => by(-1), ']': () => by(1), r: () => this.mode.reset(), n: () => this.mode.reset(freshSeed()), x: () => this.mode.randomize(),
-      z: () => this.mode.undo(), s: () => this.saveCurrent(), l: () => this.share(), g: () => this.openGallery(), h: () => void this.explain(), '?': () => this.helpBox.open(),
+      z: () => (e.shiftKey ? this.mode.redo() : this.mode.undo()), i: () => void this.savePicture(), '/': () => this.find(), s: () => this.saveCurrent(), l: () => this.share(), g: () => this.openGallery(), h: () => void this.explain(), '?': () => this.helpBox.open(),
       t: () => this.guide.open(), f: () => this.toggleAmbient(), c: () => this.toggleCompare(), v: () => void this.recordClip(), e: () => this.experiment(),
       ...Object.fromEntries(SIMS.map((id, i) => [SIM_KEYS[i]!, () => this.switchTo(id)])), p: () => this.switchTo('puzzle'),
     };
@@ -743,7 +824,7 @@ export class App implements Services {
     const key = e.key.toLowerCase();
     const run = action[key];
     // With no dish on show, only the keys that lead somewhere work.
-    if (!run || (this.onOverview && !`${SIM_KEYS}pghtoj?`.includes(key))) return;
+    if (!run || (this.onOverview && !`${SIM_KEYS}pghtoj?/`.includes(key))) return;
     e.preventDefault();
     run();
   }

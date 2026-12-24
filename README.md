@@ -25,6 +25,8 @@ npm run levels     # search for new campaign levels
 - `src/sim/bodies.ts` holds starting bodies for the creature builder (`src/modes/builder.ts`).
 - `src/modes/editor.ts` is the Lamplighter level editor. `src/store/levels.ts` checks, keeps, and encodes the levels people make.
 - `src/modes/journey.ts` lists the steps of the Journey, and `src/ui/journey.ts` draws the page. `src/store/progress.ts` works out what is done, solved, and in a row.
+- `src/ui/finder.ts` is the search box for every screen, preset, lesson, and daily puzzle. `src/modes/preset-list.ts` lists the presets it knows.
+- `src/store/drafts.ts` remembers what each simulation was showing, so a reload picks up there.
 - `src/store/backup.ts` saves and merges backups. `src/offline.ts` and `scripts/sw.js` keep a copy of the built app for use without a connection.
 - `src/modes/base.ts` is the shared base for screens with presets and flat rules.
 - `src/sim/watch.ts` notices events for the live captions and the sound. Every simulation has `snapshot()` and `restore()`, which the time machine and Compare rely on.

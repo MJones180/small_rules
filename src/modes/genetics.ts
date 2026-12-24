@@ -49,7 +49,7 @@ export class GeneticsMode implements Mode {
   private name = 'Open water';
   private preset: string | null = 'Open water';
   private sim = new GeneticsSim(this.seed, defaultGeneticsRules());
-  private history = new History<Kept>();
+  private history = new History<Kept>(() => ({ rules: this.rules, name: this.name, preset: this.preset }));
   private dish = new Dish('Genetics dish', 'Arrow keys move a cursor. Enter uses the current tool.');
   private tool: Tool = 'inspect';
   private selected = -1;
@@ -541,7 +541,12 @@ export class GeneticsMode implements Mode {
     this.show({ ...rules, ...randomCourse(rules, rng) }, seed, specimenName(seed), null);
   }
   undo(): void {
-    const before = this.history.undo();
+    this.goTo(this.history.undo());
+  }
+  redo(): void {
+    this.goTo(this.history.redo());
+  }
+  private goTo(before: ReturnType<typeof this.history.undo>): void {
     if (!before) return;
     this.name = before.name;
     this.preset = before.preset;
@@ -550,6 +555,9 @@ export class GeneticsMode implements Mode {
   }
   canUndo(): boolean {
     return this.history.size > 0;
+  }
+  canRedo(): boolean {
+    return this.history.undoneSize > 0;
   }
   caption() {
     return {
