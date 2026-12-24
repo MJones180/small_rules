@@ -1,3 +1,4 @@
+import { embedded } from '../embed';
 import { checkSpecimen, type Specimen } from './codec';
 
 /** localStorage that never throws: private windows and full disks just forget. The prefix is the app's first name, kept so that nobody loses what they saved. */
@@ -10,6 +11,7 @@ export const storage = {
     }
   },
   set(key: string, value: unknown): boolean {
+    if (embedded) return true;
     try {
       localStorage.setItem(`petri.${key}`, JSON.stringify(value));
       return true;

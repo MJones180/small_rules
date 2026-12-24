@@ -25,6 +25,7 @@ import { keepDrafts, readDraft } from './store/drafts';
 import { gallery, storage } from './store/storage';
 import { AboutCard } from './ui/about';
 import { JourneyPage } from './ui/journey';
+import { embedCode, embedded } from './embed';
 import { Nav, SIM_KEYS, SIMS, type Page } from './ui/nav';
 import { createOverview, LINES, NAMES } from './ui/overview';
 import { button, dialog, segmented, toast } from './ui/controls';
@@ -68,6 +69,7 @@ const UNDER_THE_DISH: [IconName, string, string][] = [
   ['shuffle', 'Randomize', 'Makes up new rules. Undo brings the old ones back.'],
   ['save', 'Save', 'Keeps this dish in your gallery, in this browser.'],
   ['link', 'Share', 'Copies a link that rebuilds this dish for anyone who opens it.'],
+  ['embed', 'Embed', 'After Share, choose Copy embed code for HTML that runs this dish inside a page of your own.'],
 ];
 const TOP_RIGHT: [IconName, string, string][] = [
   ['sigma', 'How it works', 'The math and the real code behind each screen, and a list of words to know.'],
@@ -158,6 +160,7 @@ export class App implements Services {
     this.applyTheme();
     this.listenForNames();
     root.append(this.layout());
+    if (embedded) this.frameUp();
     this.setPlaying(this.playing);
     this.captionBtn.setAttribute('aria-pressed', String(storage.get('captions') !== false));
     addEventListener('pointerdown', () => (this.tabbing = false), true);
@@ -198,7 +201,7 @@ export class App implements Services {
       const last = (Object.keys(NAMES) as ModeId[]).find((id) => id === storage.get('mode'));
       this.switchTo(last ?? 'particles');
       // A first visit starts with the tour of what is here.
-      if (!last) {
+      if (!last && !embedded) {
         this.showPage('overview');
         storage.set('mode', null);
       }
@@ -208,6 +211,24 @@ export class App implements Services {
       this.last = t;
       this.frame(t);
     });
+  }
+
+  /** Whether any of an embedded dish can be seen. If not, it waits. */
+  private inView = true;
+  private embedPlay = h('button', { type: 'button', class: 'btn quiet icon-only', onclick: () => this.togglePlay() });
+  /** Inside another page, show the dish and one strip of controls. */
+  private frameUp(): void {
+    document.body.classList.add('embedded');
+    const open = h('a', { class: 'embed-open', target: '_blank', rel: 'noopener', href: location.pathname }, h('span', null, 'Open in Small Rules'), icon('out', 16));
+    // The rules may have been changed by a link since the frame opened, so the address is made when it is needed.
+    for (const type of ['pointerdown', 'focus', 'click']) open.addEventListener(type, () => (open.href = `${location.pathname}#${this.mode.link()}`));
+    document.querySelector('main')!.append(h('div', { class: 'embed-bar' }, this.embedPlay, button({ icon: 'reset', label: 'Restart', iconOnly: true, kind: 'quiet', onClick: () => this.mode.reset() }), this.embedName, open));
+    new IntersectionObserver(([e]) => (this.inView = e!.isIntersecting)).observe(this.stage);
+  }
+  private embedName = h('span', { class: 'embed-name' });
+  private copyEmbed(s: Specimen): void {
+    const { width, height } = this.getMode(s.mode).dishes[0]!;
+    this.copy(embedCode(`${location.origin}${location.pathname}`, linkFor(s).hash, s.name, width, height), 'Embed code copied. Paste it into the HTML of any page.');
   }
 
   private layout(): HTMLElement {
@@ -322,6 +343,7 @@ export class App implements Services {
         this.setPlaying(true);
       } })),
       { name: 'Surprise me', place: 'Action', line: 'Open a random world', icon: 'shuffle', run: () => this.surprise() },
+      ...(isPuzzleKind(this.mode.id) ? [] : [{ name: 'Embed this dish', place: 'Action', line: 'Copy HTML that runs it inside another page', icon: 'embed' as const, run: () => this.copyEmbed(this.mode.specimen()!) }]),
       { name: 'How it works', place: 'Action', line: 'The math and the code', icon: 'sigma', run: () => void this.explain() },
       { name: 'Gallery', place: 'Action', line: 'Everything you have saved', icon: 'gallery', run: () => this.openGallery() },
       { name: 'Help', place: 'Action', line: 'What each button does, and keyboard shortcuts', icon: 'help', run: () => this.helpBox.open() },
@@ -348,7 +370,7 @@ export class App implements Services {
   private address(at: Page | ModeId): void {
     this.place = at;
     if (location.hash === `#${at}`) return;
-    history[this.arriving ? 'replaceState' : 'pushState'](null, '', `#${at}`);
+    history[this.arriving || embedded ? 'replaceState' : 'pushState'](null, '', `#${at}`);
   }
 
   /** Any world but the one on screen, with a new seed. */
@@ -434,7 +456,7 @@ export class App implements Services {
   private route(): boolean {
     const hash = location.hash.slice(1);
     if (!hash) return false;
-    if (hash === 'overview' || hash === 'journey') {
+    if (!embedded && (hash === 'overview' || hash === 'journey')) {
       // There is always a dish waiting behind a page.
       if (!this.mode) this.switchTo((Object.keys(NAMES) as ModeId[]).find((id) => id === storage.get('mode')) ?? 'particles');
       this.showPage(hash);
@@ -703,7 +725,7 @@ export class App implements Services {
 
   private paintCaption(): void {
     const c = this.mode.caption();
-    if (this.title.textContent !== c.title) this.title.textContent = c.title;
+    if (this.title.textContent !== c.title) this.title.textContent = this.embedName.textContent = c.title;
     // Presets have fixed names. Anything else is the player's to name.
     this.title.hidden = !!c.rename;
     if (!this.onOverview) this.nav.mark(this.mode.id);
@@ -763,6 +785,8 @@ export class App implements Services {
     this.playing = on;
     this.owed = 0;
     this.playBtn.replaceChildren(icon(on ? 'pause' : 'play', 20));
+    this.embedPlay.replaceChildren(icon(on ? 'pause' : 'play'));
+    this.embedPlay.setAttribute('aria-label', on ? 'Pause' : 'Play');
     this.playBtn.title = `${on ? 'Pause' : 'Play'} (Space)`;
     this.playBtn.setAttribute('aria-label', on ? 'Pause' : 'Play');
   }
@@ -773,21 +797,21 @@ export class App implements Services {
     if (kind === 'win') setTimeout(() => this.stepDone(), 60);
   }
 
-  copy(text: string, done: string): void {
-    navigator.clipboard.writeText(text).then(() => toast(done), () => toast('The browser blocked copying. Allow clipboard access and try again.'));
+  copy(text: string, done: string, more?: { label: string; run: () => void }): void {
+    navigator.clipboard.writeText(text).then(() => toast(done, more), () => toast('The browser blocked copying. Allow clipboard access and try again.'));
   }
 
-  private copyLink(hash: string, done = 'Link copied'): void {
+  private copyLink(hash: string, done = 'Link copied', more?: { label: string; run: () => void }): void {
     const url = `${location.origin}${location.pathname}#${hash}`;
     // Phones have a share sheet, which also offers to copy.
-    if (!onPhone()) return this.copy(url, done);
+    if (!onPhone()) return this.copy(url, done, more);
     navigator.share({ title: `${this.mode.caption().title} · Small Rules`, url }).catch((e: unknown) => {
       if (!(e instanceof DOMException && e.name === 'AbortError')) this.copy(url, done);
     });
   }
   private shareSpecimen(s: Specimen): void {
     const { hash, trimmed } = linkFor(s);
-    this.copyLink(hash, trimmed ? 'Link copied without your drawing, which is too detailed to fit. It holds the rules and the seed.' : undefined);
+    this.copyLink(hash, trimmed ? 'Link copied without your drawing, which is too detailed to fit. It holds the rules and the seed.' : undefined, { label: 'Copy embed code', run: () => this.copyEmbed(s) });
   }
   private share(): void {
     // Puzzles have links of their own.
@@ -846,6 +870,7 @@ export class App implements Services {
     const el = e.target as HTMLElement;
     if (document.querySelector('dialog[open]') || el.closest('input:not([type=range],[type=radio],[type=checkbox]), select, textarea')) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if (embedded) return;
       e.preventDefault();
       if (this.ambient) this.toggleAmbient();
       return this.find();
@@ -887,6 +912,7 @@ export class App implements Services {
     action.j = () => this.showPage('journey');
     const key = e.key.toLowerCase();
     const run = action[key];
+    if (embedded && key !== '.' && key !== 'r') return;
     // With no dish on show, only the keys that lead somewhere work.
     if (!run || (this.onOverview && !`${SIM_KEYS}pghtojf?/`.includes(key))) return;
     e.preventDefault();
@@ -916,7 +942,7 @@ export class App implements Services {
   private frame(now: number): void {
     const dt = Math.min(100, now - this.last) / 1000;
     this.last = now;
-    if (this.onOverview) {
+    if (this.onOverview || !this.inView) {
       requestAnimationFrame((t) => this.frame(t));
       return;
     }

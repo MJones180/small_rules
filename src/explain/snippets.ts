@@ -21,7 +21,7 @@ export const SNIPPETS = {
   ruleStep: { file: 'src/sim/rulebook.ts', from: '/** Which of the eighteen entries', to: 'this.steps++;' },
   taste: { file: 'src/sim/recipe.ts', from: 'export function compareTaste', to: '\n}' },
   lampStep: { file: 'src/sim/lamps.ts', from: '/** One generation of the Game of Life', to: 'return near;' },
-  react: { file: 'src/sim/chemistry.ts', from: 'const reaction = a * b * b;', to: 'nextV[i] =' },
+  react: { file: 'src/sim/chemistry.ts', from: '// How much more there is', to: 'nextV[row + x] =' },
   growth: { file: 'src/sim/lenia.ts', from: '/** Growth between', to: 'Math.exp(4 - 1 /' },
   think: { file: 'src/sim/brain.ts', from: '/** Turn from -1 to 1', to: '\n}' },
   goals: { file: 'src/sim/universe.ts', from: 'export const GOAL_SCORE', to: '\n};' },

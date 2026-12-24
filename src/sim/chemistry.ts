@@ -94,18 +94,25 @@ export class ChemistrySim implements Simulation<ChemistryRules> {
       const row = y * w;
       const up = (y ? y - 1 : h - 1) * w;
       const down = (y === h - 1 ? 0 : y + 1) * w;
+      // Three columns above, beside, and below this cell. Moving one cell along needs only the next column.
+      let uAL = u[up + w - 1]!, uL = u[row + w - 1]!, uBL = u[down + w - 1]!;
+      let vAL = v[up + w - 1]!, vL = v[row + w - 1]!, vBL = v[down + w - 1]!;
+      let uA = u[up]!, a = u[row]!, uB = u[down]!;
+      let vA = v[up]!, b = v[row]!, vB = v[down]!;
       for (let x = 0; x < w; x++) {
-        const l = x ? x - 1 : w - 1;
         const r = x === w - 1 ? 0 : x + 1;
-        const i = row + x;
-        const a = u[i]!;
-        const b = v[i]!;
+        const uAR = u[up + r]!, uR = u[row + r]!, uBR = u[down + r]!;
+        const vAR = v[up + r]!, vR = v[row + r]!, vBR = v[down + r]!;
         // How much more there is around this cell than in it.
-        const flowU = 0.2 * (u[up + x]! + u[down + x]! + u[row + l]! + u[row + r]!) + 0.05 * (u[up + l]! + u[up + r]! + u[down + l]! + u[down + r]!) - a;
-        const flowV = 0.2 * (v[up + x]! + v[down + x]! + v[row + l]! + v[row + r]!) + 0.05 * (v[up + l]! + v[up + r]! + v[down + l]! + v[down + r]!) - b;
+        const flowU = 0.2 * (uA + uB + uL + uR) + 0.05 * (uAL + uAR + uBL + uBR) - a;
+        const flowV = 0.2 * (vA + vB + vL + vR) + 0.05 * (vAL + vAR + vBL + vBR) - b;
         const reaction = a * b * b;
-        nextU[i] = a + spreadU * flowU - reaction + feed * (1 - a);
-        nextV[i] = b + spreadV * flowV + reaction - drain * b;
+        nextU[row + x] = a + spreadU * flowU - reaction + feed * (1 - a);
+        nextV[row + x] = b + spreadV * flowV + reaction - drain * b;
+        uAL = uA; uL = a; uBL = uB;
+        uA = uAR; a = uR; uB = uBR;
+        vAL = vA; vL = b; vBL = vB;
+        vA = vAR; b = vR; vB = vBR;
       }
     }
     this.u = nextU;

@@ -134,16 +134,20 @@ export class SlimeSim implements Simulation<SlimeRules> {
     };
     for (let i = 0; i < x.length; i++) {
       let a = heading[i]!;
-      const ahead = smell(x[i]! + Math.cos(a) * reach, y[i]! + Math.sin(a) * reach);
+      let cos = Math.cos(a);
+      let sin = Math.sin(a);
+      const ahead = smell(x[i]! + cos * reach, y[i]! + sin * reach);
       const left = smell(x[i]! + Math.cos(a - side) * reach, y[i]! + Math.sin(a - side) * reach);
       const right = smell(x[i]! + Math.cos(a + side) * reach, y[i]! + Math.sin(a + side) * reach);
       // Keep going if ahead smells best. If both sides beat it, pick one at random.
       if (ahead < left || ahead < right) {
         if (ahead < left && ahead < right) a += rng.chance(0.5) ? turn : -turn;
         else a += left > right ? -turn : turn;
+        cos = Math.cos(a);
+        sin = Math.sin(a);
       }
-      let nx = x[i]! + Math.cos(a) * speed;
-      let ny = y[i]! + Math.sin(a) * speed;
+      let nx = x[i]! + cos * speed;
+      let ny = y[i]! + sin * speed;
       nx = nx < 0 ? nx + w : nx >= w ? nx - w : nx;
       ny = ny < 0 ? ny + h : ny >= h ? ny - h : ny;
       // Rounding to 32 bits can land exactly on the far edge.
@@ -169,11 +173,16 @@ export class SlimeSim implements Simulation<SlimeRules> {
       const row = cy * w;
       const up = (cy ? cy - 1 : h - 1) * w;
       const down = (cy === h - 1 ? 0 : cy + 1) * w;
+      // Moving one cell along needs only the next column.
+      let al = field[up + w - 1]!, l = field[row + w - 1]!, bl = field[down + w - 1]!;
+      let am = field[up]!, m = field[row]!, bm = field[down]!;
       for (let cx = 0; cx < w; cx++) {
-        const l = cx ? cx - 1 : w - 1;
-        const r = cx === w - 1 ? 0 : cx + 1;
-        const sum = field[up + l]! + field[up + cx]! + field[up + r]! + field[row + l]! + field[row + cx]! + field[row + r]! + field[down + l]! + field[down + cx]! + field[down + r]!;
+        const right = cx === w - 1 ? 0 : cx + 1;
+        const ar = field[up + right]!, r = field[row + right]!, br = field[down + right]!;
+        const sum = al + am + ar + l + m + r + bl + bm + br;
         next[row + cx] = food[row + cx] ? 1 : sum * keep;
+        al = am; l = m; bl = bm;
+        am = ar; m = r; bm = br;
       }
     }
     this.field = next;

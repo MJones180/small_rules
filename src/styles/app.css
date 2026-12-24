@@ -868,3 +868,22 @@ button.brand { border: 0; background: none; padding: 0; }
   .transport .btn, .transport .words .btn { width: 31px; }
 }
 @media (max-height: 500px) and (min-width: 560px) and (max-width: 640px) { .readout .readout-label { display: none; } }
+
+/* Inside another page: the dish and one strip of controls. */
+.embed-bar { display: none; }
+.embedded { overflow: hidden; background: var(--surface); }
+.embedded .topbar, .embedded .panel, .embedded .heading, .embedded .timeline, .embedded .transport, .embedded .overview { display: none; }
+.embedded .shell { display: block; height: 100dvh; min-height: 0; padding: 0; }
+.embedded main { display: flex; height: 100%; padding: 0; gap: 0; }
+.embedded .stage { flex: 1; min-height: 0; padding: 0; position: static; background: var(--dish); }
+.embedded .stage .dish-slot { --stacked: 0; place-items: center; }
+.embedded .dish { border-radius: 0; box-shadow: none; }
+/* A finger moving up or down scrolls the page around it, not the dish. */
+.embedded .dish canvas { touch-action: pan-y; }
+.embedded .live { font-size: 12.5px; }
+.embed-bar .btn { width: 36px; height: 36px; }
+.embedded .embed-bar { display: flex; align-items: center; gap: 4px; flex: none; height: 48px; padding: 0 14px 0 6px; }
+.embed-name { flex: 1; min-width: 0; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: italic 18px var(--field); }
+.embed-open { display: flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 13.5px; font-weight: 550; text-decoration: none; }
+.embed-open:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 380px) { .embed-open span { display: none; } }

@@ -47,6 +47,10 @@ Set `SITE_URL` to the full address when building to give shared links a preview 
 
 `wrangler.jsonc` and `public/_headers` are for Cloudflare. Connect the repository under Workers & Pages with the build command `npm run build` and the deploy command `npx wrangler deploy`, and add `SITE_URL` as a build variable. Every push to `main` then goes live.
 
+## Showing a dish on another page
+
+Press Share, then Copy embed code. The HTML it copies is a frame that runs that dish with Play, Restart, and a link back to the full app. It adds `?embed` to the address, which `src/embed.ts` reads. A frame saves nothing, and it waits while it is out of view.
+
 ## Puzzle scoring
 
 Dishes are compared by behavior: spacing between species, speed, who closes in on whom, and clumping. On screened rule sets, the correct rules reach 85% in 98 to 100% of fresh seeds and random rules never did, so 85% is the winning score. Rule sets that settle differently from seed to seed are rejected.
