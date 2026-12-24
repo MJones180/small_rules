@@ -10,6 +10,8 @@ import { ABOUT } from '../src/modes/about';
 import { GROUPS } from '../src/ui/overview';
 import { EPIDEMIC_PRESETS } from '../src/modes/epidemic';
 import { defaultEpidemicRules, EpidemicSim } from '../src/sim/epidemic';
+import { GRAVITY_PRESETS } from '../src/modes/gravity';
+import { defaultGravityRules } from '../src/sim/gravity';
 import { FLOCK_PRESETS } from '../src/modes/flock';
 import { SAND_PRESETS } from '../src/modes/sand';
 import { defaultFlockRules, FlockSim } from '../src/sim/flock';
@@ -178,6 +180,7 @@ test('the pattern map agrees with itself and lives only in the crescent', () => 
 test('new screens and made puzzles travel in links', () => {
   const all: Specimen[] = [
     { mode: 'epidemic', name: 'e', seed: 9, rules: { ...defaultEpidemicRules(), towns: 3, home: 0.4 } },
+    { mode: 'gravity', name: 'h', seed: 10, rules: { ...defaultGravityRules(), scene: 'suns', merge: false } },
     { mode: 'flock', name: 'f', seed: 7, rules: defaultFlockRules() },
     { mode: 'sand', name: 'g', seed: 8, rules: defaultSandRules(), cells: packCells(new SandSim(8).cells, 4) },
     { mode: 'slime', name: 's', seed: 5, rules: defaultSlimeRules() },
@@ -252,7 +255,7 @@ test('birds agree when steady and disagree when shaky', () => {
 test('every screen is introduced, and introductions point at presets that exist', () => {
   const list = (p: { name: string }[]) => p.map((x) => x.name);
   const names: Record<string, string[]> = {
-    particles: list(PARTICLE_PRESETS), flock: list(FLOCK_PRESETS), epidemic: list(EPIDEMIC_PRESETS), automata: Object.keys(AUTOMATA_PRESETS), sand: list(SAND_PRESETS), chemistry: list(CHEMISTRY_PRESETS), lenia: list(LENIA_PRESETS),
+    particles: list(PARTICLE_PRESETS), flock: list(FLOCK_PRESETS), gravity: list(GRAVITY_PRESETS), epidemic: list(EPIDEMIC_PRESETS), automata: Object.keys(AUTOMATA_PRESETS), sand: list(SAND_PRESETS), chemistry: list(CHEMISTRY_PRESETS), lenia: list(LENIA_PRESETS),
     slime: list(SLIME_PRESETS), evolution: Object.keys(EVOLUTION_PRESETS), genetics: Object.keys(GENETICS_PRESETS), creatures: list(CREATURE_PRESETS), puzzle: [], rulebook: [], recipe: [], lamps: [],
   };
   for (const [mode, a] of Object.entries(ABOUT)) for (const t of a.tries) if (t.preset) expect(names[mode]).toContain(t.preset);

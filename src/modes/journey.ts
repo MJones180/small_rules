@@ -37,6 +37,14 @@ export const JOURNEY: Chapter[] = [
     ],
   },
   {
+    title: 'The pull of everything', idea: 'One rule about pulling builds planets out of dust, and keeps them from falling.',
+    steps: [
+      { id: 'worlds', title: 'Grow some planets', why: 'Start with nothing but dust and a star.', task: { tryOut: 'dish', on: 'gravity', preset: 'New worlds' } },
+      { id: 'orbits', title: 'Save the solar system', why: 'Find out what orbits need in order to last.', task: { lesson: 'orbits' } },
+      { id: 'eight', title: 'Disturb a perfect dance', why: 'Three stars can share one path, until somebody adds a moon.', task: { tryOut: 'dish', on: 'gravity', preset: 'Figure eight' } },
+    ],
+  },
+  {
     title: 'Life on a grid', idea: 'Squares that only count their neighbors can grow, copy themselves, and burn down a forest.',
     steps: [
       { id: 'explode', title: 'Set Life off', why: 'Change one rule of the most famous grid there is.', task: { lesson: 'explode' } },

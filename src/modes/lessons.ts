@@ -111,6 +111,16 @@ export const LESSONS: Lesson[] = [
     answer: { align: 2.5 },
   },
   {
+    id: 'orbits', title: 'Save the solar system', mode: 'gravity', preset: 'Planets', setup: { fade: 3.2 },
+    brief: 'Here gravity fades much faster with distance than ours does. Every planet starts on a perfect circle, yet none of them can stay on it.',
+    goal: 'Keep all five planets for 1,500 steps by moving only Fades with distance.',
+    hint: 'Let gravity fade more gently. The planets start over each time you move the slider.',
+    learned: 'When gravity fades with the cube of distance or faster, a circle is like a pencil on its tip: the slightest nudge ends it. Ours fades with the square, and so there are planets.',
+    limit: (r) => (r.changed.some((k) => k !== 'fade') ? 'Only Fades with distance may change. Undo the other settings.' : r.changed.length && r.stats.planets! < 5 ? 'A planet is gone. Move the slider to start again.' : null),
+    progress: (r) => (r.changed.length && r.stats.planets === 5 ? toward(r.stats.step!, 0, 1500) : 0),
+    answer: { fade: 2 },
+  },
+  {
     id: 'curve', title: 'Flatten the curve', mode: 'epidemic', preset: 'Outbreak',
     brief: 'Left alone, about four in ten people end up ill at the same time. Suppose the hospitals can only cope with a quarter.',
     goal: 'See the outbreak through to its end without more than 25% ill at once, moving only Stay home.',

@@ -4,20 +4,20 @@ import { STEPS } from '../modes/journey';
 import { doneSteps } from '../store/progress';
 import { fill, h } from './dom';
 
-export const NAMES: Record<ModeId, string> = { particles: 'Particles', flock: 'Flocks', epidemic: 'Epidemic', automata: 'Automata', sand: 'Sand', chemistry: 'Chemistry', lenia: 'Lenia', slime: 'Slime', evolution: 'Evolution', genetics: 'Genetics', creatures: 'Creatures', puzzle: 'Attraction puzzles', rulebook: 'Rulebook puzzles', recipe: 'Recipe puzzles', lamps: 'Lamplighter puzzles' };
+export const NAMES: Record<ModeId, string> = { particles: 'Particles', flock: 'Flocks', gravity: 'Gravity', epidemic: 'Epidemic', automata: 'Automata', sand: 'Sand', chemistry: 'Chemistry', lenia: 'Lenia', slime: 'Slime', evolution: 'Evolution', genetics: 'Genetics', creatures: 'Creatures', puzzle: 'Attraction puzzles', rulebook: 'Rulebook puzzles', recipe: 'Recipe puzzles', lamps: 'Lamplighter puzzles' };
 
 /** One line each, for menus. */
 export const LINES: Record<ModeId, string> = {
-  particles: 'Dots that chase, flee, and build cells', flock: 'Birds that turn as one', slime: 'Trails that become road networks', epidemic: 'Slow an illness in a crowd',
+  particles: 'Dots that chase, flee, and build cells', flock: 'Birds that turn as one', slime: 'Trails that become road networks', epidemic: 'Slow an illness in a crowd', gravity: 'Dust that gathers into planets',
   automata: 'Cells that follow rules you write', sand: 'Pour, grow, melt, and burn', chemistry: 'Spots, stripes, and coral', lenia: 'Soft creatures that glide',
   evolution: 'Survival, hunters, and new species', genetics: 'Breed swimmers that find food', creatures: 'Bodies that learn to walk',
   puzzle: 'Find what the particles feel', rulebook: 'Work out the rules of a grid', recipe: 'Match a growing pattern', lamps: 'Aim living patterns at the lamps',
 };
 
 export const GROUPS: { title: string; about: string; screens: ModeId[] }[] = [
-  { title: 'Crowds', about: 'Many small movers, each reacting only to what is near it.', screens: ['particles', 'flock', 'slime', 'epidemic'] },
+  { title: 'Crowds', about: 'Many small movers, each reacting to the others around it.', screens: ['particles', 'flock', 'epidemic', 'gravity'] },
   { title: 'Grids', about: 'Space is cut into cells, and every cell looks at the cells around it.', screens: ['automata', 'sand', 'chemistry', 'lenia'] },
-  { title: 'Evolving life', about: 'Whatever does well leaves more copies, with small changes. Improvement takes care of itself.', screens: ['evolution', 'genetics', 'creatures'] },
+  { title: 'Living things', about: 'Creatures with a few simple habits. Most of them improve from one generation to the next.', screens: ['slime', 'evolution', 'genetics', 'creatures'] },
   { title: 'Puzzles', about: 'The same worlds, with something hidden in them. Each kind has levels, a new puzzle every day, and an endless supply.', screens: ['puzzle', 'rulebook', 'recipe', 'lamps'] },
 ];
 

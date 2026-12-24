@@ -4,6 +4,7 @@ import { EpidemicSim, type EpidemicRules } from './epidemic';
 import { EvolutionSim, type EvolutionRules } from './evolution';
 import { FlockSim, type FlockRules } from './flock';
 import { GeneticsSim, type GeneticsRules } from './genetics';
+import { GravitySim, type GravityRules } from './gravity';
 import { LeniaSim, type LeniaRules } from './lenia';
 import { ParticleSim, type ParticleRules } from './particles';
 import { SandSim, type SandRules } from './sand';
@@ -57,6 +58,11 @@ export const BENCH = {
     steps: 1000, seeds: 2, make: (s: number, r: FlockRules) => new FlockSim(s, r),
     knobs: [knob('noise', 'Wobble', 0, 1, 0.01), knob('align', 'Matching', 0, 2, 0.05), knob('cohere', 'Togetherness', 0, 3, 0.1), knob('separate', 'Spacing', 0, 3, 0.1), knob('sight', 'Sight', 10, 80, 1), knob('count', 'Birds', 20, 1000, 20), knob('hawks', 'Hawks', 0, 6, 1)],
     measures: [{ key: 'order', label: 'Agreement', share: true }],
+  },
+  gravity: {
+    steps: 1200, seeds: 3, make: (s: number, r: GravityRules) => new GravitySim(s, r),
+    knobs: [knob('spin', 'Starting speed', 0, 1.4, 0.05, true), knob('fade', 'Fades with distance', 1, 3.5, 0.1), knob('gas', 'Gas', 0, 1, 0.05, true), knob('pull', 'Gravity', 0, 3, 0.1), knob('count', 'Dust', 20, 500, 20)],
+    measures: [{ key: 'planets', label: 'Planets', digits: 1, final: true }, { key: 'bodies', label: 'Bodies left', final: true }, { key: 'lost', label: 'Flung away', final: true }],
   },
   slime: {
     steps: 500, seeds: 2, make: (s: number, r: SlimeRules) => new SlimeSim(s, r),

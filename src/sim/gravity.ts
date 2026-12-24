@@ -1,0 +1,317 @@
+import { Rng } from './rng';
+import type { Simulation } from './types';
+
+export const SCENES = ['disc', 'planets', 'eight', 'suns', 'galaxies', 'cloud'] as const;
+export type Scene = (typeof SCENES)[number];
+export interface GravityRules {
+  scene: Scene;
+  /** Specks of dust at the start. Scenes without dust ignore it. */
+  count: number;
+  /** Strength of gravity. */
+  pull: number;
+  /** The power of distance that gravity fades with. Ours is 2. */
+  fade: number;
+  /** Starting speed as a share of the speed of a circular orbit. */
+  spin: number;
+  /** Thin gas that slows everything down. */
+  gas: number;
+  /** Whether bodies that touch become one. If not, they pass through each other. */
+  merge: boolean;
+  width: number;
+  height: number;
+}
+export const GRAVITY_LIMITS = { count: [20, 500], pull: [0, 3], fade: [1, 3.5], spin: [0, 1.4], gas: [0, 1], width: [200, 1360], height: [120, 840] } as const;
+export const defaultGravityRules = (): GravityRules => ({ scene: 'disc', count: 400, pull: 1, fade: 2, spin: 1, gas: 0, merge: true, width: 680, height: 420 });
+
+const G = 0.125;
+/** The distance at which gravity is equally strong whatever its fade. */
+const EVEN = 100;
+export const STAR = 6000;
+/** Bodies at least this heavy, and lighter than a star, are counted as planets. */
+export const PLANET = 8;
+export const isStar = (mass: number): boolean => mass >= STAR / 6;
+/** What a body can hold by hand. The dust already there counts too. */
+export const MOST = 600;
+const SUBSTEPS = 2;
+export const radiusOf = (mass: number): number => 0.8 * Math.cbrt(mass);
+
+export class GravitySim implements Simulation<GravityRules> {
+  rules!: GravityRules;
+  steps = 0;
+  n = 0;
+  x = new Float64Array(MOST);
+  y = new Float64Array(MOST);
+  vx = new Float64Array(MOST);
+  vy = new Float64Array(MOST);
+  mass = new Float64Array(MOST);
+  /** Stays with a body for life. The heavier one keeps its number when two merge. */
+  id = new Int32Array(MOST);
+  merges = 0;
+  /** Bodies flung so far away that they are no longer followed. */
+  lost = 0;
+  private born = 0;
+  private seed = 1;
+  private ax = new Float64Array(MOST);
+  private ay = new Float64Array(MOST);
+
+  constructor(seed = 1, rules = defaultGravityRules()) {
+    this.reset(seed, rules);
+  }
+  reset(seed: number, rules: GravityRules): void {
+    this.seed = seed;
+    this.rules = rules;
+    this.steps = this.n = this.merges = this.lost = this.born = 0;
+    this.build(new Rng(seed));
+  }
+  /** Rules about the beginning start the dish over. The rest take hold at once. */
+  setRules(rules: GravityRules): void {
+    const old = this.rules;
+    if ((['scene', 'count', 'spin', 'fade', 'width', 'height'] as const).some((k) => old[k] !== rules[k])) this.reset(this.seed, rules);
+    else this.rules = rules;
+  }
+
+  /** Add a body. Returns false when the dish is full. */
+  add(x: number, y: number, vx: number, vy: number, mass: number): boolean {
+    if (this.n >= MOST) return false;
+    const i = this.n++;
+    this.x[i] = x;
+    this.y[i] = y;
+    this.vx[i] = vx;
+    this.vy[i] = vy;
+    this.mass[i] = mass;
+    this.id[i] = this.born++;
+    return true;
+  }
+
+  /** Pull of a mass at a distance. */
+  private strength(mass: number, d: number): number {
+    const { pull, fade } = this.rules;
+    return ((G * pull * mass) / (d * d)) * (d / EVEN) ** (2 - fade);
+  }
+  /** Speed that keeps something this far from a mass on a circle. */
+  orbitSpeed(mass: number, d: number): number {
+    return Math.sqrt(this.strength(mass, d) * d);
+  }
+
+  private build(rng: Rng): void {
+    const { scene, count, spin, width, height } = this.rules;
+    const [cx, cy] = [width / 2, height / 2];
+    const room = Math.min(width, height) / 2;
+    /** Dust circling a center that may itself be moving. */
+    const disc = (x: number, y: number, vx: number, vy: number, heart: number, n: number, from: number, to: number) => {
+      for (let i = 0; i < n; i++) {
+        // Even dust over the area, not over the radius.
+        const d = Math.sqrt(rng.range(from * from, to * to));
+        const a = rng.range(0, Math.PI * 2);
+        const v = this.orbitSpeed(heart, d) * spin * (1 + rng.normal() * 0.03);
+        this.add(x + Math.cos(a) * d, y + Math.sin(a) * d, vx - Math.sin(a) * v, vy + Math.cos(a) * v, 1);
+      }
+    };
+    if (scene === 'disc') {
+      this.add(cx, cy, 0, 0, STAR);
+      disc(cx, cy, 0, 0, STAR, count, room * 0.25, room * 0.95);
+    } else if (scene === 'planets') {
+      this.add(cx, cy, 0, 0, STAR);
+      for (let i = 0; i < 5; i++) {
+        const d = room * 0.19 * 1.48 ** i;
+        const a = rng.range(0, Math.PI * 2);
+        const v = this.orbitSpeed(STAR, d) * spin;
+        this.add(cx + Math.cos(a) * d, cy + Math.sin(a) * d, -Math.sin(a) * v, Math.cos(a) * v, [8, 9, 10, 12, 9][i]!);
+      }
+    } else if (scene === 'eight') {
+      // Found by Cristopher Moore in 1993: three equal stars chasing each other along a figure eight.
+      const size = width * 0.26;
+      const m = STAR / 3;
+      const v = Math.sqrt(this.strength(m, size) * size) * spin;
+      const [px, py, qx, qy] = [0.97000436, -0.24308753, -0.93240737, -0.86473146];
+      this.add(cx + px * size, cy + py * size, (-qx / 2) * v, (-qy / 2) * v, m);
+      this.add(cx - px * size, cy - py * size, (-qx / 2) * v, (-qy / 2) * v, m);
+      this.add(cx, cy, qx * v, qy * v, m);
+    } else if (scene === 'suns') {
+      const gap = room * 0.3;
+      const v = this.orbitSpeed(STAR / 2, gap) * Math.SQRT1_2 * spin;
+      this.add(cx - gap / 2, cy, 0, v, STAR / 2);
+      this.add(cx + gap / 2, cy, 0, -v, STAR / 2);
+      disc(cx, cy, 0, 0, STAR, count, room * 0.3, room * 0.95);
+      // The suns turn clockwise here, so turn them to go with the dust.
+      this.vy[0] = -v;
+      this.vy[1] = v;
+    } else if (scene === 'galaxies') {
+      for (const side of [-1, 1]) {
+        const [x, y, vx, vy] = [cx + side * width * 0.27, cy + side * height * 0.16, -side * 0.75, 0];
+        this.add(x, y, vx, vy, STAR / 2);
+        disc(x, y, vx, vy, STAR / 2, Math.floor(count / 2), room * 0.08, room * 0.45);
+      }
+    } else {
+      for (let i = 0; i < count; i++) {
+        const d = Math.sqrt(rng.next()) * room * 0.95;
+        const a = rng.range(0, Math.PI * 2);
+        // A cloud turns as one, like a wheel.
+        const v = this.orbitSpeed(count * 6, room) * 0.75 * spin * (d / room);
+        this.add(cx + Math.cos(a) * d, cy + Math.sin(a) * d, -Math.sin(a) * v + rng.normal() * 0.05, Math.cos(a) * v + rng.normal() * 0.05, 6);
+      }
+    }
+    // Start with no drift overall, or the whole scene would slowly leave the dish.
+    let mx = 0, my = 0, all = 0;
+    for (let i = 0; i < this.n; i++) {
+      mx += this.vx[i]! * this.mass[i]!;
+      my += this.vy[i]! * this.mass[i]!;
+      all += this.mass[i]!;
+    }
+    for (let i = 0; i < this.n; i++) {
+      this.vx[i]! -= mx / all;
+      this.vy[i]! -= my / all;
+    }
+  }
+
+  step(): void {
+    this.steps++;
+    for (let s = 0; s < SUBSTEPS; s++) this.advance(1 / SUBSTEPS);
+  }
+
+  /** Move half way, feel the pull there, then move the other half. Orbits stay closed far longer this way. */
+  private advance(dt: number): void {
+    const { x, y, vx, vy, mass, ax, ay } = this;
+    const { pull, fade, gas, merge, width, height } = this.rules;
+    const touching: number[] = [];
+    // Very close passes would need tiny steps, so the pull stops growing inside this distance.
+    const soft = merge ? 1 : 30;
+    const n = this.n;
+    for (let i = 0; i < n; i++) {
+      x[i]! += (vx[i]! * dt) / 2;
+      y[i]! += (vy[i]! * dt) / 2;
+    }
+    ax.fill(0, 0, n);
+    ay.fill(0, 0, n);
+    const bend = (2 - fade) / 2;
+    for (let i = 0; i < n; i++) {
+      const size = radiusOf(mass[i]!);
+      for (let j = i + 1; j < n; j++) {
+        const dx = x[j]! - x[i]!;
+        const dy = y[j]! - y[i]!;
+        const d2 = dx * dx + dy * dy + soft;
+        // Pull falls with the square of the distance, unless the slider says otherwise.
+        let f = (G * pull) / (d2 * Math.sqrt(d2));
+        if (bend) f *= (d2 / (EVEN * EVEN)) ** bend;
+        // Each one is pulled by the other's mass.
+        ax[i]! += f * mass[j]! * dx;
+        ay[i]! += f * mass[j]! * dy;
+        ax[j]! -= f * mass[i]! * dx;
+        ay[j]! -= f * mass[i]! * dy;
+        if (merge && d2 < 2500 && Math.sqrt(d2 - soft) < size + radiusOf(mass[j]!)) touching.push(i, j);
+      }
+    }
+    const keep = 1 - gas * 0.002 * dt;
+    for (let i = 0; i < n; i++) {
+      vx[i] = (vx[i]! + ax[i]! * dt) * keep;
+      vy[i] = (vy[i]! + ay[i]! * dt) * keep;
+      x[i]! += (vx[i]! * dt) / 2;
+      y[i]! += (vy[i]! * dt) / 2;
+    }
+    for (let k = 0; k < touching.length; k += 2) this.join(touching[k]!, touching[k + 1]!);
+    for (let i = 0; i < n; i++) {
+      if (mass[i] && Math.hypot(x[i]! - width / 2, y[i]! - height / 2) > width * 2) {
+        mass[i] = 0;
+        this.lost++;
+      }
+    }
+    this.tidy();
+  }
+
+  /** Two bodies become one. No mass is lost, and neither is any momentum. */
+  private join(a: number, b: number): void {
+    const { x, y, vx, vy, mass, id } = this;
+    const [i, j] = mass[a]! >= mass[b]! ? [a, b] : [b, a];
+    const total = mass[i]! + mass[j]!;
+    if (!mass[j]) return; // already swallowed this step
+    const share = mass[j]! / total;
+    x[i]! += (x[j]! - x[i]!) * share;
+    y[i]! += (y[j]! - y[i]!) * share;
+    vx[i]! += (vx[j]! - vx[i]!) * share;
+    vy[i]! += (vy[j]! - vy[i]!) * share;
+    mass[i] = total;
+    mass[j] = 0;
+    id[j] = -1;
+    this.merges++;
+  }
+  /** Close the gaps left by bodies that are gone. */
+  private tidy(): void {
+    let to = 0;
+    for (let i = 0; i < this.n; i++) {
+      if (!this.mass[i]) continue;
+      if (to !== i) for (const list of [this.x, this.y, this.vx, this.vy, this.mass, this.id]) list[to] = list[i]!;
+      to++;
+    }
+    this.n = to;
+  }
+
+  /** Index of the heaviest body, or -1 in an empty dish. */
+  heaviest(): number {
+    let best = -1;
+    for (let i = 0; i < this.n; i++) if (best < 0 || this.mass[i]! > this.mass[best]!) best = i;
+    return best;
+  }
+  /** Velocity for a circle around whatever pulls hardest here, turning the way the scenes do. */
+  circling(x: number, y: number): { vx: number; vy: number } {
+    let best = -1;
+    let most = 0;
+    for (let i = 0; i < this.n; i++) {
+      const f = this.strength(this.mass[i]!, Math.hypot(this.x[i]! - x, this.y[i]! - y) + 1);
+      if (this.mass[i]! >= PLANET && f > most) [best, most] = [i, f];
+    }
+    if (best < 0) return { vx: 0, vy: 0 };
+    const dx = x - this.x[best]!;
+    const dy = y - this.y[best]!;
+    const d = Math.hypot(dx, dy) || 1;
+    const v = this.orbitSpeed(this.mass[best]!, d);
+    return { vx: this.vx[best]! - (dy / d) * v, vy: this.vy[best]! + (dx / d) * v };
+  }
+  /** Where something thrown from here would go if nothing else moved. */
+  path(x: number, y: number, vx: number, vy: number, steps: number): number[] {
+    const out: number[] = [];
+    const soft = this.rules.merge ? 1 : 30;
+    const heavy = Array.from({ length: this.n }, (_, i) => i).filter((i) => this.mass[i]! >= PLANET);
+    for (let s = 0; s < steps; s++) {
+      for (const i of heavy) {
+        const dx = this.x[i]! - x;
+        const dy = this.y[i]! - y;
+        const d = Math.sqrt(dx * dx + dy * dy + soft);
+        if (this.rules.merge && d < radiusOf(this.mass[i]!)) return out;
+        const f = this.strength(this.mass[i]!, d) / d;
+        vx += f * dx;
+        vy += f * dy;
+      }
+      x += vx;
+      y += vy;
+      out.push(x, y);
+    }
+    return out;
+  }
+
+  snapshot() {
+    const { n } = this;
+    return { rules: { ...this.rules }, seed: this.seed, steps: this.steps, merges: this.merges, lost: this.lost, born: this.born, x: this.x.slice(0, n), y: this.y.slice(0, n), vx: this.vx.slice(0, n), vy: this.vy.slice(0, n), mass: this.mass.slice(0, n), id: this.id.slice(0, n) };
+  }
+  restore(s: ReturnType<GravitySim['snapshot']>): void {
+    this.rules = { ...s.rules };
+    [this.seed, this.steps, this.merges, this.lost, this.born, this.n] = [s.seed, s.steps, s.merges, s.lost, s.born, s.x.length];
+    this.x.set(s.x);
+    this.y.set(s.y);
+    this.vx.set(s.vx);
+    this.vy.set(s.vy);
+    this.mass.set(s.mass);
+    this.id.set(s.id);
+  }
+  stats(): Record<string, number> {
+    let planets = 0;
+    let all = 0;
+    let most = 0;
+    for (let i = 0; i < this.n; i++) {
+      const m = this.mass[i]!;
+      if (m >= PLANET && !isStar(m)) planets++;
+      all += m;
+      most = Math.max(most, m);
+    }
+    return { step: this.steps, bodies: this.n, planets, biggest: all ? most / all : 0, merges: this.merges, lost: this.lost };
+  }
+}

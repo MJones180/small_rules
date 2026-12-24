@@ -3,6 +3,7 @@ import { CHEMISTRY_LIMITS, type ChemistryRules } from '../sim/chemistry';
 import { BODY_SPAN, BODY_TALL, CREATURE_LIMITS, JOINTS, LINKS, type CreatureBody, type CreatureRules } from '../sim/creatures';
 import { EPIDEMIC_LIMITS, type EpidemicRules } from '../sim/epidemic';
 import { FLOCK_LIMITS, type FlockRules } from '../sim/flock';
+import { GRAVITY_LIMITS, SCENES, type GravityRules } from '../sim/gravity';
 import { MATERIALS, SAND_LIMITS, SAND_SCENES, type SandRules } from '../sim/sand';
 import { SLIME_LIMITS, type SlimeRules } from '../sim/slime';
 import { EVOLUTION_LIMITS, type EvolutionRules } from '../sim/evolution';
@@ -24,6 +25,7 @@ export type Specimen = { name: string; seed: number } & (
   | { mode: 'sand'; rules: SandRules; cells?: string; look?: Looks['sand'] }
   | { mode: 'epidemic'; rules: EpidemicRules; look?: Looks['epidemic'] }
   | { mode: 'flock'; rules: FlockRules; look?: Looks['flock'] }
+  | { mode: 'gravity'; rules: GravityRules; look?: Looks['gravity'] }
   | { mode: 'lenia'; rules: LeniaRules; look?: Looks['lenia'] }
 );
 export type LabMode = Specimen['mode'];
@@ -171,6 +173,15 @@ export function checkFlock(input: unknown): FlockRules {
   };
 }
 
+export function checkGravity(input: unknown): GravityRules {
+  const v = dict(input);
+  const L = GRAVITY_LIMITS;
+  return {
+    scene: oneOf(v.scene, SCENES), count: num(v.count, L.count, true), pull: num(v.pull, L.pull), fade: num(v.fade, L.fade), spin: num(v.spin, L.spin), gas: num(v.gas, L.gas),
+    merge: v.merge === true, width: num(v.width, L.width, true), height: num(v.height, L.height, true),
+  };
+}
+
 export function checkCreatures(input: unknown): CreatureRules {
   const v = dict(input);
   const L = CREATURE_LIMITS;
@@ -240,6 +251,8 @@ export function checkSpecimen(input: unknown): Specimen {
       return { ...base, mode: 'epidemic', rules: checkEpidemic(v.rules), ...look('epidemic') };
     case 'flock':
       return { ...base, mode: 'flock', rules: checkFlock(v.rules), ...look('flock') };
+    case 'gravity':
+      return { ...base, mode: 'gravity', rules: checkGravity(v.rules), ...look('gravity') };
     case 'sand': {
       const rules = checkSand(v.rules);
       const out: Specimen = { ...base, mode: 'sand', rules, ...look('sand') };

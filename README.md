@@ -15,6 +15,7 @@ npm run levels     # search for new campaign levels
 - `src/sim/genetics.ts` is a small genetic algorithm: swimmers whose genomes are lists of directions, scored on reaching food.
 - `src/sim/brain.ts` is the swimmers’ neural network, and `src/sim/universe.ts` breeds whole particle rule sets toward a goal.
 - `src/sim/creatures.ts` breeds walking bodies, `src/sim/slime.ts` is a slime mold, and `src/sim/chemistry-map.ts` grows every Chemistry recipe at once.
+- `src/sim/gravity.ts` pulls every pair of bodies together and merges those that touch. `src/ui/gravity-view.ts` draws them and their trails.
 - `src/sim/flock.ts` is boids with hawks, and `src/sim/sand.ts` is a falling-sand tray with 12 materials.
 - `src/modes/about.ts` holds the plain-words introduction to each screen, shown in its panel. `src/ui/overview.ts` is the front page, with a picture and one line for each. Sliders and switches must be given a hint, or they do not compile.
 - `public/overview` holds the front page pictures, which are captures of the screens.

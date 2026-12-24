@@ -13,6 +13,8 @@ export const SNIPPETS = {
   inherit: { file: 'src/sim/creatures.ts', from: '// Joints and muscles are inherited whole', to: 'next[c * CREATURE_GENES + g] = v;' },
   flock: { file: 'src/sim/flock.ts', from: '// 1. Keep your distance.', to: 'midY += dy;' },
   steer: { file: 'src/sim/flock.ts', from: 'let ax = separate * pushX', to: 'ay += align *' },
+  pull: { file: 'src/sim/gravity.ts', from: '// Pull falls with the square', to: 'ay[j]! -= f' },
+  join: { file: 'src/sim/gravity.ts', from: 'const share = mass[j]! / total;', to: 'mass[j] = 0;' },
   infect: { file: 'src/sim/epidemic.ts', from: 'if (state[j] !== HEALTHY || Math.hypot', to: 'this.passed[i]!++;' },
   fall: { file: 'src/sim/sand.ts', from: '/** Straight down if possible', to: '\n  }' },
   heat: { file: 'src/sim/sand.ts', from: '/** What fire and lava do', to: 'return fuel;' },

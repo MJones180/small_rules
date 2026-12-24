@@ -6,6 +6,7 @@ const current: Looks = {
   games: checkLook('games', saved.games),
   sand: checkLook('sand', saved.sand),
   flock: checkLook('flock', saved.flock),
+  gravity: checkLook('gravity', saved.gravity),
   epidemic: checkLook('epidemic', saved.epidemic),
   slime: checkLook('slime', saved.slime),
   creatures: checkLook('creatures', saved.creatures),

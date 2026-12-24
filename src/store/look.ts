@@ -64,6 +64,14 @@ export interface FlockLook {
   size: number;
   trails: boolean;
 }
+export interface GravityLook {
+  dust: string;
+  planet: string;
+  star: string;
+  background: string;
+  size: number;
+  trails: boolean;
+}
 export interface EpidemicLook {
   healthy: string;
   ill: string;
@@ -84,6 +92,7 @@ export interface Looks {
   games: GamesLook;
   sand: SandLook;
   flock: FlockLook;
+  gravity: GravityLook;
   epidemic: EpidemicLook;
   slime: FieldLook;
   creatures: CreatureLook;
@@ -113,6 +122,7 @@ export const DEFAULT_LOOKS: Looks = {
   games: { you: '#f5c06a', others: '#eef4f1', goal: '#34b98a', danger: '#f0644f', background: DARK },
   sand: SAND_COLORS,
   flock: { body: 'triangle', low: '#2f9be6', high: '#f5c06a', hawk: '#f0644f', background: DARK, size: 1, trails: false },
+  gravity: { dust: '#b9c7cc', planet: '#2f9be6', star: '#ffd27a', background: DARK, size: 1, trails: true },
   epidemic: { healthy: '#2f9be6', ill: '#f0644f', immune: '#6d7c80', vaccinated: '#cc950f', background: DARK, size: 1 },
   slime: { low: '#11110c', middle: '#a8861d', high: '#fff3b0' },
   creatures: { low: '#2f9be6', high: '#f0a13c', joint: '#eef4f1', ground: '#24322f', background: DARK, size: 1 },
@@ -141,6 +151,11 @@ export const STYLES: { [K in keyof Looks]: Record<string, Partial<Looks[K]>> } =
     Dusk: { ...DEFAULT_LOOKS.flock },
     Ember: { low: '#c9402b', high: '#ffd98a', hawk: '#ffffff', background: '#170d0b' },
     Paper: { low: '#1f66b8', high: '#12324a', hawk: '#c2402b', background: '#f4f1e8' },
+  },
+  gravity: {
+    Night: { ...DEFAULT_LOOKS.gravity },
+    Ember: { dust: '#a3705a', planet: '#ff6b35', star: '#fff1d0', background: '#170d0b' },
+    Paper: { dust: '#8a8a7c', planet: '#1f66b8', star: '#c2402b', background: '#f4f1e8' },
   },
   epidemic: {
     Ward: { ...DEFAULT_LOOKS.epidemic },

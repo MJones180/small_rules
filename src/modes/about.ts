@@ -19,6 +19,11 @@ export const ABOUT: Record<ModeId, About> = {
     see: 'Each shape points where it is flying, and its color shows its heading. When the whole sky is one color, the flock has agreed on a direction.',
     tries: [{ text: 'Send in the hawks', preset: 'Hawk' }, { text: 'Turn Matching off, then slowly back on', preset: 'Gnats' }, { text: 'Drag in the dish to call the birds, or set Pointer to scare them' }],
   },
+  gravity: {
+    what: 'A patch of empty space where everything pulls on everything else, harder the heavier it is and weaker the farther away. That one rule, written down by Isaac Newton in 1687, is enough to turn a disc of dust into planets.',
+    see: 'The large glowing bodies are stars. Specks turn bluer as they grow into planets, and each one drags a fading trail behind it.',
+    tries: [{ text: 'Watch planets form out of dust', preset: 'New worlds' }, { text: 'Disturb a delicate dance of three stars', preset: 'Figure eight' }, { text: 'Click in the dish to add a planet, or drag to throw one' }],
+  },
   epidemic: {
     what: 'A crowd of people going about their day, and an illness passing between those who come close. Everyone is healthy, ill, or immune. Doctors have used this simple picture, called SIR, since 1927.',
     see: 'Large dots are ill, and the faint disc around them is how far it can jump. Small gray dots have recovered. Hollow dots are vaccinated.',

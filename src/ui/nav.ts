@@ -10,7 +10,7 @@ export type Page = 'overview' | 'journey';
 const SIM_GROUPS = GROUPS.filter((g) => g.title !== 'Puzzles');
 /** Number keys follow the order of the menu. */
 export const SIMS: ModeId[] = SIM_GROUPS.flatMap((g) => g.screens);
-export const SIM_KEYS = '1234567890-';
+export const SIM_KEYS = '1234567890-=';
 
 /** The top bar: two pages, and two menus that hold everything else. */
 export class Nav {

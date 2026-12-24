@@ -6,6 +6,7 @@ import creaturesSource from '../sim/creatures.ts?raw';
 import slimeSource from '../sim/slime.ts?raw';
 import epidemicSource from '../sim/epidemic.ts?raw';
 import flockSource from '../sim/flock.ts?raw';
+import gravitySource from '../sim/gravity.ts?raw';
 import lampSource from '../sim/lamps.ts?raw';
 import rulebookSource from '../sim/rulebook.ts?raw';
 import recipeSource from '../sim/recipe.ts?raw';
@@ -28,7 +29,7 @@ import { cutSource, SNIPPETS, type SnippetId } from './snippets';
 
 const SOURCES: Record<string, string> = {
   'src/sim/rulebook.ts': rulebookSource, 'src/sim/recipe.ts': recipeSource, 'src/sim/lamps.ts': lampSource,
-  'src/sim/epidemic.ts': epidemicSource, 'src/sim/flock.ts': flockSource, 'src/sim/sand.ts': sandSource, 'src/sim/creatures.ts': creaturesSource, 'src/sim/slime.ts': slimeSource, 'src/sim/brain.ts': brainSource, 'src/sim/chemistry.ts': chemistrySource, 'src/sim/lenia.ts': leniaSource, 'src/sim/universe.ts': universeSource,
+  'src/sim/epidemic.ts': epidemicSource, 'src/sim/flock.ts': flockSource, 'src/sim/gravity.ts': gravitySource, 'src/sim/sand.ts': sandSource, 'src/sim/creatures.ts': creaturesSource, 'src/sim/slime.ts': slimeSource, 'src/sim/brain.ts': brainSource, 'src/sim/chemistry.ts': chemistrySource, 'src/sim/lenia.ts': leniaSource, 'src/sim/universe.ts': universeSource,
   'src/sim/particles.ts': particlesSource, 'src/sim/grid.ts': gridSource, 'src/sim/automata.ts': automataSource, 'src/sim/evolution.ts': evolutionSource,
   'src/sim/genetics.ts': geneticsSource, 'src/sim/fingerprint.ts': fingerprintSource, 'src/sim/rng.ts': rngSource, 'src/app.ts': appSource,
 };
@@ -104,6 +105,29 @@ const TOPICS: { id: Topic; label: string; build: (rules: ParticleRules) => (Node
       p('You might expect agreement to fade gradually as birds wobble more. It does not. In our tests, a wobble of 3° ended near 100% agreement, 23° swung between about 5% and 60%, and 40° stayed under 10%. Sudden changes like this are called phase transitions, and freezing water is one too.'),
       h3('How real birds differ'),
       p('Studies of starlings over Rome found that each bird follows its nearest six or seven neighbors, however far away they are. The birds here follow everyone within a fixed distance, which is simpler and looks much the same.'),
+    ],
+  },
+  {
+    id: 'gravity', label: 'Gravity',
+    build: () => [
+      p('Isaac Newton published this law in 1687. Everything pulls on everything else. The pull grows with both masses and shrinks with the square of the distance between them.'),
+      h3('The pull between two bodies'),
+      formula('F', '=', 'G', frac(row(sub('m', '1'), gap(), sub('m', '2')), sup('d', '2'))),
+      p('Twice as far apart means a quarter of the pull. A body’s own mass cancels out of its own motion, so heavy and light things fall equally fast. Each step adds up the pull from every other body, pair by pair:'),
+      code('pull'),
+      p('There is no cutting space into squares here, as Particles does, because gravity never quite reaches zero. Four hundred specks make almost 80,000 pairs, and each step works through them all twice.'),
+      h3('Why planets do not fall in'),
+      p('They do fall, all the time. They also move sideways, fast enough that the star’s surface keeps curving out of the way. At a distance ', h('em', null, 'd'), ' from a mass ', h('em', null, 'M'), ' the right speed for a circle is'),
+      formula('v', '=', root(frac(row('G', 'M'), 'd'))),
+      p('Starting speed is a share of this. At 100% the dust moves in circles. Lower, and it dips toward the star. At about 141%, the square root of 2, it leaves for good.'),
+      h3('How planets grow'),
+      p('Two bodies that touch become one. Its mass is the sum of the two, and its speed is their average, weighted by mass. That keeps the total momentum exactly the same.'),
+      code('join'),
+      p('A larger body is a larger target and pulls harder, so it grows faster still. That head start is why a few planets end up with nearly all of the dust. Many astronomers think real planets began in much the same way, though it took them millions of years.'),
+      h3('Three is a crowd'),
+      p('With two bodies, the future can be written as a formula. With three or more it generally cannot, and tiny differences grow until two futures have nothing in common. The figure eight is a rare exception. In our tests it was still going after 20,000 steps.'),
+      h3('What if gravity were different?'),
+      p('Fades with distance changes the 2 in the formula. Near 2, orbits last. At 3 and above, no circle is safe: a planet slightly too close is pulled in, and one slightly too far drifts away. With the slider at 3.5, four test systems of five planets each kept two planets or fewer after 1,000 steps.'),
     ],
   },
   {
@@ -368,6 +392,7 @@ const TOPICS: { id: Topic; label: string; build: (rules: ParticleRules) => (Node
         h('div', null, h('dt', null, 'Diversity'), h('dd', null, 'How different the members of a population still are. Without it, there is nothing left to select.')),
         h('div', null, h('dt', null, 'Local optimum'), h('dd', null, 'A solution that beats everything close to it, yet is not the best. Breeding gets stuck there, because every small change looks worse.')),
         h('div', null, h('dt', null, 'Chaos'), h('dd', null, 'When tiny differences grow until two futures have nothing in common. The rules can be exact and the result still impossible to predict.')),
+        h('div', null, h('dt', null, 'Orbit'), h('dd', null, 'The path of something that keeps falling toward a star or planet and keeps missing it.')),
         h('div', null, h('dt', null, 'Tipping point'), h('dd', null, 'A setting where a small push changes the whole picture, such as the moment a swarm becomes a flock.')),
       ),
     ],

@@ -2,6 +2,7 @@ import { AutomataMode } from './modes/automata';
 import { createChemistry } from './modes/chemistry';
 import { CreatureMode } from './modes/creatures';
 import { createSlime } from './modes/slime';
+import { GravityMode } from './modes/gravity';
 import { EpidemicMode } from './modes/epidemic';
 import { FlockMode } from './modes/flock';
 import { SandMode } from './modes/sand';
@@ -51,7 +52,7 @@ const THEMES = ['auto', 'light', 'dark'] as const;
 
 const SHORTCUTS: [string, string][] = [
   ['Space', 'Play or pause'], ['.', 'Single step'], ['[ and ]', 'Slower, faster'], ['R', 'Restart with the same seed'], ['N', 'New seed'], ['X', 'Randomize rules'],
-  ['Z', 'Undo rule change'], ['Shift and Z', 'Redo'], ['S', 'Save to gallery'], ['L', 'Copy share link'], ['G', 'Open gallery'], ['T', 'Lessons'], ['H', 'How it works'], ['O', 'Overview of every screen'], ['J', 'Journey'], ['1 to 0, -', 'Switch simulation, in menu order'], ['P', 'Puzzles'], ['F', 'Ambient mode'], ['C', 'Compare with a copy'], ['V', 'Record a clip'], ['I', 'Save a picture'], ['/', 'Find anything'], ['E', 'Experiment'], ['Arrows, Enter', 'Move and press inside a focused dish'],
+  ['Z', 'Undo rule change'], ['Shift and Z', 'Redo'], ['S', 'Save to gallery'], ['L', 'Copy share link'], ['G', 'Open gallery'], ['T', 'Lessons'], ['H', 'How it works'], ['O', 'Overview of every screen'], ['J', 'Journey'], ['1 to 0, -, =', 'Switch simulation, in menu order'], ['P', 'Puzzles'], ['F', 'Ambient mode'], ['C', 'Compare with a copy'], ['V', 'Record a clip'], ['I', 'Save a picture'], ['/', 'Find anything'], ['E', 'Experiment'], ['Arrows, Enter', 'Move and press inside a focused dish'],
 ];
 
 const UNDER_THE_DISH: [IconName, string, string][] = [
@@ -146,6 +147,7 @@ export class App implements Services {
   private arriving = true;
   private live = h('p', { class: 'live', role: 'status' });
   private liveSince = -Infinity;
+  private liveStep = 0;
   private openGallery = createGallery({ open: (s) => this.open(s), copyLink: (s) => this.shareSpecimen(s) });
   private find = createFinder(() => this.findables());
   private saveBox = this.createSaveDialog();
@@ -273,7 +275,7 @@ export class App implements Services {
   private getMode(id: ModeId): Mode {
     let m = this.modes.get(id);
     if (!m) {
-      m = { particles: () => new ParticleMode(this), automata: () => new AutomataMode(this), chemistry: () => createChemistry(this), lenia: () => createLenia(this), slime: () => createSlime(this), creatures: () => new CreatureMode(this), flock: () => new FlockMode(this), epidemic: () => new EpidemicMode(this), sand: () => new SandMode(this), evolution: () => new EvolutionMode(this), genetics: () => new GeneticsMode(this), puzzle: () => new PuzzleMode(this), rulebook: () => new RulebookMode(this), recipe: () => new RecipeMode(this), lamps: () => new LampMode(this) }[id]();
+      m = { particles: () => new ParticleMode(this), automata: () => new AutomataMode(this), chemistry: () => createChemistry(this), lenia: () => createLenia(this), slime: () => createSlime(this), creatures: () => new CreatureMode(this), flock: () => new FlockMode(this), epidemic: () => new EpidemicMode(this), gravity: () => new GravityMode(this), sand: () => new SandMode(this), evolution: () => new EvolutionMode(this), genetics: () => new GeneticsMode(this), puzzle: () => new PuzzleMode(this), rulebook: () => new RulebookMode(this), recipe: () => new RecipeMode(this), lamps: () => new LampMode(this) }[id]();
       this.modes.set(id, m);
       this.pickUp(m);
     }
@@ -488,6 +490,7 @@ export class App implements Services {
     else if (s.mode === 'evolution') (m as EvolutionMode).load(s);
     else if (s.mode === 'genetics') (m as GeneticsMode).load(s);
     else if (s.mode === 'epidemic') (m as EpidemicMode).load(s);
+    else if (s.mode === 'gravity') (m as GravityMode).load(s);
     else if (s.mode === 'flock') (m as FlockMode).load(s);
     else if (s.mode === 'sand') (m as SandMode).load(s);
     else if (s.mode === 'creatures') (m as CreatureMode).load(s);
@@ -546,6 +549,9 @@ export class App implements Services {
   }
   /** Turn what just happened in the dish into words and notes. */
   private narrate(now: number): void {
+    // Words about a dish that has since been restarted or replaced would be wrong.
+    if (this.mode.steps() < this.liveStep && !this.ambient) this.say('');
+    this.liveStep = this.mode.steps();
     if (this.playing) {
       const moments = this.mode.moments();
       moments.flatMap((m) => (m.note ? [m.note] : [])).slice(0, 4).forEach((n, i) => sound.play(n, i));

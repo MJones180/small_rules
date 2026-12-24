@@ -144,6 +144,8 @@ export class MatrixEditor {
       else if (move) this.cells[i + move]?.focus();
       else return;
       e.preventDefault();
+      // Some of these keys also switch screens.
+      e.stopPropagation();
     });
     return el;
   }
