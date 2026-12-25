@@ -1,5 +1,5 @@
-import '@fontsource-variable/instrument-sans/standard.css';
-import '@fontsource/newsreader/400-italic.css';
+import '@fontsource-variable/roboto/wght.css';
+import '@fontsource-variable/quicksand/wght.css';
 import './styles/app.css';
 import { App } from './app';
 import { storage } from './store/storage';

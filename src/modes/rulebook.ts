@@ -206,7 +206,7 @@ export class RulebookMode extends DetectiveMode<Puzzle> {
       ctx.strokeRect((this.lens % BOARD) * s, Math.floor(this.lens / BOARD) * s, s, s);
       if (dish === this.target && s > 14) {
         ctx.fillStyle = sim.cells[this.lens] ? inkOn(look.others) : look.you;
-        ctx.font = `700 ${s * 0.7}px 'Instrument Sans Variable', sans-serif`;
+        ctx.font = `700 ${s * 0.7}px 'Roboto Variable', sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(String(sim.count(this.lens)), ((this.lens % BOARD) + 0.5) * s, (Math.floor(this.lens / BOARD) + 0.54) * s);

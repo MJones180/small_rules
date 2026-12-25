@@ -10,7 +10,7 @@ export const isPuzzleKind = (id: ModeId): id is PuzzleKind => (PUZZLE_KINDS as r
 
 export interface Caption {
   title: string;
-  /** Specimen names are set in the notebook's italic; plain titles are not. */
+  /** Specimen names can be edited; plain titles cannot. */
   note: string;
   meta: string;
   /** Set once the player has left a preset, when the name is theirs to choose. */

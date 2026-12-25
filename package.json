@@ -13,14 +13,14 @@
     "levels": "vite-node scripts/levels.ts"
   },
   "devDependencies": {
+    "@fontsource-variable/quicksand": "^5.3.1",
+    "@fontsource-variable/roboto": "^5.3.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vite-node": "^6.0.0",
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@fontsource-variable/instrument-sans": "^5.3.1",
-    "@fontsource/newsreader": "^5.3.1",
     "lucide": "^1.95.0"
   }
 }

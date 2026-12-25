@@ -296,7 +296,7 @@ export class CreatureMode implements Mode {
     ctx.lineTo(canvas.width, canvas.height);
     ctx.fill();
 
-    ctx.font = `500 ${11 * s}px 'Instrument Sans Variable', sans-serif`;
+    ctx.font = `500 ${11 * s}px 'Roboto Variable', sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     const inkBelow = inkOn(look.ground);

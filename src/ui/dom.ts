@@ -41,5 +41,5 @@ export const plural = (n: number, one: string, many = `${one}s`): string => `${f
 /** Black or white, whichever reads better on a background color. */
 export const inkOn = (hex: string): string => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
-  return r * 0.299 + g * 0.587 + b * 0.114 > 140 ? '#15201e' : '#ffffff';
+  return r * 0.299 + g * 0.587 + b * 0.114 > 140 ? '#00364d' : '#ffffff';
 };
