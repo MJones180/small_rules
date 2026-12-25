@@ -318,7 +318,7 @@ input.token::-webkit-inner-spin-button { display: none; }
 .level[aria-pressed='true'] { background: var(--solid); border-color: var(--solid); color: var(--on-solid); }
 .level .icon { color: var(--good); }
 .level[aria-pressed='true'] .icon { color: inherit; }
-.level.daily { grid-column: span 3; }
+.level.daily { grid-column: 1 / span 3; }
 .level.archive { grid-column: span 2; }
 .calendar-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .calendar-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-bottom: 16px; }
@@ -537,6 +537,8 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 7px; border: 1px soli
 .section-body.flush { padding: 0; }
 .swatches.thirds { grid-template-columns: repeat(3, 1fr); }
 .metric .legend-item i[style] { flex: none; }
+.metric .legend-item { align-items: baseline; }
+.metric .legend-item i { position: relative; top: -4px; }
 
 /* Evolve new rules */
 .universe.dialog { width: min(1240px, calc(100vw - 32px)); max-height: min(880px, calc(100dvh - 32px)); }
@@ -786,7 +788,7 @@ button.brand { border: 0; background: none; padding: 0; }
 .chapters > li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 16px 48px; padding: 30px 0; border-bottom: 1px solid var(--line); }
 .chapters header { display: flex; gap: 14px; }
 .chapters header p { margin-top: 6px; color: var(--ink-2); line-height: 1.5; text-wrap: pretty; }
-.chapter-n { flex: none; width: 26px; font: 700 28px/0.95 var(--display); color: var(--ink-3); }
+.chapter-n { flex: none; width: 26px; font: 700 28px/1.2 var(--display); color: var(--ink-3); }
 .steps { display: grid; gap: 2px; align-content: start; }
 .steps button { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 11px 14px; border: 0; border-radius: var(--r-m); background: none; text-align: left; }
 .steps button:hover { background: var(--sunken); }
@@ -931,6 +933,7 @@ button.brand { border: 0; background: none; padding: 0; }
 .hud .btn.primary { background: #00b7ff; border-color: #00b7ff; color: #00364d; }
 .hud .tipping { grid-template-columns: auto 1fr auto 1fr; align-items: center; } .tipping > span { flex: none; } .tipping .tip-now { min-width: 34px; text-align: center; font-variant-numeric: tabular-nums; } .hud [hidden] { display: none; }
 .segmented.wide label { flex: 1 0 auto; } .segmented.wide label span { white-space: nowrap; }
+.field .segmented.wide label span { padding-inline: 10px; }
 
 /* Headings everywhere share the display face. */
 h1, h2, h3, h4, .brand, .tab, .chip, .section summary, .screen strong { font-family: var(--display); font-weight: 700; }

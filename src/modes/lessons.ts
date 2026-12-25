@@ -33,7 +33,7 @@ const toward = (v: number, from: number, to: number) => Math.min(1, Math.max(0, 
 export const LESSONS: Lesson[] = [
   {
     id: 'settle', title: 'Stop the chase', mode: 'particles', preset: 'Chase',
-    brief: 'These clumps never rest, because what one species wants, the next one is running from.',
+    brief: 'These clumps never rest, because each species chases one that runs away from it.',
     goal: 'Bring the dish almost to a standstill by changing only the Attraction grid.',
     hint: 'Chasing needs a one-sided feeling. Make each pair feel the same about each other: whatever A feels for B, let B feel for A.',
     learned: 'When feelings are mutual, every pair can find a distance that suits both, so motion dies away. One-sided feelings keep feeding energy in.',
@@ -44,7 +44,7 @@ export const LESSONS: Lesson[] = [
   {
     id: 'cell', title: 'Build a cell', mode: 'particles', preset: 'Lattice', setup: { matrix: [0, 0, 0, 0], reach: 45 },
     brief: 'Two species that feel nothing. Give them feelings, and make one wrap itself around the other.',
-    goal: 'Get at least 60% of particles into groups that have a clear core and skin.',
+    goal: 'Get at least 60% of the particles into groups with a clear core and skin.',
     hint: 'The core should love itself. The skin should be drawn to the core but dislike its own kind, so it spreads out thinly.',
     learned: 'No rule mentions inside or outside. The layers come from who likes to be crowded and who does not.',
     limit: only(['matrix'], 'Only the Attraction grid may change. Undo the other settings.'),
@@ -64,7 +64,7 @@ export const LESSONS: Lesson[] = [
   {
     id: 'stripes', title: 'Turn spots into stripes', mode: 'chemistry', preset: 'Leopard',
     brief: 'A leopard and a tiger may be running the same reaction at slightly different settings.',
-    goal: 'Fill more than 50% of the dish with ridges by moving only the Removal slider.',
+    goal: 'Fill more than 50% of the dish with stripes by moving only the Removal slider.',
     hint: 'Removal is what keeps spots apart and small. Ease it down a few notches, and give the pattern time to grow.',
     learned: 'Small changes in one rate switch the whole pattern. That may be how related animals ended up with such different coats.',
     limit: only(['kill'], 'Only Removal may change. Undo the other settings.'),
@@ -94,7 +94,7 @@ export const LESSONS: Lesson[] = [
   {
     id: 'apart', title: 'Split one species into two', mode: 'evolution', preset: 'Divide',
     brief: 'Food is richer on the left. While everyone can cross, their genes keep mixing.',
-    goal: 'Raise the wall, then keep organisms on one side at least 25% larger on average than on the other for 2,000 steps.',
+    goal: 'Raise the wall, then wait until organisms on one side have stayed at least 25% larger, on average, than on the other for 2,000 steps.',
     hint: 'Raise wall is under World events. Then speed time up to 4× and watch the size chart. If the gap closes, the count starts again.',
     learned: 'Keep two groups apart in different conditions, and each adapts to its own side. Given long enough, one species becomes two. Nobody has to plan it.',
     progress: (r) => toward(r.stats.apart!, 0, 2000),

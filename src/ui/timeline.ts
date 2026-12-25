@@ -72,6 +72,8 @@ export class Timeline {
   }
 
   paint(): void {
+    // Restarted while paused: what is kept belongs to the run before.
+    if (this.mode().steps() < this.seen) this.clear();
     const top = Math.max(0, this.entries.length - 1);
     this.range.max = String(top);
     this.range.disabled = top === 0;

@@ -317,7 +317,7 @@ export class CreatureMode implements Mode {
       ctx.lineTo(X(m), y + 7 * t);
       ctx.stroke();
       ctx.globalAlpha = 0.75;
-      ctx.fillText(m === 0 ? 'Start' : `${m / 10} m`, X(m), y + 11 * t);
+      ctx.fillText(m === 0 ? 'Start' : `${m < 0 ? '−' : ''}${Math.abs(m) / 10} m`, X(m), y + 11 * t);
     }
     const last = this.sim.history.at(-1);
     if (last && !names) {

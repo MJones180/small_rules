@@ -36,5 +36,7 @@ export function puzzleKinds(app: App, current: PuzzleKind): { el: HTMLElement; s
 export function endless(onNew: (d: Difficulty) => void): HTMLElement {
   let level: Difficulty = 'gentle';
   const names: Record<Difficulty, string> = { gentle: 'Gentle', tricky: 'Tricky', fiendish: 'Fiendish' };
-  return section('Endless', segmented({ label: 'Difficulty', options: DIFFICULTIES.map((d) => ({ value: d, label: names[d] })), value: level, onChange: (v) => (level = v) }).el, h('div', { class: 'row' }, button({ icon: 'dice', label: 'New puzzle', onClick: () => onNew(level) })), tip('Makes a fresh puzzle and checks that it can be solved. Share sends the same one to a friend.'));
+  const pick = segmented({ label: 'Difficulty', options: DIFFICULTIES.map((d) => ({ value: d, label: names[d] })), value: level, onChange: (v) => (level = v) });
+  pick.el.classList.add('wide');
+  return section('Endless', pick.el, h('div', { class: 'row' }, button({ icon: 'dice', label: 'New puzzle', onClick: () => onNew(level) })), tip('Makes a fresh puzzle and checks that it can be solved. Share sends the same one to a friend.'));
 }

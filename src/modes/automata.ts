@@ -564,10 +564,10 @@ export class AutomataMode implements Mode {
       now.forEach((v, i) => {
         const was = this.shares[i]!;
         const name = states[i]!.name;
-        if (v === 0 && was > 0) out.push({ text: `The last ${name} cell is gone.`, note: { pitch: 0, pan: 0.5, level: 0.8 } });
-        else if (was === 0 && v > 0) out.push({ text: `The first ${name} has appeared.`, note: { pitch: 0.9, pan: 0.5, level: 0.6 } });
-        else if (v > 0.5 && was <= 0.5 && i > 0) out.push({ text: `More than half the grid is now ${name}.` });
-        else if (was > 0.08 && v < was * 0.6) out.push({ text: `A sudden drop in ${name}: ${percent(was)} to ${percent(v)}.` });
+        if (v === 0 && was > 0) out.push({ text: `The last “${name}” cell is gone.`, note: { pitch: 0, pan: 0.5, level: 0.8 } });
+        else if (was === 0 && v > 0) out.push({ text: `The first “${name}” cell has appeared.`, note: { pitch: 0.9, pan: 0.5, level: 0.6 } });
+        else if (v > 0.5 && was <= 0.5 && i > 0) out.push({ text: `More than half the cells are now “${name}”.` });
+        else if (was > 0.08 && v < was * 0.6) out.push({ text: `“${name}” cells suddenly dropped from ${percent(was)} to ${percent(v)} of the grid.` });
       });
       const change = now.reduce((a, v, i) => a + Math.abs(v - this.shares[i]!), 0);
       const lead = now.indexOf(Math.max(...now.slice(1)));

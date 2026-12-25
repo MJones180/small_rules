@@ -87,6 +87,6 @@ export class FamilyTree {
     const chosen = tree[picked];
     this.words.textContent = chosen
       ? `${chosen.hunter ? 'Hunters' : 'Grazers'}, ${chosen.count ? `${fmt(chosen.count)} alive` : 'extinct'}, ${fmt(chosen.peak)} at their peak. Click again to show everyone.`
-      : `${plural(alive.length, 'species', 'species')} alive, ${fmt(tree.length - alive.length)} gone. Gray lines died out. Click a line to find it in the dish.`;
+      : `${plural(alive.length, 'species', 'species')} alive, ${fmt(tree.length - alive.length)} gone. Gray lines died out, and the smallest species are not drawn. Click a line to find it in the dish.`;
   }
 }

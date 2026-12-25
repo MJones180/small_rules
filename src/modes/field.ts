@@ -179,7 +179,7 @@ export class FieldMode<R extends Size> implements Mode {
       section(o.rulesTitle, sliders.map((s) => s.el), extra?.el),
       section('Brush', field('Drag to', tool.el), slider({ label: 'Brush size', min: 1, max: 20, step: 1, value: this.brush, hint: 'Width of the brush, in cells', onInput: (v) => (this.brush = v) }).el,
         h('div', { class: 'row' }, button({ icon: 'eraser', label: 'Empty the dish', onClick: () => this.sim.paint(this.rules.width / 2, this.rules.height / 2, this.rules.width, 0) })),
-        h('p', { class: 'hint' }, 'Painting is not part of a saved replay.', keyHint('Hold Shift while dragging to do the opposite.'))),
+        h('p', { class: 'hint' }, 'What you paint is not saved or shared with the dish.', keyHint('Hold Shift while dragging to do the opposite.'))),
       section(`${o.amount} over time`, this.chart.el, tip('How much of the dish is more than faintly filled.')),
       fieldAppearance(o.id),
     );

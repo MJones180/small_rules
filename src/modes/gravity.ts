@@ -275,7 +275,7 @@ export class GravityMode extends RuleMode<GravityRules> {
       }
     };
     this.dish.overlay.append(this.hud);
-    const adding = h('div', null, size.el, tip('Click to put it in orbit, or drag to throw it. The dotted line shows roughly where it will go. What you add is not saved or shared with the dish.'));
+    const adding = h('div', { class: 'explained' }, size.el, tip('Click to put it in orbit, or drag to throw it. The dotted line shows roughly where it will go. What you add is not saved or shared with the dish.'));
     this.syncStudy = () => {
       tool.set(this.tool);
       watch.set(this.watching);

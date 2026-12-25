@@ -274,7 +274,7 @@ export class GeneticsMode implements Mode {
         scores.el,
         h('div', { class: 'gene-charts tight' }, metric('Best score', facts.best, '--accent'), metric('Average', facts.average, '--ink-3'), metric('Arrived', facts.arrived), metric('Diversity', facts.diversity)),
         variety.el,
-        tip('A score of 50 or less means it never arrived. Diversity is how different the swimmers still are from each other, and at 0% they are all alike.')),
+        tip('A score of 50 or less means it never arrived. The lower chart is diversity: how different the swimmers still are from each other. At 0% they are all alike.')),
       this.brainSection,
       section('How a swimmer is made', this.made),
       section('The algorithm', choices.map((c) => c.el), sliders.map((s) => s.el)),
