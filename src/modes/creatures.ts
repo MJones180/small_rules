@@ -115,7 +115,7 @@ export class CreatureMode implements Mode {
   private buildPanel(): HTMLElement {
     const picker = presets({ items: CREATURE_PRESETS, onPick: (name) => this.pickPreset(name) });
     const out = { generation: h('output', null), best: h('output', null), average: h('output', null) };
-    const chart = new LineChart('Best and average score in each generation', { height: 110, axis: true, fromZero: true, format: (v) => `${Math.round(v)} m`, unit: 'generation' });
+    const chart = new LineChart('Best and average score in each generation', { height: 110, axis: true, fromZero: true, format: (v) => `${Math.round(v)} m`, unit: 'generation', empty: 'Drawn once two generations have finished' });
     const skips = [1, 10, 50].map((n) => button({ label: `+${n}`, onClick: () => { this.race = null; this.skipTo = this.sim.generation + n; this.refresh(); } }));
     const skipping = h('p', { class: 'hint', role: 'status' });
     const raceBtn = button({ icon: 'race', label: 'Race the ancestors', onClick: () => { if (this.race) this.race = null; else this.startRace(); this.refresh(); } });
@@ -139,7 +139,7 @@ export class CreatureMode implements Mode {
     ];
     const goal = segmented<CreatureGoal>({ label: 'Score', options: [{ value: 'far', label: 'Distance' }, { value: 'high', label: 'Jump height' }], value: 'far', onChange: (v) => this.change({ goal: v }, 'goal') });
     this.sync = () => {
-      picker.set(this.preset);
+      picker.set(this.preset, this.name);
       for (const s of [...world, ...breeding]) s.set(this.rules[s.key]);
       goal.set(this.rules.goal);
       const mine = !!this.rules.body;

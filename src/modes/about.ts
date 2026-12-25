@@ -58,7 +58,7 @@ export const ABOUT: Record<ModeId, About> = {
   evolution: {
     what: 'A small world of creatures that eat, spend energy, and split in two. Children are slightly different from their parent. Nobody decides who is good: those that run out of energy die, and the rest have children.',
     see: 'Each body is one organism, drawn at its true size, and the small dots are food. Color shows whatever you choose under Color by. Click one to read its genes.',
-    tries: ['Take control of one organism under You’re in it'],
+    tries: ['Under Be an organism, press Take control and steer one yourself'],
   },
   genetics: {
     what: 'A genetic algorithm: a way to solve problems by breeding answers. Here the problem is swimming to the food. Each swimmer is one attempt. The best attempts have children, and the next generation tries again.',

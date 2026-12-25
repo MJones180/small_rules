@@ -149,7 +149,7 @@ export class ParticleMode implements Mode {
 
     this.sync = () => {
       const r = this.rules;
-      picker.set(this.preset?.name ?? null);
+      picker.set(this.preset?.name ?? null, this.name);
       matrix.set(r.species, r.matrix);
       count.textContent = String(r.species);
       fewer.disabled = r.species <= 1;

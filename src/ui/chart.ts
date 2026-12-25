@@ -13,6 +13,7 @@ export class LineChart {
   readonly el: HTMLElement;
   private canvas = h('canvas', null);
   private tip = h('div', { class: 'chart-tip', hidden: true });
+  private blank = h('p', { class: 'chart-empty', hidden: true });
   private series: Series[] = [];
   private x: ArrayLike<number> = [];
   private hover: number | null = null;
@@ -21,9 +22,10 @@ export class LineChart {
 
   constructor(
     label: string,
-    private o: { height: number; format?: (v: number) => string; /** Fixed range, otherwise fitted. */ range?: readonly [number, number]; fromZero?: boolean; /** Show the scale beside the plot. */ axis?: boolean; /** What x counts. */ unit?: string },
+    private o: { height: number; format?: (v: number) => string; /** Fixed range, otherwise fitted. */ range?: readonly [number, number]; fromZero?: boolean; /** Show the scale beside the plot. */ axis?: boolean; /** What x counts. */ unit?: string; /** Said in the middle until there is a line to draw. */ empty?: string },
   ) {
-    this.el = h('div', { class: 'chart', style: `height:${o.height}px`, role: 'img', 'aria-label': label }, this.canvas, this.tip);
+    this.el = h('div', { class: 'chart', style: `height:${o.height}px`, role: 'img', 'aria-label': label }, this.canvas, this.blank, this.tip);
+    this.blank.textContent = o.empty ?? '';
     new ResizeObserver(() => this.draw()).observe(this.el);
     this.el.addEventListener('pointermove', (e) => {
       const r = this.el.getBoundingClientRect();
@@ -104,6 +106,8 @@ export class LineChart {
     }
 
     const n = this.x.length;
+    this.blank.hidden = !this.o.empty || n > 1;
+    this.blank.style.left = `${x0}px`;
     if (n > 1) {
       const py = (v: number) => 2 + (1 - (v - this.bottom) / (this.top - this.bottom)) * (height - 4);
       ctx.lineJoin = 'round';

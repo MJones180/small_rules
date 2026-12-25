@@ -220,7 +220,7 @@ export class EvolutionMode implements Mode {
     ];
 
     this.sync = () => {
-      picker.set(this.preset);
+      picker.set(this.preset, this.name);
       for (const s of sliders) s.set(this.rules[s.key]);
       this.dish.setWorld(this.rules.width, this.rules.height);
       this.app.changed();
@@ -263,7 +263,7 @@ export class EvolutionMode implements Mode {
       section('Environment', sliders.map((s) => s.el)),
       section('Population', field('Color by', color), legendEl, h('div', { class: 'metric' }, h('span', null, 'Alive'), popNow), popChart.el, tip('How many organisms are alive, over time.')),
       section('Family tree', tip('Time runs from left to right. Each line is a species, thicker when it has more members, and a branch is a new species splitting off.'), this.tree.el),
-      section('You’re in it', this.lifeBox),
+      section('Be an organism', this.lifeBox),
       this.inspectorSection,
       section('Average genes', tip('Each chart follows one gene, averaged over everyone alive. A steady climb or fall is evolution in action.'), sideKey, h('div', { class: 'gene-charts' }, genes.map(({ g, now, chart }) => h('div', null, h('div', { class: 'metric' }, h('span', null, GENE_INFO[g].label), now), chart.el)))),
       appearance,

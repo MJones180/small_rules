@@ -247,7 +247,7 @@ export class AutomataMode implements Mode {
       },
     });
     this.syncControls = () => {
-      picker.set(this.preset);
+      picker.set(this.preset, this.name);
       hood.set(this.rules.neighborhood);
       size.set(this.rules.width);
       addState.disabled = this.rules.states.length >= 6;

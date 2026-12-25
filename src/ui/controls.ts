@@ -4,6 +4,8 @@ import { icon, type IconName } from './icons';
 export interface ButtonOptions {
   icon?: IconName;
   label: string;
+  /** One word to go under the icon where there is no room beside it and no tooltip to read. */
+  short?: string;
   /** Show only the icon. The label becomes the accessible name and tooltip. */
   iconOnly?: boolean;
   kind?: 'plain' | 'primary' | 'quiet' | 'danger';
@@ -16,7 +18,7 @@ export function button(o: ButtonOptions): HTMLButtonElement {
   const tip = o.key ? `${o.label} (${o.key})` : o.iconOnly ? o.label : undefined;
   return h(
     'button',
-    { type: 'button', class: `btn ${o.kind ?? 'plain'}${o.iconOnly ? ' icon-only' : ''}`, title: tip, 'aria-label': o.iconOnly ? o.label : undefined, onclick: o.onClick },
+    { type: 'button', class: `btn ${o.kind ?? 'plain'}${o.iconOnly ? ' icon-only' : ''}`, title: tip, 'aria-label': o.iconOnly ? o.label : undefined, 'data-short': o.short, onclick: o.onClick },
     o.icon && icon(o.icon),
     !o.iconOnly && h('span', null, o.label),
   );
@@ -176,15 +178,22 @@ export function section(title: string, ...children: Parameters<typeof h>[2][]): 
 }
 
 /** Preset picker: a row of choices, and what the current one is actually doing. */
-export function presets(o: { items: { name: string; group?: string; about: string; detail: string }[]; onPick: (name: string) => void }): { el: HTMLElement; set(name: string | null): void } {
+export function presets(o: { items: { name: string; group?: string; about: string; detail: string }[]; onPick: (name: string) => void }): { el: HTMLElement; set(name: string | null, title?: string): void } {
   const buttons = o.items.map((p) => h('button', { type: 'button', class: 'chip', title: p.about, onclick: () => o.onPick(p.name) }, p.name));
   const groups = [...new Set(o.items.map((p) => p.group))];
   const detail = h('p', { class: 'preset-detail' });
+  let from: string | undefined;
+  const back = button({ icon: 'undo', label: 'Back to the scene', onClick: () => from && o.onPick(from) });
+  const backRow = h('div', { class: 'row', hidden: true }, back);
   return {
-    el: h('div', { class: 'presets' }, groups.map((g) => h('div', null, g && h('p', { class: 'chips-title' }, g), h('div', { class: 'chips', role: 'group', 'aria-label': g ?? 'Scenes' }, buttons.filter((_, i) => o.items[i]!.group === g)))), detail),
-    set: (name) => {
+    el: h('div', { class: 'presets' }, groups.map((g) => h('div', null, g && h('p', { class: 'chips-title' }, g), h('div', { class: 'chips', role: 'group', 'aria-label': g ?? 'Scenes' }, buttons.filter((_, i) => o.items[i]!.group === g)))), detail, backRow),
+    /** `title` is what the dish is called, which says which scene a changed one came from. */
+    set: (name, title = '') => {
       buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(o.items[i]!.name === name)));
-      detail.textContent = o.items.find((p) => p.name === name)?.detail ?? 'This one is your own. Click its name above the dish to rename it.';
+      from = name === null ? o.items.find((p) => title === `${p.name}, changed`)?.name : undefined;
+      backRow.hidden = !from;
+      back.querySelector('span')!.textContent = `Back to ${from}`;
+      detail.textContent = o.items.find((p) => p.name === name)?.detail ?? (from ? `You have changed ${from}, so this one is yours. Save keeps it, and its name above the dish can be edited.` : 'This one is your own. Click its name above the dish to rename it.');
     },
   };
 }

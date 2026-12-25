@@ -38,7 +38,7 @@ function create() {
   const generation = h('output', null);
   const best = h('output', null);
   const progress = h('i');
-  const chart = new LineChart('Best and average score in each generation', { height: 84, range: [0, 100], axis: true, unit: 'generation' });
+  const chart = new LineChart('Best and average score in each generation', { height: 84, range: [0, 100], axis: true, unit: 'generation', empty: 'Drawn after two generations' });
   const playBtn = button({ icon: 'pause', label: 'Pause', onClick: () => { running = !running; paintPlay(); } });
   const paintPlay = () => {
     playBtn.replaceChildren(icon(running ? 'pause' : 'play'), h('span', null, running ? 'Pause' : 'Resume'));

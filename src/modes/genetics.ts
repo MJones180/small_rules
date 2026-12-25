@@ -173,7 +173,7 @@ export class GeneticsMode implements Mode {
     });
 
     const facts = { generation: h('output', null), best: h('output', null), average: h('output', null), arrived: h('output', null), diversity: h('output', null) };
-    const scores = new LineChart('Best and average score in each generation', { height: 110, range: [0, 100], axis: true, format: (v) => String(Math.round(v)), unit: 'generation' });
+    const scores = new LineChart('Best and average score in each generation', { height: 110, range: [0, 100], axis: true, format: (v) => String(Math.round(v)), unit: 'generation', empty: 'Drawn once two generations have finished' });
     const variety = new LineChart('Diversity in each generation', { height: 48, range: [0, 1], format: (v) => `${Math.round(v * 100)}%`, unit: 'generation' });
     const skip = (n: number) => button({ label: `+${n}`, onClick: () => { this.sim.skip(n); this.refresh(); this.app.changed(); } });
 
@@ -229,7 +229,7 @@ export class GeneticsMode implements Mode {
     });
 
     this.sync = () => {
-      picker.set(this.preset);
+      picker.set(this.preset, this.name);
       for (const s of sliders) s.set(this.rules[s.key]);
       for (const c of choices) c.sync();
       const brains = this.rules.mind === 'brain';

@@ -141,6 +141,7 @@ export class ExperimentBench {
         chart.append(svg('text', { x: px(v), y: H - B + 18, 'text-anchor': t === 0 ? 'start' : t === 1 ? 'end' : 'middle' }, showX(knob, +v.toFixed(3))));
       }
       chart.append(svg('text', { class: 'axis', x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle' }, knob.label));
+      if (!total) chart.append(svg('text', { class: 'blank', x: (L + W - R) / 2, y: (T + H - B) / 2 - 20, 'text-anchor': 'middle' }, 'Press Run the experiment to draw the graph'));
       const now = readKnob(mode, rules, knob.key);
       if (now >= knob.min && now <= knob.max) chart.append(svg('line', { class: 'now', x1: px(now), x2: px(now), y1: T, y2: H - B }), svg('text', { x: Math.min(W - R - 60, Math.max(L + 4, px(now) + 5)), y: T + 8 }, 'Your dish'));
       for (const r of results) chart.append(svg('circle', { class: 'run', cx: px(xs[r.at]!), cy: py(r.values[measure.key]!), r: 3 }));

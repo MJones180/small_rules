@@ -93,7 +93,7 @@ export class GravityMode extends RuleMode<GravityRules> {
   /** On a phone the main Play button is far from the instructions, so here is another beside them. */
   private resume = button({ icon: 'play', label: 'Play', onClick: () => { this.app.setPlaying(true); this.refreshStudy(); } });
   private speeds: { step: number; speed: number }[] = [];
-  private speedChart = new LineChart('Speed of the studied body over time', { height: 80, axis: true, fromZero: true, format: (v) => v.toFixed(1) });
+  private speedChart = new LineChart('Speed of the studied body over time', { height: 80, axis: true, fromZero: true, format: (v) => v.toFixed(1), empty: 'Study an orbit to see its speed here' });
   private facts = { around: h('output', null), shape: h('output', null), distance: h('output', null), nearest: h('output', null), farthest: h('output', null), speed: h('output', null), period: h('output', null) };
   private mission = h('p', { class: 'mission', role: 'status', hidden: true });
   private noOrbit = h('p', { class: 'hint' });
@@ -287,7 +287,7 @@ export class GravityMode extends RuleMode<GravityRules> {
     const trails = toggle({ label: 'Leave trails', value: true, hint: 'Shows where each body has just been', onChange: (v) => looks.change('gravity', { trails: v }) });
     this.sync = () => {
       const { rules } = this;
-      picker.set(this.preset);
+      picker.set(this.preset, this.name);
       for (const s of [...law, ...beginning]) s.set(rules[s.key]);
       merge.set(rules.merge);
       scene.selectedIndex = SCENES.indexOf(rules.scene);

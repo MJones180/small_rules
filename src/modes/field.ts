@@ -166,7 +166,7 @@ export class FieldMode<R extends Size> implements Mode {
     const sliders = o.sliders.map((s) => ({ key: s.key, ...slider({ ...s, value: this.rules[s.key] as number, onInput: (v) => this.change({ [s.key]: v } as unknown as Partial<R>, s.key) }) }));
     const extra = o.extra?.(this.change);
     this.sync = () => {
-      picker.set(this.preset);
+      picker.set(this.preset, this.name);
       for (const s of sliders) s.set(this.rules[s.key] as number);
       extra?.sync(this.rules);
       this.dish.setWorld(this.rules.width, this.rules.height);

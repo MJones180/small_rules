@@ -87,7 +87,7 @@ export class EpidemicMode extends RuleMode<EpidemicRules> {
     const towns = segmented<number>({ label: 'Towns', options: [{ value: 1, label: 'One' }, { value: 2, label: 'Four' }, { value: 3, label: 'Nine' }], value: 1, onChange: (v) => this.change({ towns: v }, 'towns', true) });
     const brush = segmented<Brush>({ label: 'Brush', options: [{ value: VACCINATED, label: 'Vaccinate' }, { value: ILL, label: 'Infect' }], value: VACCINATED, onChange: (v) => (this.brush = v) });
     this.sync = () => {
-      picker.set(this.preset);
+      picker.set(this.preset, this.name);
       for (const s of [...measures, ...illness, ...people]) s.set(this.rules[s.key]);
       towns.set(this.rules.towns);
       this.dish.setWorld(this.rules.width, this.rules.height);

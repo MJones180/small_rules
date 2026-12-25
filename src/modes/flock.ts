@@ -82,7 +82,7 @@ export class FlockMode extends RuleMode<FlockRules> {
     const pull = segmented<1 | -1>({ label: 'Drag to', options: [{ value: 1, label: 'Call' }, { value: -1, label: 'Scare' }], value: 1, onChange: (v) => (this.pull = v) });
     const trails = toggle({ label: 'Leave trails', value: false, hint: 'Shows where each bird has just been', onChange: (v) => looks.change('flock', { trails: v }) });
     this.sync = () => {
-      picker.set(this.preset);
+      picker.set(this.preset, this.name);
       for (const s of [...three, ...birds]) s.set(this.rules[s.key]);
       this.dish.setWorld(this.rules.width, this.rules.height);
       this.app.changed();

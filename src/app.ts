@@ -104,17 +104,17 @@ export class App implements Services {
   private stage = h('div', { class: 'stage' });
   private panel = h('aside', { class: 'panel', 'aria-label': 'Controls' });
   private playBtn = button({ icon: 'play', label: 'Play', iconOnly: true, kind: 'primary', key: 'Space', onClick: () => this.togglePlay() });
-  private undoBtn = button({ icon: 'undo', label: 'Undo', key: 'Z', onClick: () => this.mode.undo() });
-  private redoBtn = button({ icon: 'redo', label: 'Redo', iconOnly: true, key: 'Shift+Z', onClick: () => this.mode.redo() });
-  private saveBtn = button({ icon: 'save', label: 'Save', key: 'S', onClick: () => this.saveCurrent() });
+  private undoBtn = button({ icon: 'undo', label: 'Undo', short: 'Undo', key: 'Z', onClick: () => this.mode.undo() });
+  private redoBtn = button({ icon: 'redo', label: 'Redo', short: 'Redo', iconOnly: true, key: 'Shift+Z', onClick: () => this.mode.redo() });
+  private saveBtn = button({ icon: 'save', label: 'Save', short: 'Save', key: 'S', onClick: () => this.saveCurrent() });
   private speedSeg = segmented<number>({ label: 'Speed', options: SPEEDS.map((v) => ({ value: v, label: `${v}×`.replace('0.25', '¼').replace('0.5', '½') })), value: 1, onChange: (v) => (this.speed = v) });
   private twin: { t: Twin; words: HTMLElement; split: number; nudged: string } | null = null;
-  private compareBtn = button({ icon: 'split', label: 'Compare', key: 'C', onClick: () => this.toggleCompare() });
-  private captionBtn = button({ icon: 'captions', label: 'Live captions', iconOnly: true, kind: 'quiet', onClick: () => this.toggleCaptions() });
-  private clipBtn = button({ icon: 'clip', label: 'Record a looping clip', iconOnly: true, kind: 'quiet', key: 'V', onClick: () => void this.recordClip() });
-  private pictureBtn = button({ icon: 'picture', label: 'Save a picture', iconOnly: true, kind: 'quiet', key: 'I', onClick: () => void this.savePicture() });
+  private compareBtn = button({ icon: 'split', label: 'Compare', short: 'Compare', key: 'C', onClick: () => this.toggleCompare() });
+  private captionBtn = button({ icon: 'captions', label: 'Live captions', short: 'Captions', iconOnly: true, kind: 'quiet', onClick: () => this.toggleCaptions() });
+  private clipBtn = button({ icon: 'clip', label: 'Record a looping clip', short: 'Clip', iconOnly: true, kind: 'quiet', key: 'V', onClick: () => void this.recordClip() });
+  private pictureBtn = button({ icon: 'picture', label: 'Save a picture', short: 'Picture', iconOnly: true, kind: 'quiet', key: 'I', onClick: () => void this.savePicture() });
   private recording = false;
-  private ambientBtn = button({ icon: 'ambient', label: 'Ambient mode', iconOnly: true, kind: 'quiet', key: 'F', onClick: () => this.toggleAmbient() });
+  private ambientBtn = button({ icon: 'ambient', label: 'Ambient mode', short: 'Ambient', iconOnly: true, kind: 'quiet', key: 'F', onClick: () => this.toggleAmbient() });
   /** Set while the dish fills the screen: what to come back to, and when to move on. */
   private ambient: { put: () => void; next: number; at: number; resume: boolean; tour: boolean; seen: ModeId[] } | null = null;
   private timeline = new Timeline(() => this.mode, () => {
@@ -286,17 +286,17 @@ export class App implements Services {
         this.timeline.el,
         h('div', { class: 'transport', role: 'toolbar', 'aria-label': 'Simulation' },
           h('div', { class: 'group' },
-            button({ icon: 'reset', label: 'Restart with same seed', iconOnly: true, key: 'R', onClick: () => this.mode.reset() }),
-            button({ icon: 'dice', label: 'New seed', iconOnly: true, key: 'N', onClick: () => this.mode.reset(freshSeed()) }),
+            button({ icon: 'reset', label: 'Restart with same seed', short: 'Restart', iconOnly: true, key: 'R', onClick: () => this.mode.reset() }),
+            button({ icon: 'dice', label: 'New seed', short: 'New seed', iconOnly: true, key: 'N', onClick: () => this.mode.reset(freshSeed()) }),
             this.playBtn,
-            button({ icon: 'step', label: 'Single step', iconOnly: true, key: '.', onClick: () => this.stepOnce() }),
+            button({ icon: 'step', label: 'Single step', short: 'Step', iconOnly: true, key: '.', onClick: () => this.stepOnce() }),
             this.speedSeg.el),
           h('div', { class: 'group words' },
-            button({ icon: 'shuffle', label: 'Randomize', key: 'X', onClick: () => this.mode.randomize() }),
+            button({ icon: 'shuffle', label: 'Randomize', short: 'Randomize', key: 'X', onClick: () => this.mode.randomize() }),
             this.undoBtn,
             this.redoBtn,
             this.saveBtn,
-            button({ icon: 'link', label: 'Share', key: 'L', onClick: () => this.share() })))),
+            button({ icon: 'link', label: 'Share', short: 'Share', key: 'L', onClick: () => this.share() })))),
       this.panel,
       this.overview.el,
       this.journey.el,

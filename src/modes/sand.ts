@@ -135,7 +135,7 @@ export class SandMode extends RuleMode<SandRules> {
     ];
     const grain = toggle({ label: 'Grain', value: true, hint: 'Gives every grain its own slight shade', onChange: (v) => looks.change('sand', { grain: v }) });
     this.sync = () => {
-      picker.set(this.preset);
+      picker.set(this.preset, this.name);
       for (const s of sliders) s.set(this.rules[s.key]);
       this.dish.setWorld(this.rules.width, this.rules.height);
       this.app.changed();
