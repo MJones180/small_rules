@@ -37,6 +37,7 @@ export interface App {
   save(specimen: Specimen, thumb: string): void;
   copy(text: string, done: string): void;
   setPlaying(on: boolean): void;
+  isPlaying(): boolean;
   chime(kind: 'win' | 'tick'): void;
   visit(id: ModeId): void;
 }

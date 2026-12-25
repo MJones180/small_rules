@@ -7,6 +7,8 @@ export interface Findable {
   /** What kind of thing it is, or where it lives. */
   place: string;
   line?: string;
+  /** Words that also lead here, though they are not shown. */
+  more?: string;
   icon: IconName;
   run: () => void;
 }
@@ -15,11 +17,12 @@ const MOST = 40;
 const plain = (s: string): string => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 /** Everything that has all the words, best matches first. Ties keep the order they came in. */
-export function search<T extends Pick<Findable, 'name' | 'place' | 'line'>>(items: readonly T[], query: string): T[] {
+export function search<T extends Pick<Findable, 'name' | 'place' | 'line' | 'more'>>(items: readonly T[], query: string): T[] {
   const words = plain(query).split(/\s+/).filter(Boolean);
   const score = (item: T): number => {
     const name = plain(item.name);
     const rest = plain(`${item.place} ${item.line ?? ''}`);
+    const more = plain(item.more ?? '');
     let total = name === words.join(' ') ? 10 : 0;
     for (const w of words) {
       if (name.startsWith(w)) total += 5;
@@ -27,6 +30,7 @@ export function search<T extends Pick<Findable, 'name' | 'place' | 'line'>>(item
       else if (name.includes(w)) total += 3;
       else if (` ${rest}`.includes(` ${w}`)) total += 2;
       else if (w.length > 2 && rest.includes(w)) total += 1;
+      else if (w.length > 2 && new RegExp(`(^|[^a-z0-9])${w.replace(/[^a-z0-9]/g, '\\$&')}`).test(more)) total += 0.5;
       else return 0;
     }
     return total;

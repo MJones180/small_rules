@@ -12,12 +12,12 @@ import { PARTICLE_PRESETS } from './particles';
 import { SAND_PRESETS } from './sand';
 import { SLIME_PRESETS } from './slime';
 
-type Named = { name: string; about: string };
-const keyed = (all: Record<string, { about: string }>): Named[] => Object.entries(all).map(([name, p]) => ({ name, about: p.about }));
+type Named = { name: string; about: string; detail?: string };
+const keyed = (all: Record<string, { about: string; detail?: string }>): Named[] => Object.entries(all).map(([name, p]) => ({ name, about: p.about, detail: p.detail }));
 
 /** Every preset on every screen, without starting any of them. */
 export const presetList = (): (Named & { mode: LabMode })[] =>
   (Object.entries({
     particles: PARTICLE_PRESETS, flock: FLOCK_PRESETS, gravity: GRAVITY_PRESETS, slime: SLIME_PRESETS, epidemic: EPIDEMIC_PRESETS, automata: keyed(AUTOMATA_PRESETS), sand: SAND_PRESETS,
     chemistry: CHEMISTRY_PRESETS, lenia: LENIA_PRESETS, evolution: keyed(EVOLUTION_PRESETS), genetics: keyed(GENETICS_PRESETS), creatures: CREATURE_PRESETS,
-  } satisfies Record<LabMode, Named[]>) as [LabMode, Named[]][]).flatMap(([mode, all]) => all.map(({ name, about }) => ({ mode, name, about })));
+  } satisfies Record<LabMode, Named[]>) as [LabMode, Named[]][]).flatMap(([mode, all]) => all.map(({ name, about, detail }) => ({ mode, name, about, detail })));

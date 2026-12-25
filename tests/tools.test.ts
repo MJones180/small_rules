@@ -47,6 +47,15 @@ test('search needs every word and puts names first', () => {
   expect(names('  ')).toHaveLength(3);
 });
 
+test('search also looks through longer descriptions, last of all', () => {
+  const items = [{ name: 'Moon trip', place: 'Gravity', more: 'Apollo 13 got home this way.' }, { name: 'Apollo', place: 'Test' }];
+  const names = (q: string) => search(items, q).map((x) => x.name);
+  expect(names('apollo')).toEqual(['Apollo', 'Moon trip']);
+  // Only from the start of a word, or short words would match everything.
+  expect(names('pollo')).toEqual(['Apollo']);
+  expect(names('c++ (')).toEqual([]);
+});
+
 test('every simulation has presets to find', () => {
   const list = presetList();
   expect(new Set(list.map((p) => p.mode))).toEqual(new Set(SIMS));

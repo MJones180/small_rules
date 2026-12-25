@@ -33,7 +33,7 @@ const SCENE_NAMES: Record<Scene, string> = { disc: 'Star and dust', planets: 'St
 /** Scenes with no dust to count. */
 const NO_DUST: Scene[] = ['planets', 'eight', 'ellipse', 'speeds', 'transfer', 'slingshot', 'moons', 'meet', 'rosette', 'launch', 'moon'];
 /** Scenes with a ship to fly. */
-const FLIGHTS: Scene[] = ['transfer', 'meet', 'launch', 'moon'];
+export const FLIGHTS: Scene[] = ['transfer', 'meet', 'launch', 'moon'];
 /** What to follow when a scene opens, by body number, and from where. */
 const OPENING: Partial<Record<Scene, { subject: number; watching?: Watching; times?: boolean; long?: boolean }>> = {
   planets: { subject: 3 }, ellipse: { subject: 1, times: true }, speeds: { subject: 3 }, transfer: { subject: 1 }, slingshot: { subject: 6 }, moons: { subject: 2, watching: 'ride' }, trojans: { subject: 1, watching: 'turn' }, meet: { subject: 1 }, rosette: { subject: 1, long: true }, launch: { subject: 1, long: true }, moon: { subject: 1 },
@@ -90,6 +90,8 @@ export class GravityMode extends RuleMode<GravityRules> {
   private track: [number, number, number][] = [];
   private tries: { tip: number; path: [number, number, number][] }[] = [];
   private syncLaunch: () => void = () => {};
+  /** On a phone the main Play button is far from the instructions, so here is another beside them. */
+  private resume = button({ icon: 'play', label: 'Play', onClick: () => { this.app.setPlaying(true); this.refreshStudy(); } });
   private speeds: { step: number; speed: number }[] = [];
   private speedChart = new LineChart('Speed of the studied body over time', { height: 80, axis: true, fromZero: true, format: (v) => v.toFixed(1) });
   private facts = { around: h('output', null), shape: h('output', null), distance: h('output', null), nearest: h('output', null), farthest: h('output', null), speed: h('output', null), period: h('output', null) };
@@ -299,7 +301,7 @@ export class GravityMode extends RuleMode<GravityRules> {
       section('Presets', picker.el),
       section('When you click in the dish', tool.el, adding),
       section('Orbit', this.mission, this.flightFacts, this.noOrbit,
-        lean.el, engineField, go[0]!,
+        lean.el, engineField, h('div', { class: 'row' }, this.resume, go[0]!),
         this.factList,
         path.el, times.el, long.el, field('Watch from', watch.el, 'Close up follows the largest planet. Turning goes around with it, so the planet and star both stand still.'),
         h('p', { class: 'hint' }, 'Its speed over time, as seen from the heaviest body'), this.speedChart.el),
@@ -568,6 +570,7 @@ export class GravityMode extends RuleMode<GravityRules> {
     const rocket = scene === 'launch' ? sim.find(1) : -1;
     this.flightFacts.hidden = !gap && rocket < 0 && scene !== 'moon';
     this.syncLaunch();
+    this.resume.hidden = this.mission.hidden || this.app.isPlaying() || sim.find(1) < 0 || (scene === 'launch' && sim.flown < 0);
     if (scene === 'moon') {
       const [away, plan, lead] = [this.moonAway(), this.plan(), this.lead()];
       const near = o && sim.id[o.around] === 2 && this.subject === 1;

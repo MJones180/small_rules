@@ -2,7 +2,7 @@ import { AutomataMode } from './modes/automata';
 import { createChemistry } from './modes/chemistry';
 import { CreatureMode } from './modes/creatures';
 import { createSlime } from './modes/slime';
-import { GravityMode } from './modes/gravity';
+import { FLIGHTS, GravityMode } from './modes/gravity';
 import { EpidemicMode } from './modes/epidemic';
 import { FlockMode } from './modes/flock';
 import { SandMode } from './modes/sand';
@@ -228,7 +228,7 @@ export class App implements Services {
   private embedName = h('span', { class: 'embed-name' });
   private copyEmbed(s: Specimen): void {
     const { width, height } = this.getMode(s.mode).dishes[0]!;
-    this.copy(embedCode(`${location.origin}${location.pathname}`, linkFor(s).hash, s.name, width, height), 'Embed code copied. Paste it into the HTML of any page.');
+    this.copy(embedCode(`${location.origin}${location.pathname}`, linkFor(s).hash, s.name, width, height, s.mode === 'gravity' && FLIGHTS.includes(s.rules.scene)), 'Embed code copied. Paste it into the HTML of any page.');
   }
 
   /** Past the top bar, to the dish or to the first thing on the page. */
@@ -343,7 +343,7 @@ export class App implements Services {
       ...PUZZLE_KINDS.map((id): Findable => ({ name: NAMES[id], place: 'Puzzle', line: LINES[id], icon: 'puzzle', run: () => this.switchTo(id) })),
       ...PUZZLE_KINDS.map((id): Findable => ({ name: `${NAMES[id].replace(' puzzles', '')} of the day`, place: today, icon: 'dice', run: () => this.playDaily(id) })),
       ...LESSONS.map((l): Findable => ({ name: l.title, place: 'Lesson', line: l.goal, icon: 'lesson', run: () => this.guide.begin(l) })),
-      ...presetList().map((p): Findable => ({ name: p.name, place: NAMES[p.mode], line: p.about, icon: 'play', run: () => {
+      ...presetList().map((p): Findable => ({ name: p.name, place: NAMES[p.mode], line: p.about, more: p.detail, icon: 'play', run: () => {
         this.guide.end();
         this.switchTo(p.mode);
         this.mode.pickPreset!(p.name);
@@ -787,6 +787,9 @@ export class App implements Services {
   private togglePlay(): void {
     if (!this.playing && this.mode.onPlay?.()) return;
     this.setPlaying(!this.playing);
+  }
+  isPlaying(): boolean {
+    return this.playing;
   }
   setPlaying(on: boolean): void {
     this.playing = on;
