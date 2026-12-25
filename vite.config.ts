@@ -2,13 +2,13 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 
-/** Link previews need full addresses, which only the person putting the site up knows: SITE_URL=https://example.com npm run build */
+/** Link previews need full addresses. To put the site up somewhere else: SITE_URL=https://example.com npm run build */
+const SITE = process.env.SITE_URL || 'https://small-rules.mjones.page';
 function linkPreview(): Plugin {
   return {
     name: 'link-preview',
     transformIndexHtml() {
-      if (!process.env.SITE_URL) return [];
-      const site = process.env.SITE_URL.replace(/\/*$/, '/');
+      const site = SITE.replace(/\/*$/, '/');
       const image = `${new URL('share.jpg', site)}`;
       return [
         { tag: 'link', attrs: { rel: 'canonical', href: site }, injectTo: 'head' },

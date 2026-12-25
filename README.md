@@ -44,9 +44,9 @@ npm run levels     # search for new campaign levels
 
 `npm run build` makes a folder of plain files, `dist/`, that works on any static host and in any folder. It needs HTTPS for the offline copy.
 
-Set `SITE_URL` to the full address when building to give shared links a preview picture: `SITE_URL=https://example.com npm run build`.
+The site is live at https://small-rules.mjones.page. Shared links get a preview picture from that address. To put it up somewhere else, set the address when building: `SITE_URL=https://example.com npm run build`.
 
-`wrangler.jsonc` and `public/_headers` are for Cloudflare. Connect the repository under Workers & Pages with the build command `npm run build` and the deploy command `npx wrangler deploy`, and add `SITE_URL` as a build variable. Every push to `main` then goes live.
+`wrangler.jsonc` and `public/_headers` are for Cloudflare. Connect the repository under Workers & Pages with the build command `npm run build` and the deploy command `npx wrangler deploy`. Every push to `main` then goes live.
 
 ## Showing a dish on another page
 
