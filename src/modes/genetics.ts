@@ -1,6 +1,5 @@
 import { BRAIN_GENES, SENSES } from '../sim/brain';
 import { defaultGeneticsRules, FEELERS, FOOD_RADIUS, GENETICS_PRESETS, GeneticsSim, randomCourse, SIGHT, type Crossover, type GeneticsRules, type Mind, type Selection, type Wall, type Yardstick } from '../sim/genetics';
-import { specimenName } from '../sim/names';
 import { Rng } from '../sim/rng';
 import { encodeSpecimen, type Specimen } from '../store/codec';
 import type { GeneticsLook } from '../store/look';
@@ -141,7 +140,7 @@ export class GeneticsMode implements Mode {
     this.keep(key);
     if (this.preset) {
       this.preset = null;
-      this.name = specimenName(this.seed + this.history.size);
+      this.name += ', changed';
     }
     this.sim.setRules({ ...this.rules, ...patch });
     this.sync();
@@ -544,7 +543,7 @@ export class GeneticsMode implements Mode {
     const seed = freshSeed();
     const rng = new Rng(seed);
     const rules = { ...this.rules, genes: 60 };
-    this.show({ ...rules, ...randomCourse(rules, rng) }, seed, specimenName(seed), null);
+    this.show({ ...rules, ...randomCourse(rules, rng) }, seed, 'Random course', null);
   }
   undo(): void {
     this.goTo(this.history.undo());

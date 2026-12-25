@@ -6,7 +6,6 @@ import { button, field, keyHint, presets, section, segmented, slider, tip } from
 import { Dish } from '../ui/dish';
 import { fmt, h } from '../ui/dom';
 import { looks } from '../ui/looks';
-import { specimenName } from '../sim/names';
 import { freshSeed, History, type App, type Mode, type Twin } from './mode';
 import { encodeSpecimen, type Specimen } from '../store/codec';
 
@@ -133,7 +132,7 @@ export class FieldMode<R extends Size> implements Mode {
     this.keep(key);
     if (this.preset) {
       this.preset = null;
-      this.name = specimenName(this.seed + this.history.size);
+      this.name += ', changed';
     }
     const rules = { ...this.rules, ...patch };
     if (restart) this.start(this.seed, rules);
@@ -181,8 +180,8 @@ export class FieldMode<R extends Size> implements Mode {
       section('Brush', field('Drag to', tool.el), slider({ label: 'Brush size', min: 1, max: 20, step: 1, value: this.brush, hint: 'Width of the brush, in cells', onInput: (v) => (this.brush = v) }).el,
         h('div', { class: 'row' }, button({ icon: 'eraser', label: 'Empty the dish', onClick: () => this.sim.paint(this.rules.width / 2, this.rules.height / 2, this.rules.width, 0) })),
         h('p', { class: 'hint' }, 'Painting is not part of a saved replay.', keyHint('Hold Shift while dragging to do the opposite.'))),
-      fieldAppearance(o.id),
       section(`${o.amount} over time`, this.chart.el, tip('How much of the dish is more than faintly filled.')),
+      fieldAppearance(o.id),
     );
   }
 
@@ -227,7 +226,7 @@ export class FieldMode<R extends Size> implements Mode {
   }
   randomize(): void {
     const seed = freshSeed();
-    this.show({ ...this.rules, ...this.o.random(this.rules, (lo, hi) => lo + Math.random() * (hi - lo)) }, seed, specimenName(seed), null);
+    this.show({ ...this.rules, ...this.o.random(this.rules, (lo, hi) => lo + Math.random() * (hi - lo)) }, seed, 'Random rules', null);
   }
   undo(): void {
     this.goTo(this.history.undo());

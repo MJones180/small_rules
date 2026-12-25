@@ -1,6 +1,5 @@
 import { CreatureSim, defaultCreatureRules, ground, JOINTS, LINKS, SETTLE, type CreatureGoal, type CreatureRules } from '../sim/creatures';
 import { BODIES } from '../sim/bodies';
-import { specimenName } from '../sim/names';
 import { Rng } from '../sim/rng';
 import type { Moment } from '../sim/watch';
 import { encodeSpecimen, type Specimen } from '../store/codec';
@@ -62,7 +61,7 @@ export class CreatureMode implements Mode {
     this.keep(key);
     if (this.preset) {
       this.preset = null;
-      this.name = specimenName(this.seed + this.history.size);
+      this.name += ', changed';
     }
     this.sim.setRules({ ...this.rules, ...patch });
     this.race?.sim.setRules(this.rules);
@@ -421,7 +420,7 @@ export class CreatureMode implements Mode {
   randomize(): void {
     const seed = freshSeed();
     const rng = new Rng(seed);
-    this.show({ ...this.rules, gravity: +rng.range(0.04, 0.3).toFixed(2), hills: rng.chance(0.5) ? 0 : rng.int(30), goal: rng.chance(0.75) ? 'far' : 'high' }, seed, specimenName(seed), null);
+    this.show({ ...this.rules, gravity: +rng.range(0.04, 0.3).toFixed(2), hills: rng.chance(0.5) ? 0 : rng.int(30), goal: rng.chance(0.75) ? 'far' : 'high' }, seed, 'Random rules', null);
   }
   undo(): void {
     this.goTo(this.history.undo());

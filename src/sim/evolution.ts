@@ -83,6 +83,17 @@ export interface EvolutionSample {
   sides: [Record<Gene, number>, Record<Gene, number>] | null;
 }
 
+/** Steps for which one side of the wall has stayed at least `least` larger than the other, up to now. */
+export function apartFor(history: EvolutionSample[], least = 0.25): number {
+  let since = -1;
+  for (let i = history.length - 1; i >= 0; i--) {
+    const s = history[i]!.sides;
+    if (!s || !(Math.abs(s[0].size - s[1].size) >= least * Math.min(s[0].size, s[1].size))) break;
+    since = history[i]!.step;
+  }
+  return since < 0 ? 0 : history.at(-1)!.step - since;
+}
+
 /** One branch of the family tree. */
 export interface Species {
   id: number;

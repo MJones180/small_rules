@@ -23,7 +23,7 @@ export function openBreeder(now: Parent, presets: Parent[], onPick: (rules: Part
 }
 
 function createBreeder() {
-  const box = dialog('Breed two universes', 'wide');
+  const box = dialog('Mix two dishes', 'wide');
   let pick: (rules: ParticleRules, seed: number) => void = () => {};
   let parents: Parent[] = [];
   let chosen = [0, 1];
@@ -43,7 +43,7 @@ function createBreeder() {
   box.body.append(
     pickers,
     h('div', { class: 'breed-grid' }, minis.map((m) => m.el)),
-    h('footer', null, h('p', { class: 'hint' }, 'Each value comes from one parent. A few mutate. Pick an offspring to open it.'), button({ icon: 'shuffle', label: 'New litter', onClick: () => breed() })),
+    h('footer', null, h('p', { class: 'hint' }, 'Each value comes from one parent. A few mutate. Click one to open it.'), button({ icon: 'shuffle', label: 'Mix again', onClick: () => breed() })),
   );
 
   const breed = () => {

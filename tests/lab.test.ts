@@ -4,7 +4,9 @@ import { LENIA_PRESETS } from '../src/modes/lenia';
 import { BRAIN_GENES, SENSES, think } from '../src/sim/brain';
 import { ChemistryMap } from '../src/sim/chemistry-map';
 import { CREATURE_PRESETS } from '../src/modes/creatures';
+import { Rng } from '../src/sim/rng';
 import { ABOUT } from '../src/modes/about';
+import { AUTOMATA_PRESETS, AutomataSim } from '../src/sim/automata';
 import { GROUPS } from '../src/ui/overview';
 import { defaultEpidemicRules, EpidemicSim } from '../src/sim/epidemic';
 import { defaultGravityRules } from '../src/sim/gravity';
@@ -252,13 +254,32 @@ test('every screen is introduced, with something to try by hand', () => {
 });
 
 test('a drawing too detailed for a link is left out, and an impossible one is refused', () => {
-  const noisy = new Uint8Array(240 * 148).map((_, i) => (i * 7919) % MATERIALS.length);
+  const dice = new Rng(5);
+  const noisy = new Uint8Array(240 * 148).map(() => dice.int(MATERIALS.length));
   const s: Specimen = { mode: 'sand', name: 'n', seed: 1, rules: defaultSandRules(), cells: packCells(noisy, 4) };
   const { hash, trimmed } = linkFor(s);
   expect(trimmed).toBe(true);
   expect(decodeSpecimen(hash.slice(2))).toEqual({ mode: 'sand', name: 'n', seed: 1, rules: defaultSandRules() });
   const odd = { ...s, cells: packCells(new Uint8Array(240 * 148).fill(15), 4) };
+  expect(linkFor(odd).hash.length).toBeLessThan(400);
   expect(decodeSpecimen(encodeSpecimen(odd))).not.toHaveProperty('cells');
+});
+
+test('links stay short: no thumbnail, and a drawing squeezed small', () => {
+  const sim = new SandSim(3, { ...defaultSandRules(), scene: 'volcano' });
+  for (let i = 0; i < 300; i++) sim.step();
+  const s: Specimen = { mode: 'sand', name: 'Mine', seed: 3, rules: { ...defaultSandRules(), scene: 'volcano' }, cells: packCells(sim.cells, 4) };
+  const { hash, trimmed } = linkFor({ ...s, id: 'x', saved: 1, thumb: 'data:image/jpeg;base64,'.padEnd(30000, 'A') } as Specimen);
+  expect(trimmed).toBe(false);
+  expect(hash.length).toBeLessThan(3000);
+  expect(decodeSpecimen(hash.slice(2))).toEqual(s);
+  // A link that lost its end is refused, not drawn wrong.
+  expect(decodeSpecimen(hash.slice(2, -40))).toBeNull();
+  const rules = AUTOMATA_PRESETS['Game of Life']!.make();
+  const life: Specimen = { mode: 'automata', name: 'Soup', seed: 2, rules, cells: packCells(new AutomataSim(2, rules).cells) };
+  const soup = linkFor(life);
+  expect(soup.trimmed).toBe(false);
+  expect(decodeSpecimen(soup.hash.slice(2))).toEqual(life);
 });
 
 test('an outbreak peaks and ends, and each measure does what its preset says', () => {

@@ -155,7 +155,7 @@ export abstract class DetectiveMode<P extends object> implements Mode {
         next && button({ icon: 'right', label: 'Next puzzle', kind: 'primary', onClick: () => void this.load(`level-${this.n + 1}`) }),
         NEW.test(this.key) && button({ icon: 'dice', label: 'Another one', kind: 'primary', onClick: () => void this.load(`${this.key.split('-')[0]}-${freshSeed()}`) }),
         button({ icon: 'link', label: 'Copy result', onClick: () => this.app.copy(this.resultText(), 'Result copied') }),
-        s && button({ icon: 'flask', label: 'Open in lab', onClick: () => this.app.open(s) }))));
+        s && button({ icon: 'flask', label: 'Open as a simulation', onClick: () => this.app.open(s) }))));
   }
   private resultText(): string {
     const name = { rulebook: 'Rulebook', recipe: 'Recipe', lamps: 'Lamplighter' }[this.id];

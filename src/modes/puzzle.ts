@@ -1,6 +1,5 @@
 import { FingerprintRecorder, type Match } from '../sim/fingerprint';
 import { LEVELS } from '../sim/levels';
-import { specimenName } from '../sim/names';
 import { ParticleSim } from '../sim/particles';
 import { blankGuess, hintFor, isGrownKey, PASS, PUZZLE_DISH, puzzleRules, type Puzzle } from '../sim/puzzle';
 import { ParticleWatcher, type Moment } from '../sim/watch';
@@ -292,7 +291,7 @@ export class PuzzleMode implements Mode {
             n > 0 && n < LEVELS.length && button({ icon: 'right', label: 'Next puzzle', kind: 'primary', onClick: () => void this.load(levelKey(n + 1)) }),
             isGrownKey(this.key) && button({ icon: 'dice', label: 'Another one', kind: 'primary', onClick: () => void this.load(`grow-${this.key.split('-')[1]}-${freshSeed()}`) }),
             button({ icon: 'link', label: 'Copy result', onClick: () => this.app.copy(this.resultText(), 'Result copied') }),
-            button({ icon: 'flask', label: 'Open in lab', onClick: () => this.app.open(this.specimen()!) }))),
+            button({ icon: 'flask', label: 'Open as a simulation', onClick: () => this.app.open(this.specimen()!) }))),
       );
     } else if (this.busy) fill(this.result, h('p', null, 'Growing two fresh dishes with your rules…'));
     else if (last) {
@@ -409,7 +408,7 @@ export class PuzzleMode implements Mode {
   /** The creature can only be kept once its rules are known. */
   specimen(): Specimen | null {
     if (!this.solved || !this.puzzle) return null;
-    return { mode: 'particles', name: specimenName(this.puzzle.seed), seed: this.puzzle.seed, rules: puzzleRules(this.puzzle) };
+    return { mode: 'particles', name: 'From an attraction puzzle', seed: this.puzzle.seed, rules: puzzleRules(this.puzzle) };
   }
   thumbnail(): string {
     return this.targetDish.thumbnail();

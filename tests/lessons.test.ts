@@ -15,7 +15,7 @@ import { FLOCK_PRESETS } from '../src/modes/flock';
 import { SAND_PRESETS } from '../src/modes/sand';
 import { ChemistrySim, defaultChemistryRules } from '../src/sim/chemistry';
 import { findClusters } from '../src/sim/clusters';
-import { defaultEvolutionRules, EVOLUTION_PRESETS, EvolutionSim } from '../src/sim/evolution';
+import { apartFor, defaultEvolutionRules, EVOLUTION_PRESETS, EvolutionSim } from '../src/sim/evolution';
 import { defaultGeneticsRules, GENETICS_PRESETS, GeneticsSim } from '../src/sim/genetics';
 import { defaultLeniaRules, LeniaSim } from '../src/sim/lenia';
 import { ParticleSim } from '../src/sim/particles';
@@ -53,11 +53,7 @@ function bench(mode: string, preset: string, setup = {}): Bench {
   if (mode === 'genetics') return new GeneticsSim(4, { ...defaultGeneticsRules(), ...GENETICS_PRESETS[preset]!.rules }) as unknown as Bench;
   const evo = new EvolutionSim(4, { ...defaultEvolutionRules(), ...EVOLUTION_PRESETS[preset]!.rules });
   const base = evo.stats.bind(evo);
-  evo.stats = () => {
-    const s = evo.history.at(-1)?.sides;
-    const gap = s ? Math.abs(s[0].size - s[1].size) / Math.min(s[0].size, s[1].size) : 0;
-    return { ...base(), sizeGap: Number.isFinite(gap) ? gap : 0 };
-  };
+  evo.stats = () => ({ ...base(), apart: apartFor(evo.history) });
   return evo as unknown as Bench;
 }
 
@@ -91,3 +87,19 @@ test.each(LESSONS.map((l) => [l.id, l] as const))('lesson %s is not won by waiti
   expect(idle.best).toBeLessThan(1);
   expect(solved.best).toBe(1);
 }, 30_000);
+
+test('“exactly 3” counts as one number, and two edits do not', () => {
+  const dish = (edit: (r: AutomataRules) => void): Specimen => {
+    const rules = AUTOMATA_PRESETS['Game of Life']!.make();
+    edit(rules);
+    return { mode: 'automata', name: 'x', seed: 1, rules };
+  };
+  const from = dish(() => {});
+  expect(changedRules(from, from)).toEqual([]);
+  expect(changedRules(from, dish((r) => Object.assign(r.rules[0]!.neighbor!, { min: 2, max: 2 })))).toEqual(['one number']);
+  expect(changedRules(from, dish((r) => (r.rules[0]!.neighbor!.min = 2)))).toEqual(['one number']);
+  expect(changedRules(from, dish((r) => {
+    Object.assign(r.rules[0]!.neighbor!, { min: 2, max: 2 });
+    r.rules[1]!.neighbor!.max = 2;
+  }))).not.toEqual(['one number']);
+});

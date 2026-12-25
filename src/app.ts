@@ -812,23 +812,23 @@ export class App implements Services {
     navigator.clipboard.writeText(text).then(() => toast(done, more), () => toast('The browser blocked copying. Allow clipboard access and try again.'));
   }
 
-  private copyLink(hash: string, done = 'Link copied', more?: { label: string; run: () => void }): void {
+  private copyLink(hash: string, name: string, done = 'Link copied', more?: { label: string; run: () => void }): void {
     const url = `${location.origin}${location.pathname}#${hash}`;
     // Phones have a share sheet, which also offers to copy.
     if (!onPhone()) return this.copy(url, done, more);
-    navigator.share({ title: `${this.mode.caption().title} · Small Rules`, url }).catch((e: unknown) => {
+    navigator.share({ title: `${name} · Small Rules`, url }).catch((e: unknown) => {
       if (!(e instanceof DOMException && e.name === 'AbortError')) this.copy(url, done);
     });
   }
   private shareSpecimen(s: Specimen): void {
     const { hash, trimmed } = linkFor(s);
-    this.copyLink(hash, trimmed ? 'Link copied without your drawing, which is too detailed to fit. It holds the rules and the seed.' : undefined, { label: 'Copy embed code', run: () => this.copyEmbed(s) });
+    this.copyLink(hash, s.name, trimmed ? 'Link copied without your drawing, which is too detailed to fit. It holds the rules and the seed.' : undefined, { label: 'Copy embed code', run: () => this.copyEmbed(s) });
   }
   private share(): void {
     // Puzzles have links of their own.
     const s = isPuzzleKind(this.mode.id) ? null : this.mode.specimen();
     if (s) this.shareSpecimen(s);
-    else this.copyLink(this.mode.link());
+    else this.copyLink(this.mode.link(), this.mode.caption().title);
   }
 
   save(specimen: Specimen, thumb: string): void {

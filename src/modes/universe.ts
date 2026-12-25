@@ -25,7 +25,7 @@ export function openUniverse(pick: (rules: ParticleRules, seed: number) => void)
 
 /** A wall of small dishes, bred toward a goal by a genetic algorithm. */
 function create() {
-  const box = dialog('Evolve a universe', 'wide universe');
+  const box = dialog('Evolve new rules', 'wide universe');
   let pick: (rules: ParticleRules, seed: number) => void = () => {};
   let goal: Goal = 'crawl';
   let species = 3;

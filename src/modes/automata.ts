@@ -1,5 +1,4 @@
 import { AUTOMATA_PRESETS, AutomataSim, randomRules, type AutomataRules, type CellRule } from '../sim/automata';
-import { specimenName } from '../sim/names';
 import { Rng } from '../sim/rng';
 import { linkFor, packCells, unpackCells, type Specimen } from '../store/codec';
 import { LineChart } from '../ui/chart';
@@ -145,7 +144,7 @@ export class AutomataMode implements Mode {
     // New colors do not change what the rules do, so a recolored preset is still that preset.
     if (this.preset && !key.startsWith('color')) {
       this.preset = null;
-      this.name = specimenName(this.seed + this.history.size);
+      this.name += ', changed';
     }
     if (this.pattern && (rules.width !== this.rules.width || rules.height !== this.rules.height)) this.pattern = null;
     this.sim.setRules(rules);
@@ -281,6 +280,7 @@ export class AutomataMode implements Mode {
         ),
       ),
       section('Rules', h('p', { class: 'hint' }, 'Each cell checks these from the top and follows the first one that fits. If none fits, it stays as it is. A percentage means the rule only sometimes applies.'), this.ruleList, h('div', { class: 'row' }, addRule), field('Neighbors', hood.el, '8 counts the diagonals. 4 counts only up, down, left, and right.'), field('Grid', size.el, 'A finer grid has more, smaller cells.')),
+      section('Population', this.chart.el, tip('How many cells are in each state over time, in that state’s color.')),
       section(
         'Appearance',
         automataAppearance().styles,
@@ -288,7 +288,6 @@ export class AutomataMode implements Mode {
           h('button', { type: 'button', class: 'palette', title: name, 'aria-label': `${name} colors`, onclick: () => this.change({ ...this.rules, states: this.rules.states.map((s, i) => ({ ...s, color: colors[i]! })) }, `color set ${name}`) }, colors.slice(0, 4).map((c) => h('i', { style: `background:${c}` })))))),
         h('p', { class: 'hint' }, 'Click the square beside a state above to pick its exact color.'),
       ),
-      section('Population', this.chart.el, tip('How many cells are in each state over time, in that state’s color.')),
     );
   }
 
@@ -607,7 +606,7 @@ export class AutomataMode implements Mode {
   }
   randomize(): void {
     const seed = freshSeed();
-    this.show(randomRules(this.rules, new Rng(seed)), seed, specimenName(seed), null);
+    this.show(randomRules(this.rules, new Rng(seed)), seed, 'Random rules', null);
   }
   undo(): void {
     this.goTo(this.history.undo());

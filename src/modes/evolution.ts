@@ -1,5 +1,4 @@
-import { defaultEvolutionRules, EVOLUTION_PRESETS, EvolutionSim, GENE_RANGE, GENES, WALL_HALF, type EvolutionRules, type Gene } from '../sim/evolution';
-import { specimenName } from '../sim/names';
+import { apartFor, defaultEvolutionRules, EVOLUTION_PRESETS, EvolutionSim, GENE_RANGE, GENES, WALL_HALF, type EvolutionRules, type Gene } from '../sim/evolution';
 import { Rng } from '../sim/rng';
 import { encodeSpecimen, type Specimen } from '../store/codec';
 import { inkOn } from '../ui/dom';
@@ -118,7 +117,7 @@ export class EvolutionMode implements Mode {
     this.history.record({ rules: this.rules, name: this.name, preset: this.preset }, key);
     if (this.preset) {
       this.preset = null;
-      this.name = specimenName(this.seed + this.history.size);
+      this.name += ', changed';
     }
     this.sim.setRules({ ...this.rules, ...patch });
     this.sync();
@@ -261,13 +260,13 @@ export class EvolutionMode implements Mode {
       { class: 'panel-inner' },
       section('Scenes', picker.el),
       section('World events', h('div', { class: 'row events' }, famine, boom, wall), eventNote, tip('Famine cuts food for a while. Food boom adds more. The wall splits the world so the two halves evolve apart.')),
+      section('Environment', sliders.map((s) => s.el)),
       section('Population', field('Color by', color), legendEl, h('div', { class: 'metric' }, h('span', null, 'Alive'), popNow), popChart.el, tip('How many organisms are alive, over time.')),
       section('Family tree', tip('Time runs from left to right. Each line is a species, thicker when it has more members, and a branch is a new species splitting off.'), this.tree.el),
       section('You’re in it', this.lifeBox),
       this.inspectorSection,
       section('Average genes', tip('Each chart follows one gene, averaged over everyone alive. A steady climb or fall is evolution in action.'), sideKey, h('div', { class: 'gene-charts' }, genes.map(({ g, now, chart }) => h('div', null, h('div', { class: 'metric' }, h('span', null, GENE_INFO[g].label), now), chart.el)))),
       appearance,
-      section('Environment', sliders.map((s) => s.el)),
     );
   }
 
@@ -461,10 +460,7 @@ export class EvolutionMode implements Mode {
     return this.watcher.look(this.sim);
   }
   stats(): Record<string, number> {
-    const sides = this.sim.history.at(-1)?.sides;
-    const [a, b] = [sides?.[0].size ?? NaN, sides?.[1].size ?? NaN];
-    const gap = Math.abs(a - b) / Math.min(a, b);
-    return { ...this.sim.stats(), sizeGap: Number.isFinite(gap) ? gap : 0 };
+    return { ...this.sim.stats(), apart: apartFor(this.sim.history) };
   }
 
   step(): void {
@@ -621,7 +617,7 @@ export class EvolutionMode implements Mode {
     const to = (v: number, step: number) => +(Math.round(v / step) * step).toFixed(2);
     this.show(
       { ...this.rules, food: to(rng.range(40, 280), 5), foodEnergy: to(rng.range(15, 65), 1), mutation: to(rng.range(0.04, 0.25), 0.01), hardship: to(rng.range(0.7, 1.4), 0.05), slope: to(rng.range(0, 1), 0.05) },
-      seed, specimenName(seed), null,
+      seed, 'Random rules', null,
     );
   }
   undo(): void {

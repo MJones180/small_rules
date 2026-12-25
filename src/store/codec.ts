@@ -12,6 +12,7 @@ import type { Puzzle } from '../sim/puzzle';
 import { LENIA_LIMITS, type LeniaRules } from '../sim/lenia';
 import { PARTICLE_LIMITS, type ParticleRules } from '../sim/particles';
 import { checkLook, type Looks } from './look';
+import { squeeze, unsqueeze } from './squeeze';
 
 /** Anything that can be saved or shared. Pure data: links never carry code. */
 export type Specimen = { name: string; seed: number } & (
@@ -30,7 +31,12 @@ export type Specimen = { name: string; seed: number } & (
 );
 export type LabMode = Specimen['mode'];
 
+/** The longest link that will be read. Older links could be this long. */
 export const MAX_LINK = 16000;
+/** The longest that will be made. Chat apps start to cut links off beyond this. */
+export const LONGEST = 5000;
+/** Bits per cell in a drawing. */
+const DEPTH = { sand: 4, automata: 3 } as const;
 export const MAX_NAME = 60;
 
 export class Invalid extends Error {}
@@ -236,7 +242,7 @@ export function checkGenetics(input: unknown): GeneticsRules {
 /** Throws if the input is not a specimen. Out-of-range numbers are clamped. */
 export function checkSpecimen(input: unknown): Specimen {
   const v = dict(input);
-  const base = { name: text(v.name, MAX_NAME) || 'Unnamed specimen', seed: num(v.seed, [0, 0xffffffff], true) };
+  const base = { name: text(v.name, MAX_NAME) || 'Unnamed dish', seed: num(v.seed, [0, 0xffffffff], true) };
   const look = <K extends keyof Looks>(mode: K) => (v.look === undefined ? {} : { look: checkLook(mode, v.look) });
   switch (v.mode) {
     case 'particles':
@@ -286,18 +292,27 @@ export function encodeSpecimen(s: Specimen): string {
 
 /** The part of a link after the #. A painted picture that is too detailed for a link is left out, and `trimmed` says so. */
 export function linkFor(s: Specimen): { hash: string; trimmed: boolean } {
-  const full = encodeSpecimen(s);
-  if (full.length <= MAX_LINK || !('cells' in s)) return { hash: `s=${full}`, trimmed: false };
-  const { cells: _, ...rest } = s;
-  return { hash: `s=${encodeSpecimen(rest as Specimen)}`, trimmed: true };
+  // Saved dishes also carry a thumbnail, which must stay out. Checking keeps only what belongs.
+  const { cells, ...rest } = checkSpecimen(s) as Specimen & { cells?: string };
+  const hash = `s=${encodeSpecimen(rest as Specimen)}`;
+  if (!cells || (s.mode !== 'sand' && s.mode !== 'automata')) return { hash, trimmed: false };
+  const { width, height } = s.rules;
+  const drawing = squeeze(unpackCells(cells, width * height, DEPTH[s.mode])!, width, DEPTH[s.mode]);
+  const full = `${hash}.${toUrl(btoa(String.fromCharCode(...drawing)))}`;
+  return full.length > LONGEST ? { hash, trimmed: true } : { hash: full, trimmed: false };
 }
 
 /** Returns null for anything malformed, oversized, or out of bounds. */
 export function decodeSpecimen(code: string): Specimen | null {
   if (code.length > MAX_LINK) return null;
   try {
-    const bytes = Uint8Array.from(atob(fromUrl(code)), (c) => c.charCodeAt(0));
-    return checkSpecimen(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
+    // A drawing, if there is one, follows a dot.
+    const [words, drawing] = code.split('.').map((part) => Uint8Array.from(atob(fromUrl(part)), (c) => c.charCodeAt(0)));
+    const s = checkSpecimen(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(words)));
+    if (!drawing || (s.mode !== 'sand' && s.mode !== 'automata')) return s;
+    const { width, height } = s.rules;
+    const cells = unsqueeze(drawing, width * height, width, DEPTH[s.mode]);
+    return cells && checkSpecimen({ ...s, cells: packCells(cells, DEPTH[s.mode]) });
   } catch {
     return null;
   }

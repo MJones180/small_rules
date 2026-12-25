@@ -538,7 +538,7 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 7px; border: 1px soli
 .swatches.thirds { grid-template-columns: repeat(3, 1fr); }
 .metric .legend-item i[style] { flex: none; }
 
-/* Evolve a universe */
+/* Evolve new rules */
 .universe.dialog { width: min(1240px, calc(100vw - 32px)); max-height: min(880px, calc(100dvh - 32px)); }
 .universe .dialog-body { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 28px; }
 .universe aside { display: flex; flex-direction: column; gap: 16px; }

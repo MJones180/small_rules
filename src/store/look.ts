@@ -162,7 +162,7 @@ export const STYLES: { [K in keyof Looks]: Record<string, Partial<Looks[K]>> } =
     Ember: { healthy: '#e8d5b0', ill: '#ff4b2e', immune: '#7a5a50', vaccinated: '#ffb84d', background: '#170d0b' },
     Paper: { healthy: '#1f66b8', ill: '#c2402b', immune: '#a3a294', vaccinated: '#8a6100', background: '#f4f1e8' },
   },
-  slime: { Physarum: { low: '#11110c', middle: '#a8861d', high: '#fff3b0' }, ...FIELD_STYLES },
+  slime: { 'Slime mold': { low: '#11110c', middle: '#a8861d', high: '#fff3b0' }, ...FIELD_STYLES },
   creatures: {
     Pond: { ...DEFAULT_LOOKS.creatures },
     Ember: { low: '#a3324a', high: '#ffd98a', joint: '#fff1d0', ground: '#3b211b', background: '#170d0b' },

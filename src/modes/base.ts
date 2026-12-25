@@ -1,4 +1,3 @@
-import { specimenName } from '../sim/names';
 import type { Moment } from '../sim/watch';
 import { linkFor, type LabMode, type Specimen } from '../store/codec';
 import type { Looks } from '../store/look';
@@ -57,7 +56,7 @@ export abstract class RuleMode<R extends object> implements Mode {
   protected leavePreset(): void {
     if (!this.preset) return;
     this.preset = null;
-    this.name = specimenName(this.seed + this.history.size);
+    this.name += ', changed';
   }
   protected change(patch: Partial<R>, key: string, restart = false): void {
     this.keep(key);
@@ -111,7 +110,7 @@ export abstract class RuleMode<R extends object> implements Mode {
   }
   randomize(): void {
     const seed = freshSeed();
-    this.show({ ...this.rules, ...this.randomRules((lo, hi) => lo + Math.random() * (hi - lo)) }, seed, specimenName(seed), null);
+    this.show({ ...this.rules, ...this.randomRules((lo, hi) => lo + Math.random() * (hi - lo)) }, seed, 'Random rules', null);
   }
   undo(): void {
     this.goTo(this.history.undo());

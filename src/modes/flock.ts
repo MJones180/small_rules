@@ -68,7 +68,7 @@ export class FlockMode extends RuleMode<FlockRules> {
     const times = (v: number) => (v ? `${v.toFixed(1)}×` : 'Off');
     const three = [
       num('separate', { label: 'Spacing', min: 0, max: 3, step: 0.1, format: times, hint: 'Rule 1: do not bump into anyone' }),
-      num('align', { label: 'Matching', min: 0, max: 3, step: 0.05, format: (v) => (v ? `${+v.toFixed(2)}×` : 'Off'), hint: 'Rule 2: fly the way your neighbors fly' }),
+      num('align', { label: 'Matching', min: 0, max: 3, step: 0.05, format: (v) => (v ? `${v.toFixed(2).replace(/0$/, '')}×` : 'Off'), hint: 'Rule 2: fly the way your neighbors fly' }),
       num('cohere', { label: 'Togetherness', min: 0, max: 3, step: 0.1, format: times, hint: 'Rule 3: stay near the middle of your neighbors' }),
     ];
     const birds = [

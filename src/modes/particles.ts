@@ -1,4 +1,3 @@
-import { specimenName } from '../sim/names';
 import { chaseMatrix, defaultParticleRules, ParticleSim, randomMatrix, resizeMatrix, type ParticleRules } from '../sim/particles';
 import { Rng } from '../sim/rng';
 import { encodeSpecimen, type Specimen } from '../store/codec';
@@ -82,7 +81,7 @@ export class ParticleMode implements Mode {
     this.history.record({ rules: this.rules, name: this.name, preset: this.preset?.name ?? null }, key);
     if (this.preset) {
       this.preset = null;
-      this.name = specimenName(this.seed + this.history.size);
+      this.name += ', changed';
     }
     this.sim.setRules({ ...this.rules, ...patch });
     this.sync();
@@ -165,24 +164,24 @@ export class ParticleMode implements Mode {
     return h(
       'div',
       { class: 'panel-inner' },
-      section('Scenes', picker.el, h('div', { class: 'row' }, button({ icon: 'goal', label: 'Evolve a universe', onClick: () => this.breedUniverse() }), button({ icon: 'dna', label: 'Breed two', onClick: () => this.breed() }))),
+      section('Scenes', picker.el, h('div', { class: 'row' }, button({ icon: 'goal', label: 'Evolve new rules', onClick: () => this.breedUniverse() }), button({ icon: 'dna', label: 'Mix two dishes', onClick: () => this.breed() }))),
       section('Attraction', tip('Pick a square, then drag it up or down or use the slider. The two directions are separate: A can chase B while B runs away.'), matrix.el, field('Species', h('div', { class: 'stepper' }, fewer, count, more), 'How many kinds of particle there are')),
-      appearance.el,
       section('Physics', sliders.map((s) => s.el), field('Dish size', world.el, 'A larger dish gives everyone more room')),
       section(
         'Pointer',
         field('Drag to', segmented<1 | -1>({ label: 'Drag to', options: [{ value: 1, label: 'Attract' }, { value: -1, label: 'Repel' }], value: 1, onChange: (v) => (this.tool = v) }).el),
         h('p', { class: 'hint' }, keyHint('Hold Shift while dragging to do the opposite.')),
       ),
+      appearance.el,
     );
   }
 
   breedUniverse(): void {
-    openUniverse((rules, seed) => this.show(rules, seed, specimenName(seed), null));
+    openUniverse((rules, seed) => this.show(rules, seed, 'Evolved rules', null));
   }
   private breed(): void {
     openBreeder({ name: this.name, rules: this.rules }, PARTICLE_PRESETS.map((p) => ({ name: p.name, rules: p.rules() })), (rules, seed) =>
-      this.show(rules, seed, specimenName(seed), null),
+      this.show(rules, seed, 'Mixed rules', null),
     );
   }
 
@@ -242,7 +241,7 @@ export class ParticleMode implements Mode {
   }
   randomize(): void {
     const seed = freshSeed();
-    this.show({ ...this.rules, matrix: randomMatrix(this.rules.species, new Rng(seed)) }, seed, specimenName(seed), null);
+    this.show({ ...this.rules, matrix: randomMatrix(this.rules.species, new Rng(seed)) }, seed, 'Random rules', null);
   }
   undo(): void {
     this.goTo(this.history.undo());

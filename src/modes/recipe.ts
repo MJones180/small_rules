@@ -1,6 +1,5 @@
 import { ChemistrySim } from '../sim/chemistry';
 import type { Difficulty } from '../sim/puzzle';
-import { specimenName } from '../sim/names';
 import { firstGuess, RECIPE_DISH, RECIPE_LEVELS, RECIPE_PASS, RECIPE_RANGE, recipeRules, type Ingredient, type RecipeMatch, type RecipePuzzle } from '../sim/recipe';
 import type { Specimen } from '../store/codec';
 import { fieldAppearance } from '../ui/appearance';
@@ -151,6 +150,6 @@ export class RecipeMode extends DetectiveMode<RecipePuzzle> {
   }
   /** Yours to keep once you have found it. */
   specimen(): Specimen | null {
-    return this.solved && this.puzzle ? { mode: 'chemistry', name: specimenName(this.puzzle.seed), seed: this.puzzle.seed, rules: recipeRules(this.puzzle.recipe) } : null;
+    return this.solved && this.puzzle ? { mode: 'chemistry', name: 'From a recipe puzzle', seed: this.puzzle.seed, rules: recipeRules(this.puzzle.recipe) } : null;
   }
 }

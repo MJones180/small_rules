@@ -46,19 +46,19 @@ export const LESSONS: Lesson[] = [
     brief: 'Two species that feel nothing. Give them feelings, and make one wrap itself around the other.',
     goal: 'Get at least 60% of particles into groups that have a clear core and skin.',
     hint: 'The core should love itself. The skin should be drawn to the core but dislike its own kind, so it spreads out thinly.',
-    learned: 'No rule mentions inside or outside. The layers come from who can stand to be crowded.',
+    learned: 'No rule mentions inside or outside. The layers come from who likes to be crowded and who does not.',
     limit: only(['matrix'], 'Only the Attraction grid may change. Undo the other settings.'),
     progress: (r) => Math.min(toward(r.stats.grouped!, 0, 0.6), toward(r.stats.layers!, 0, 0.45)),
     answer: { matrix: [0.8, 0.2, 0.6, -0.4] },
   },
   {
-    id: 'explode', title: 'Set Life off', mode: 'automata', preset: 'Game of Life',
+    id: 'explode', title: 'Fill the grid with life', mode: 'automata', preset: 'Game of Life',
     brief: 'In Conway’s Game of Life a dead cell needs exactly 3 living neighbors to be born. That balance keeps the grid mostly empty.',
-    goal: 'Get more than 25% of the grid alive by editing a single number.',
+    goal: 'Get more than 30% of the grid alive by editing a single number.',
     hint: 'Look at the rule that turns dead cells into living ones, and make birth a little easier.',
-    learned: 'One notch separates a world of small wandering patterns from one that boils over. Interesting rules tend to sit right on such an edge.',
+    learned: 'One number separates a world of small moving patterns from one that fills up with life. Interesting rules tend to sit right on such an edge.',
     limit: (r) => (r.changed.includes('one number') || r.changed.length === 0 ? null : 'That is more than one number. Undo until only one differs.'),
-    progress: (r) => toward(r.stats.state1! / (r.stats.state0! + r.stats.state1!), 0.08, 0.25),
+    progress: (r) => toward(r.stats.state1! / (r.stats.state0! + r.stats.state1!), 0.2, 0.3),
     answer: { birth: 2 },
   },
   {
@@ -76,13 +76,13 @@ export const LESSONS: Lesson[] = [
     brief: 'These gliders look sturdy. Find out how little it takes to end them.',
     goal: 'Make every glider vanish while moving Tolerance by no more than 0.002.',
     hint: 'A lower tolerance means fewer places are good enough to grow in.',
-    learned: 'The glider lives in a sliver of settings. Most rules near it support nothing at all, which is why finding one was news.',
+    learned: 'Gliders survive only in a very narrow range of settings. With most rules close to these, nothing lives at all.',
     limit: (r) => (r.changed.some((k) => k !== 'tolerance') ? 'Only Tolerance may change. Undo the other settings.' : Math.abs((r.rules.tolerance as number) - 0.015) > 0.00201 ? 'That is too big a push. Stay within 0.002 of where it began.' : null),
     progress: (r) => (r.changed.length ? 1 - toward(r.stats.coverage!, 0.0005, 0.03) : 0),
     answer: { tolerance: 0.0132 },
   },
   {
-    id: 'collapse', title: 'Break an ecosystem', mode: 'evolution', preset: 'Meadow',
+    id: 'collapse', title: 'Make an ecosystem collapse', mode: 'evolution', preset: 'Meadow',
     brief: 'This world has been feeding itself for a long time. It looks stable.',
     goal: 'Drive everyone to extinction using only one slider under Environment.',
     hint: 'Raising costs only breeds thriftier organisms. Try cutting the food off instead, but let the population grow first: a crowd starves faster than a few.',
@@ -92,12 +92,12 @@ export const LESSONS: Lesson[] = [
     answer: { food: 5, after: 1500 },
   },
   {
-    id: 'apart', title: 'Make two peoples of one', mode: 'evolution', preset: 'Divide',
+    id: 'apart', title: 'Split one species into two', mode: 'evolution', preset: 'Divide',
     brief: 'Food is richer on the left. While everyone can cross, their genes keep mixing.',
-    goal: 'Raise the wall and wait until the average sizes on the two sides differ by 25%.',
-    hint: 'Raise wall is under World events. Then speed time up to 4× and watch the size chart.',
-    learned: 'Separation plus different conditions is enough. Nobody has to aim for two species to get them.',
-    progress: (r) => toward(r.stats.sizeGap!, 0, 0.25),
+    goal: 'Raise the wall, then keep organisms on one side at least 25% larger on average than on the other for 2,000 steps.',
+    hint: 'Raise wall is under World events. Then speed time up to 4× and watch the size chart. If the gap closes, the count starts again.',
+    learned: 'Keep two groups apart in different conditions, and each adapts to its own side. Given long enough, one species becomes two. Nobody has to plan it.',
+    progress: (r) => toward(r.stats.apart!, 0, 2000),
     answer: { wall: true },
   },
   {
@@ -121,7 +121,7 @@ export const LESSONS: Lesson[] = [
     answer: { fade: 2 },
   },
   {
-    id: 'circle', title: 'Round off an orbit', mode: 'gravity', preset: 'Ellipse',
+    id: 'circle', title: 'Make an orbit circular', mode: 'gravity', preset: 'Ellipse',
     brief: 'This planet starts at the point nearest its star, moving much faster than a circle there needs. So it overshoots, and climbs four times as far out before falling back.',
     goal: 'Turn its path into a circle, or very nearly one, by moving only Starting speed.',
     hint: 'It is too fast for a circle at that distance. Slow the start down a little at a time, and watch Shape under Study an orbit.',
@@ -151,7 +151,7 @@ export const LESSONS: Lesson[] = [
     answer: { rain: 0.5 },
   },
   {
-    id: 'mutation', title: 'Where new ideas come from', mode: 'creatures', preset: 'First steps', setup: { mutation: 0, elite: 0 },
+    id: 'mutation', title: 'Get evolution unstuck', mode: 'creatures', preset: 'First steps', setup: { mutation: 0, elite: 0 },
     brief: 'These creatures copy their parents perfectly. They improve at first, by recombining what the first generation happened to have, and then they stop.',
     goal: 'Breed a champion that covers 60 m, changing only Mutation.',
     hint: 'Try around 8%, then skip ahead 50 generations. Much more than that scrambles good bodies as fast as they appear.',
@@ -161,10 +161,10 @@ export const LESSONS: Lesson[] = [
     answer: { mutation: 0.08 },
   },
   {
-    id: 'pocket', title: 'Escape the pocket', mode: 'genetics', preset: 'The pocket',
+    id: 'pocket', title: 'Escape a dead end', mode: 'genetics', preset: 'The pocket',
     brief: 'The swimmers crowd into a dead end, because it happens to be close to the food as the crow flies.',
     goal: 'Get 20% of a generation to the food without touching the walls or the food.',
-    hint: 'The swimmers are doing just what they are paid for. Change how their success is measured, then skip ahead.',
+    hint: 'The swimmers are doing exactly what earns them points. Change Measure distance, then skip ahead.',
     learned: 'A genetic algorithm maximizes the score you wrote, not the result you meant. Measuring the right thing helps more than adding more of everything else.',
     limit: (r) => (r.changed.some((k) => ['walls', 'food', 'start'].includes(k)) ? 'The walls and the food have to stay put. Undo that change.' : null),
     progress: (r) => toward(r.stats.arrived!, 0, 0.2),
@@ -178,6 +178,11 @@ export function changedRules(from: Specimen, to: Specimen): string[] {
   const keys = Object.keys(a!).filter((k) => JSON.stringify(a![k]) !== JSON.stringify(b![k]));
   if (from.mode !== 'automata' || !keys.length) return keys;
   const numbers = (v: unknown): string[] => (JSON.stringify(v).match(/-?[\d.]+|[^\d.-]+/g) ?? []);
-  const [x, y] = [numbers(from.rules), numbers(to.rules)];
-  return x.length === y.length && x.filter((v, i) => v !== y[i]).length === 1 ? ['one number'] : keys;
+  // “Exactly 3” is stored as a least and a most, but it is one number to whoever edits it.
+  const exact = (v: unknown) => JSON.parse(JSON.stringify(v), (_, x) => (x && typeof x === 'object' && 'min' in x && x.min === x.max ? { state: x.state, exactly: x.min } : x));
+  const one = (a: unknown, b: unknown) => {
+    const [x, y] = [numbers(a), numbers(b)];
+    return x.length === y.length && x.filter((v, i) => v !== y[i]).length === 1;
+  };
+  return one(from.rules, to.rules) || one(exact(from.rules), exact(to.rules)) ? ['one number'] : keys;
 }
