@@ -318,7 +318,7 @@ export class FieldMode<R extends Size> implements Mode {
     if (this.sim.steps - this.lastTold < 60) return out;
     const change = cover - this.lastCover;
     if (this.lastCover > 0.005 && cover < 0.001) out.push({ text: 'The dish has gone blank. Nothing is left to grow.', note: { pitch: 0, pan: 0.5, level: 0.8 } });
-    else if (cover > 0.45 && this.lastCover <= 0.45) out.push({ text: 'It now covers almost half the dish.', note: { pitch: 0.7, pan: 0.5, level: 0.6 } });
+    else if (this.lastTold > 0 && cover > 0.45 && this.lastCover <= 0.45) out.push({ text: `The pattern has spread over ${cover > 0.6 ? 'most' : 'about half'} of the dish.`, note: { pitch: 0.7, pan: 0.5, level: 0.6 } });
     else if (Math.abs(change) < 0.002 && cover > 0.02 && this.sim.steps > 500 && !this.settled) {
       this.settled = true;
       out.push({ text: `Growth has leveled off with ${Math.round(cover * 100)}% of the dish filled.` });

@@ -1,4 +1,4 @@
-import { defaultGravityRules, FAR, GravitySim, GROUND, isStar, PLANET, radiusOf, ROCKET, SCENES, STAR, TRIP, type GravityRules, type Scene } from '../sim/gravity';
+import { defaultGravityRules, FAR, GravitySim, GROUND, isStar, PLANET, radiusOf, ROCKET, SCENES, STAR, THROWS, TRIP, type GravityRules, type Scene } from '../sim/gravity';
 import { closestPass, forecast, orbitOf, type Forecast, type Orbit } from '../sim/orbit';
 import type { Moment } from '../sim/watch';
 import { flatAppearance } from '../ui/appearance';
@@ -127,6 +127,8 @@ export class GravityMode extends RuleMode<GravityRules> {
 
   protected start(seed: number, rules: GravityRules): void {
     this.seed = seed;
+    // Time was stopped by the flight, not by the player.
+    if (this.waiting) this.app.setPlaying(true);
     this.sim.reset(seed, rules);
     this.begun();
   }
@@ -387,6 +389,7 @@ export class GravityMode extends RuleMode<GravityRules> {
     if (plan) this.view.ahead(this.dish, this.sim, frame, plan, 2);
     if (this.rules.scene === 'moon' && this.sim.find(2) >= 0 && frame.zoom === 1) this.view.tag(this.dish, this.sim, frame, this.sim.find(2), 'Moon');
     if (this.rules.scene === 'meet' && this.sim.find(2) >= 0) this.view.tag(this.dish, this.sim, frame, this.sim.find(2), 'Station');
+    if (this.rules.scene === 'speeds') this.view.names(this.dish, this.sim, frame, new Map(THROWS.map((v, k) => [k + 1, `${Math.round(v * this.rules.spin * 100)}%`])));
     const i = this.subject === null ? -1 : this.sim.find(this.subject);
     // An ellipse only holds its shape in a view that does not turn.
     if (i >= 0) this.view.study(this.dish, this.sim, frame, i, { path: this.path && this.watching !== 'turn' && !this.grounded && !plan, times: this.times });

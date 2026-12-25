@@ -10,7 +10,7 @@ export class AboutCard {
   private id: ModeId | null = null;
   private closed: Set<string>;
 
-  constructor(private o: { pick: (preset: string) => void; explain: () => void; experiment: (() => void); canExperiment: (id: ModeId) => boolean }) {
+  constructor(private o: { explain: () => void; experiment: () => void; canExperiment: (id: ModeId) => boolean }) {
     const saved = storage.get('aboutClosed');
     this.closed = new Set(Array.isArray(saved) ? saved : []);
     this.el.classList.add('about');
@@ -35,7 +35,7 @@ export class AboutCard {
       h('p', null, a.what),
       h('p', null, a.see),
       h('div', { class: 'tries' }, h('h3', null, 'Try this'),
-        h('ul', null, a.tries.map((t) => h('li', null, t.preset ? h('button', { type: 'button', onclick: () => this.o.pick(t.preset!) }, t.text) : t.text)))),
+        h('ul', null, a.tries.map((t) => h('li', null, t)))),
       h('div', { class: 'row' }, button({ icon: 'sigma', label: 'See the math', onClick: this.o.explain }), this.o.canExperiment(id) && button({ icon: 'chart', label: 'Experiment', key: 'E', onClick: this.o.experiment })),
       toggle({ label: 'Explain every control', value: !document.body.classList.contains('no-tips'), hint: null, onChange: (v) => this.showHints(v) }).el);
   }

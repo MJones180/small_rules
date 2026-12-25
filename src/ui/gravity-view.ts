@@ -25,7 +25,7 @@ export function frameOf(sim: GravitySim, watching: Watching): Frame {
   let planet = -1;
   // On the trip to the Moon, the Moon is what there is to see up close.
   if (sim.rules.scene === 'moon') planet = sim.find(2);
-  else   for (let i = 0; i < sim.n; i++) if (sim.mass[i]! >= PLANET && !isStar(sim.mass[i]!) && (planet < 0 || sim.mass[i]! > sim.mass[planet]!)) planet = i;
+  else for (let i = 0; i < sim.n; i++) if (sim.mass[i]! >= PLANET && !isStar(sim.mass[i]!) && (planet < 0 || sim.mass[i]! > sim.mass[planet]!)) planet = i;
   const star = sim.heaviest();
   const [mx, my] = [sim.rules.width / 2, sim.rules.height / 2];
   if (watching === 'still' || planet < 0 || planet === star) return { id: -1, vx: 0, vy: 0, zoom: 1, to: (x, y) => [x, y], from: (x, y) => [x, y], spin: (x, y) => [x, y] };
@@ -114,6 +114,8 @@ export class GravityView {
     ctx.fillStyle = look.background;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     if (look.trails) ctx.drawImage(sheet, 0, 0);
+    const big = sim.heaviest();
+    const sun = big >= 0 && isStar(sim.mass[big]!) ? frame.to(sim.x[big]!, sim.y[big]!) : null;
     for (let i = 0; i < sim.n; i++) {
       const m = sim.mass[i]!;
       const star = isStar(m);
@@ -135,7 +137,40 @@ export class GravityView {
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
+      if (star || r < 2.5 * scale) continue;
+      // Planets are lit by their star, or from the upper left if there is none.
+      const [dx, dy] = sun ? [sun[0] * scale - x, sun[1] * scale - y] : [-1, -1];
+      const far = Math.hypot(dx, dy) || 1;
+      const [lx, ly] = [x + (dx / far) * r * 0.55, y + (dy / far) * r * 0.55];
+      const shade = ctx.createRadialGradient(lx, ly, 0, lx, ly, r * 1.6);
+      shade.addColorStop(0, 'rgb(255 255 255 / 0.28)');
+      shade.addColorStop(0.35, 'rgb(255 255 255 / 0)');
+      shade.addColorStop(1, 'rgb(0 10 25 / 0.72)');
+      ctx.fillStyle = shade;
+      ctx.fill();
     }
+  }
+
+  /** Names for a few bodies, where there is room for them. */
+  names(dish: Dish, sim: GravitySim, frame: Frame, words: ReadonlyMap<number, string>): void {
+    const { ctx, scale } = dish;
+    const [w, h] = [sim.rules.width, sim.rules.height];
+    const taken: [number, number][] = [];
+    ctx.save();
+    ctx.fillStyle = looks.get('gravity').dust;
+    ctx.font = `500 ${12 * scale}px 'Roboto Variable', sans-serif`;
+    ctx.textAlign = 'center';
+    for (const [id, word] of words) {
+      const i = sim.find(id);
+      if (i < 0) continue;
+      const [x, y] = frame.to(sim.x[i]!, sim.y[i]!);
+      if (x < 0 || y < 0 || x > w || y > h) continue;
+      const at: [number, number] = [Math.max(20, Math.min(w - 20, x)), y < 24 ? y + 20 : y - 10];
+      if (taken.some(([a, b]) => Math.abs(a - at[0]) < 34 && Math.abs(b - at[1]) < 14)) continue;
+      taken.push(at);
+      ctx.fillText(word, at[0] * scale, at[1] * scale);
+    }
+    ctx.restore();
   }
   /** A square around a body, with its name. */
   tag(dish: Dish, sim: GravitySim, frame: Frame, i: number, name: string): void {
@@ -145,7 +180,7 @@ export class GravityView {
     ctx.strokeStyle = ctx.fillStyle = looks.get('gravity').planet;
     ctx.lineWidth = 1.5 * scale;
     ctx.strokeRect((x - 5) * scale, (y - 5) * scale, 10 * scale, 10 * scale);
-    ctx.font = `${12 * scale}px sans-serif`;
+    ctx.font = `500 ${12 * scale}px 'Roboto Variable', sans-serif`;
     ctx.textAlign = 'center';
     ctx.fillText(name, x * scale, (y + 20) * scale);
     ctx.restore();
@@ -175,7 +210,7 @@ export class GravityView {
       ctx.beginPath();
       ctx.arc(px * scale, py * scale, 6 * scale, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.font = `${12 * scale}px sans-serif`;
+      ctx.font = `500 ${12 * scale}px 'Roboto Variable', sans-serif`;
       ctx.textAlign = 'center';
       ctx.globalAlpha = 0.9;
       ctx.fillText('Moon by then', Math.max(44, Math.min(sim.rules.width - 44, px)) * scale, (py + (py > sim.rules.height - 40 ? -14 : 22)) * scale);
@@ -210,7 +245,7 @@ export class GravityView {
     ctx.save();
     ctx.strokeStyle = ctx.fillStyle = looks.get('gravity').dust;
     ctx.lineWidth = scale;
-    ctx.font = `${12 * scale}px sans-serif`;
+    ctx.font = `500 ${12 * scale}px 'Roboto Variable', sans-serif`;
     ctx.textAlign = 'center';
     for (const { tip, path } of flights) {
       let [top, tx, ty] = [0, 0, 0];
@@ -284,7 +319,7 @@ export class GravityView {
       ctx.stroke();
       // On a circle every point is as near as any other.
       if (orbit.stretch > 0.03 && (orbit.nearest + orbit.farthest) * frame.zoom > 100) {
-        ctx.font = `${12 * scale}px sans-serif`;
+        ctx.font = `500 ${12 * scale}px 'Roboto Variable', sans-serif`;
         ctx.textAlign = 'center';
         ctx.globalAlpha = 0.9;
         ctx.fillStyle = '#fff';

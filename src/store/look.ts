@@ -130,7 +130,7 @@ export const DEFAULT_LOOKS: Looks = {
   lenia: FIELD_STYLES.Violet!,
   particles: { species: species(DYES), background: DARK, size: 1, glow: true, trails: false },
   automata: { shape: 'square' },
-  evolution: { body: 'microbe', low: '#0a83a8', high: '#e3ee9b', left: '#2f9be6', right: '#cc950f', food: '#8a9a6a', background: DARK, size: 1 },
+  evolution: { body: 'microbe', low: '#22a7cf', high: '#eef7a6', left: '#2f9be6', right: '#cc950f', food: '#a9bb80', background: DARK, size: 1 },
   genetics: { body: 'microbe', colorBy: 'family', color: '#7be0b0', food: '#f0c85a', wall: '#7f8f8b', background: DARK, size: 1, path: true },
 };
 

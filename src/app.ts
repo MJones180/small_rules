@@ -53,22 +53,22 @@ const THEMES = ['auto', 'light', 'dark'] as const;
 
 const SHORTCUTS: [string, string][] = [
   ['Space', 'Play or pause'], ['.', 'Single step'], ['[ and ]', 'Slower, faster'], ['R', 'Restart with the same seed'], ['N', 'New seed'], ['X', 'Randomize rules'],
-  ['Z', 'Undo rule change'], ['Shift and Z', 'Redo'], ['S', 'Save to gallery'], ['L', 'Copy share link'], ['G', 'Open gallery'], ['T', 'Lessons'], ['H', 'How it works'], ['O', 'Overview of every screen'], ['J', 'Journey'], ['1 to 0, -, =', 'Switch simulation, in menu order'], ['P', 'Puzzles'], ['F', 'Ambient mode, or a tour from the Overview'], ['C', 'Compare with a copy'], ['V', 'Record a clip'], ['I', 'Save a picture'], ['/', 'Find anything'], ['E', 'Experiment'], ['Arrows, Enter', 'Move and press inside a focused dish'],
+  ['Z', 'Undo rule change'], ['Shift and Z', 'Redo'], ['S', 'Save to gallery'], ['L', 'Share'], ['G', 'Open gallery'], ['T', 'Lessons'], ['H', 'How it works'], ['O', 'Overview of every screen'], ['J', 'Journey'], ['1 to 0, -, =', 'Switch simulation, in menu order'], ['P', 'Puzzles'], ['F', 'Ambient mode, or a tour from the Overview. Then N skips ahead and Escape leaves'], ['C', 'Compare with a copy'], ['V', 'Record a clip'], ['I', 'Save a picture'], ['/', 'Find anything'], ['?', 'This help'], ['E', 'Experiment'], ['Arrows, Enter', 'Move and press inside a focused dish'],
 ];
 
 const UNDER_THE_DISH: [IconName, string, string][] = [
-  ['chevron', 'Timeline', 'Drag it back to an earlier moment, or use its arrows, then press Play to go on from there.'],
+  ['left', 'Timeline', 'Drag it back to an earlier moment, or use its arrows, then press Play to go on from there.'],
   ['split', 'Compare', 'Runs a copy with the old rules beside yours, so you can see what a change did. Nudge changes one thing in the copy by a tiny amount.'],
   ['captions', 'Live captions', 'Describes what just happened in the dish.'],
-  ['picture', 'Save a picture', 'Saves what is in the dish right now as an image.'],
-  ['clip', 'Record a clip', 'Saves a short looping video to your downloads.'],
+  ['picture', 'Save a picture', 'Saves what is in the dish right now as an image. On a phone, it opens the share menu.'],
+  ['clip', 'Record a clip', 'Records a short looping video and saves it to your downloads.'],
   ['ambient', 'Ambient mode', 'Fills the screen and moves to a new world every 40 seconds. Just watch, on the Overview, tours every simulation.'],
   ['reset', 'Restart', 'Goes back to the start with the same seed, so the same rules play out again.'],
   ['dice', 'New seed', 'Keeps the rules but starts from a different random arrangement.'],
   ['step', 'Single step', 'Pauses and moves forward one step.'],
   ['shuffle', 'Randomize', 'Makes up new rules. Undo brings the old ones back.'],
   ['save', 'Save', 'Keeps this dish in your gallery, in this browser.'],
-  ['link', 'Share', 'Copies a link that rebuilds this dish for anyone who opens it.'],
+  ['link', 'Share', 'Copies a link that rebuilds this dish for anyone who opens it. On a phone, it opens the share menu.'],
   ['embed', 'Embed', 'After Share, choose Copy embed code for HTML that runs this dish inside a page of your own.'],
 ];
 const TOP_RIGHT: [IconName, string, string][] = [
@@ -78,6 +78,7 @@ const TOP_RIGHT: [IconName, string, string][] = [
   ['find', 'Find anything', 'Type a word to jump to any screen, scene, lesson, or daily puzzle.'],
   ['gallery', 'Gallery', 'Everything you have saved, and a way to back it up along with your progress.'],
   ['soundOn', 'Sound', 'Plays notes when things happen in the dish.'],
+  ['auto', 'Theme', 'Switches between light, dark, and whatever your device uses.'],
 ];
 
 const onPhone = (): boolean => !!navigator.share && matchMedia('(pointer: coarse)').matches;
@@ -131,7 +132,7 @@ export class App implements Services {
     },
     won: () => this.chime('win'),
   });
-  private about = new AboutCard({ pick: (name) => { this.mode.pickPreset!(name); this.setPlaying(true); }, explain: () => void this.explain(), experiment: () => this.experiment(), canExperiment: hasBench });
+  private about = new AboutCard({ explain: () => void this.explain(), experiment: () => this.experiment(), canExperiment: hasBench });
   private bench = new ExperimentBench({ open: (s) => { this.open(s); this.setPlaying(true); } });
   private overview = createOverview({ open: (id) => this.switchTo(id), journey: () => this.showPage('journey'), surprise: () => this.surprise(), watch: () => this.toggleAmbient(true) });
   private journey = new JourneyPage({ go: (s) => this.takeStep(s) });
@@ -863,7 +864,12 @@ export class App implements Services {
   private createHelp() {
     const box = dialog('Help', 'wide help');
     const list = (items: (readonly [IconName, string, string])[]) => h('ul', { class: 'help-list' }, items.map(([i, name, text]) => h('li', null, icon(i), h('p', null, h('strong', null, name), text))));
-    fill(box.body, h('div', null, h('h3', null, 'Under the dish'), list(UNDER_THE_DISH), h('h3', null, 'Everywhere else'), list(TOP_RIGHT)), h('div', null, h('h3', null, 'Keyboard shortcuts'), h('dl', { class: 'keys' }, SHORTCUTS.map(([k, what]) => h('div', null, h('dt', null, k.split(/( and | to |, )/).map((p, i) => (i % 2 ? p : h('kbd', null, p)))), h('dd', null, what))))));
+    const start = h('div', { class: 'help-start' }, h('h3', null, 'New here?'), h('ol', null,
+      h('li', null, h('strong', null, 'Pick a simulation'), ' from the menu at the top. It starts running by itself. If it does not, press Play.'),
+      h('li', null, h('strong', null, 'Click a scene'), ' in the panel. Each one shows something different, and the text under the buttons says what to look for.'),
+      h('li', null, h('strong', null, 'Change one thing.'), ' Move a slider or drag in the dish, and see what happens. Nothing can break: Undo takes back a rule, and Restart begins again.')),
+      h('p', null, 'Would you rather be shown around? The Journey, at the top, leads through everything in order.'));
+    fill(box.body, start, h('div', null, h('h3', null, 'Under the dish'), list(UNDER_THE_DISH), h('h3', null, 'Everywhere else'), list(TOP_RIGHT)), h('div', null, h('h3', null, 'Keyboard shortcuts'), h('dl', { class: 'keys' }, SHORTCUTS.map(([k, what]) => h('div', null, h('dt', null, k.split(/( and | to |, )/).map((p, i) => (i % 2 ? p : h('kbd', null, p)))), h('dd', null, what))))));
     return box;
   }
 

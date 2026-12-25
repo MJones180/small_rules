@@ -544,7 +544,7 @@ export class EvolutionMode implements Mode {
       const len = r * (0.7 + genes.speed[i]! * 0.55);
       const wave = Math.sin(sim.age[i]! * 0.25 + id) * r * 0.55;
       ctx.strokeStyle = color;
-      ctx.globalAlpha = 0.55 * fade;
+      ctx.globalAlpha = 0.7 * fade;
       ctx.lineWidth = Math.max(1, r * 0.2);
       ctx.beginPath();
       ctx.moveTo(x - cos * r, y - sin * r);
@@ -554,7 +554,7 @@ export class EvolutionMode implements Mode {
       ctx.beginPath();
       ctx.ellipse(x, y, r * 1.15, r * 0.88, sim.heading[i]!, 0, Math.PI * 2);
       ctx.fillStyle = color;
-      ctx.globalAlpha = (0.22 + 0.5 * fullness) * fade;
+      ctx.globalAlpha = (0.35 + 0.5 * fullness) * fade;
       ctx.fill();
       ctx.globalAlpha = fade;
       ctx.lineWidth = Math.max(1, s * 0.9);

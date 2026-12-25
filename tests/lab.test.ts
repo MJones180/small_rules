@@ -4,16 +4,10 @@ import { LENIA_PRESETS } from '../src/modes/lenia';
 import { BRAIN_GENES, SENSES, think } from '../src/sim/brain';
 import { ChemistryMap } from '../src/sim/chemistry-map';
 import { CREATURE_PRESETS } from '../src/modes/creatures';
-import { PARTICLE_PRESETS } from '../src/modes/particles';
-import { AUTOMATA_PRESETS } from '../src/sim/automata';
 import { ABOUT } from '../src/modes/about';
 import { GROUPS } from '../src/ui/overview';
-import { EPIDEMIC_PRESETS } from '../src/modes/epidemic';
 import { defaultEpidemicRules, EpidemicSim } from '../src/sim/epidemic';
-import { GRAVITY_PRESETS } from '../src/modes/gravity';
 import { defaultGravityRules } from '../src/sim/gravity';
-import { FLOCK_PRESETS } from '../src/modes/flock';
-import { SAND_PRESETS } from '../src/modes/sand';
 import { defaultFlockRules, FlockSim } from '../src/sim/flock';
 import { defaultSandRules, M, MATERIALS, SandSim } from '../src/sim/sand';
 import { SLIME_PRESETS } from '../src/modes/slime';
@@ -252,13 +246,8 @@ test('birds agree when steady and disagree when shaky', () => {
   expect(order(0.7)).toBeLessThan(0.25);
 });
 
-test('every screen is introduced, and introductions point at presets that exist', () => {
-  const list = (p: { name: string }[]) => p.map((x) => x.name);
-  const names: Record<string, string[]> = {
-    particles: list(PARTICLE_PRESETS), flock: list(FLOCK_PRESETS), gravity: list(GRAVITY_PRESETS), epidemic: list(EPIDEMIC_PRESETS), automata: Object.keys(AUTOMATA_PRESETS), sand: list(SAND_PRESETS), chemistry: list(CHEMISTRY_PRESETS), lenia: list(LENIA_PRESETS),
-    slime: list(SLIME_PRESETS), evolution: Object.keys(EVOLUTION_PRESETS), genetics: Object.keys(GENETICS_PRESETS), creatures: list(CREATURE_PRESETS), puzzle: [], rulebook: [], recipe: [], lamps: [],
-  };
-  for (const [mode, a] of Object.entries(ABOUT)) for (const t of a.tries) if (t.preset) expect(names[mode]).toContain(t.preset);
+test('every screen is introduced, with something to try by hand', () => {
+  for (const a of Object.values(ABOUT)) expect(a.what && a.see && a.tries.length).toBeTruthy();
   expect(GROUPS.flatMap((g) => g.screens).sort()).toEqual(Object.keys(ABOUT).sort());
 });
 

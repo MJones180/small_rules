@@ -465,6 +465,12 @@ export class GeneticsMode implements Mode {
     ctx.beginPath();
     ctx.arc(food.x * s, food.y * s, (FOOD_RADIUS - 4) * s, 0, Math.PI * 2);
     ctx.fill();
+    ctx.font = `500 ${12 * s}px 'Roboto Variable', sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = ink;
+    ctx.globalAlpha = 0.75;
+    for (const [word, at, r] of [['Food', food, FOOD_RADIUS + 5], ['Start', start, 9]] as const) ctx.fillText(word, at.x * s, (at.y + r + 5 > sim.rules.height - 16 ? at.y - r - 18 : at.y + r + 5) * s);
 
     const r = 3.4 * s * look.size;
     for (let i = 0; i < sim.n; i++) {

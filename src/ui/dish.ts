@@ -40,7 +40,8 @@ export class Dish {
     this.ctx = this.canvas.getContext('2d', { alpha: false })!;
     this.dish = h('div', { class: 'dish' }, this.canvas, this.overlay);
     this.el = h('div', { class: 'dish-slot' }, this.dish);
-    new ResizeObserver(() => this.fit()).observe(this.el);
+    // Fitting changes the height of the stage, so it waits for the browser to finish measuring.
+    new ResizeObserver(() => requestAnimationFrame(() => this.fit())).observe(this.el);
     this.listen();
   }
 
@@ -56,6 +57,8 @@ export class Dish {
     if (!w) return;
     // In stacked layouts the slot has no height of its own, so width decides.
     const stacked = getComputedStyle(this.el).getPropertyValue('--stacked').trim() === '1';
+    // Tells the stage how tall the dish can get at this width, so that no gap opens up below it.
+    this.el.parentElement?.style.setProperty('--want', `${Math.ceil((w * this.height) / this.width)}px`);
     const k = stacked ? w / this.width : Math.min(w / this.width, this.el.clientHeight / this.height);
     if (k <= 0) return;
     const cssW = Math.floor(this.width * k);

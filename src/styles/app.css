@@ -105,6 +105,8 @@ main { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 
 .meta { color: var(--ink-3); font-size: 13px; text-align: right; }
 
 .stage { flex: 1; min-height: 0; display: flex; }
+.stage:where(:has(> .dish-slot:only-child)) { flex: 0 1 var(--want, 100%); }
+.stage:where(:has(> .pair, > .solo)) { flex: 0 1 auto; }
 .dish-slot { flex: 1; min-width: 0; min-height: 0; display: grid; place-items: start center; }
 .dish { position: relative; border-radius: var(--r-l); overflow: hidden; background: var(--dish); box-shadow: 0 0 0 1px var(--line), var(--shadow); }
 .dish canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
@@ -138,7 +140,7 @@ main { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 
 .timeline .btn.quiet[aria-pressed='true'] { background: var(--sunken); border-color: transparent; color: var(--ink); }
 .btn.recording, .btn.recording:hover { color: var(--repel) !important; animation: pulse 1s ease-in-out infinite alternate; }
 @keyframes pulse { to { opacity: 0.45; } }
-.pair.compare .dish-slot { aspect-ratio: auto; flex: 1; }
+.pair.compare .dish-slot { aspect-ratio: auto; flex: 0 1 var(--want, 100%); }
 .pair.compare figcaption { display: flex; align-items: center; height: 32px; text-align: left; }
 .pair.compare figcaption .btn { height: 30px; margin-left: auto; }
 .pair.compare figcaption > span { font-weight: 400; color: var(--ink-3); margin-left: 6px; font-variant-numeric: tabular-nums; }
@@ -589,9 +591,10 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 7px; border: 1px soli
 .tries ul { display: grid; gap: 6px; }
 .tries li { position: relative; padding-left: 16px; color: var(--ink-2); }
 .tries li::before { content: ''; position: absolute; left: 2px; top: 0.62em; width: 5px; height: 5px; border-radius: 50%; background: var(--ink-3); }
-.tries button { padding: 0; border: 0; background: none; color: var(--link); font-weight: 550; text-align: left; text-decoration: underline; text-decoration-color: color-mix(in oklab, currentColor 35%, transparent); text-underline-offset: 3px; }
-.tries button:hover { color: var(--accent); text-decoration-color: currentColor; }
 .help .dialog-body { display: grid; grid-template-columns: 1.25fr 1fr; gap: 36px; }
+.help-start { grid-column: 1 / -1; padding: 16px 20px; border: 1px solid var(--edge); border-radius: var(--r-l); background: var(--surface); color: var(--ink-2); }
+.help-start ol { display: grid; gap: 8px; margin: 0 0 10px; padding-left: 20px; list-style: decimal; }
+.help-start strong { color: var(--ink); font-weight: 600; }
 .help h3 { font-size: 14px; font-weight: 650; margin-bottom: 12px; }
 .help-list { display: grid; gap: 12px; margin-bottom: 26px; }
 .help-list li { display: grid; grid-template-columns: 18px 1fr; gap: 12px; color: var(--ink-3); }
@@ -810,7 +813,7 @@ button.brand { border: 0; background: none; padding: 0; }
 
 /* Lamplighter */
 .solo { flex: 1; min-width: 0; min-height: 0; display: flex; }
-.solo .dish-slot { flex: 1; min-height: 0; }
+.solo .dish-slot { flex: 1; min-height: 0; height: var(--want, 100%); max-height: 100%; }
 .guide { display: grid; gap: 14px; }
 .guide li { display: grid; grid-template-columns: 52px 1fr; gap: 14px; align-items: center; }
 .guide strong { display: block; font-weight: 600; }
@@ -938,3 +941,6 @@ h1, h2, h3, h4, .brand, .tab, .chip, .section summary, .screen strong { font-fam
   .lessons button:hover * { color: inherit; }
 }
 .brand > :is(img, svg) { border-radius: 50%; box-shadow: 0 0 0 1px var(--edge); }
+
+/* Side by side on a small screen, the words above each dish need three short lines. */
+@media (max-width: 860px) { .pair.compare figcaption { height: 48px; font-size: 12.5px; line-height: 1.2; } .pair.compare figcaption .btn { flex: none; padding: 0 10px; } }

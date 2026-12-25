@@ -20,7 +20,8 @@ export const CREATURE_PRESETS: { name: string; about: string; detail: string; ru
   { name: 'On the moon', about: 'Weak gravity and long, slow bounds.', rules: { gravity: 0.04 }, detail: 'With less weight on each foot there is less grip, so walking works badly and leaping works well. The astronauts found the same thing. Turn gravity back up on a trained population and watch it fall on its face.' },
 ];
 
-const ACROSS = 620; // world units shown across the dish
+/** World units shown across the dish: close up for one runner, farther back for a race or a high jump. */
+const [CLOSE, WIDE] = [340, 620];
 const FLOOR = 0.76; // where level ground sits, from the top
 type Kept = { rules: CreatureRules; name: string; preset: string | null };
 
@@ -35,7 +36,7 @@ export class CreatureMode implements Mode {
   private sim = new CreatureSim(3, defaultCreatureRules());
   private history = new History<Kept>(() => ({ rules: this.rules, name: this.name, preset: this.preset }));
   private dish = new Dish('Creature track', 'The camera follows whoever is in front.');
-  private cameras = new WeakMap<CreatureSim, { x: number; lift: number }>();
+  private cameras = new WeakMap<CreatureSim, { x: number; lift: number; across: number }>();
   /** Champions of past generations on one track, while racing. */
   private race: { sim: CreatureSim; genomes: Float32Array[]; names: string[] } | null = null;
   /** Wild creatures being bred in the background to race against a drawn body. */
@@ -270,19 +271,26 @@ export class CreatureMode implements Mode {
     const { ctx, canvas } = dish;
     const look = looks.get('creatures');
     const ink = inkOn(look.background);
-    const s = canvas.width / ACROSS;
     let lead = 0;
     for (let c = 1; c < sim.n; c++) if (sim.score(c) > sim.score(lead)) lead = c;
     const { hills } = this.rules;
-    const at = { x: sim.center(lead), lift: ground(sim.center(lead), hills) };
+    let head = this.rules.goal === 'high' ? (this.sim.history.at(-1)?.best ?? 0) * 10 : 0;
+    const lift = ground(sim.center(lead), hills);
+    for (let j = lead * JOINTS; j < (lead + 1) * JOINTS; j++) head = Math.max(head, sim.y[j]! - lift);
+    const across = names ? WIDE : Math.min(WIDE, Math.max(CLOSE, ((head + 40) / FLOOR) * (canvas.width / canvas.height)));
+    const at = { x: sim.center(lead), lift, across };
     // The camera drifts after the leader and jumps back for a new start.
     let cam = this.cameras.get(sim);
     if (!cam || sim.clock < SETTLE) this.cameras.set(sim, (cam = at));
     else {
       cam.x += (at.x - cam.x) * 0.08;
       cam.lift += (at.lift - cam.lift) * 0.05;
+      cam.across += (at.across - cam.across) * 0.08;
     }
-    const left = cam.x - ACROSS * 0.55;
+    const s = canvas.width / cam.across;
+    // Words and marks keep their size however close the camera is.
+    const t = canvas.width / WIDE;
+    const left = cam.x - cam.across * 0.55;
     const X = (x: number) => (x - left) * s;
     const Y = (y: number) => canvas.height * FLOOR - (y - cam.lift) * s;
 
@@ -292,33 +300,33 @@ export class CreatureMode implements Mode {
     ctx.fillStyle = look.ground;
     ctx.beginPath();
     ctx.moveTo(0, canvas.height);
-    for (let x = 0; x <= ACROSS; x += 5) ctx.lineTo(x * s, Y(ground(left + x, hills)));
+    for (let x = 0; x <= cam.across + 5; x += 5) ctx.lineTo(x * s, Y(ground(left + x, hills)));
     ctx.lineTo(canvas.width, canvas.height);
     ctx.fill();
 
-    ctx.font = `500 ${11 * s}px 'Roboto Variable', sans-serif`;
+    ctx.font = `500 ${11 * t}px 'Roboto Variable', sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     const inkBelow = inkOn(look.ground);
-    for (let m = Math.ceil(left / 100) * 100; m < left + ACROSS; m += 100) {
+    for (let m = Math.ceil(left / 100) * 100; m < left + cam.across; m += 100) {
       const y = Y(ground(m, hills));
       ctx.strokeStyle = ctx.fillStyle = inkBelow;
-      ctx.lineWidth = s;
+      ctx.lineWidth = t;
       ctx.globalAlpha = 0.45;
       ctx.beginPath();
       ctx.moveTo(X(m), y);
-      ctx.lineTo(X(m), y + 7 * s);
+      ctx.lineTo(X(m), y + 7 * t);
       ctx.stroke();
       ctx.globalAlpha = 0.75;
-      ctx.fillText(m === 0 ? 'Start' : `${m / 10} m`, X(m), y + 11 * s);
+      ctx.fillText(m === 0 ? 'Start' : `${m / 10} m`, X(m), y + 11 * t);
     }
     const last = this.sim.history.at(-1);
     if (last && !names) {
       const high = this.rules.goal === 'high';
       ctx.strokeStyle = ctx.fillStyle = ink;
       ctx.globalAlpha = 0.5;
-      ctx.lineWidth = 1.5 * s;
-      ctx.setLineDash([5 * s, 5 * s]);
+      ctx.lineWidth = 1.5 * t;
+      ctx.setLineDash([5 * t, 5 * t]);
       ctx.beginPath();
       const [fx, fy] = [last.best * 10, cam.lift + last.best * 10];
       if (high) [ctx.moveTo(0, Y(fy)), ctx.lineTo(canvas.width, Y(fy))];
@@ -326,7 +334,7 @@ export class CreatureMode implements Mode {
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.textAlign = 'left';
-      ctx.fillText(`Last best, ${last.best.toFixed(1)} m`, high ? 12 * s : X(fx) + 7 * s, high ? Y(fy) + 6 * s : 14 * s);
+      ctx.fillText(`Last best, ${last.best.toFixed(1)} m`, high ? 12 * t : X(fx) + 7 * t, high ? Y(fy) + 6 * t : 14 * t);
     }
 
     // Everyone else, as one faint tangle.
