@@ -165,7 +165,7 @@ export class ParticleMode implements Mode {
     return h(
       'div',
       { class: 'panel-inner' },
-      section('Presets', picker.el, h('div', { class: 'row' }, button({ icon: 'goal', label: 'Evolve a universe', onClick: () => this.breedUniverse() }), button({ icon: 'dna', label: 'Breed two', onClick: () => this.breed() }))),
+      section('Scenes', picker.el, h('div', { class: 'row' }, button({ icon: 'goal', label: 'Evolve a universe', onClick: () => this.breedUniverse() }), button({ icon: 'dna', label: 'Breed two', onClick: () => this.breed() }))),
       section('Attraction', tip('Pick a square, then drag it up or down or use the slider. The two directions are separate: A can chase B while B runs away.'), matrix.el, field('Species', h('div', { class: 'stepper' }, fewer, count, more), 'How many kinds of particle there are')),
       appearance.el,
       section('Physics', sliders.map((s) => s.el), field('Dish size', world.el, 'A larger dish gives everyone more room')),

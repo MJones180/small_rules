@@ -225,7 +225,7 @@ export class GravityMode extends RuleMode<GravityRules> {
       num('gas', { label: 'Gas', min: 0, max: 1, step: 0.05, format: (v) => (v ? `${Math.round(v * 100)}%` : 'None'), hint: 'Slows everything down, so orbits shrink' }),
     ];
     const merge = toggle({ label: 'Merge on contact', value: true, hint: 'If off, bodies pass through each other', onChange: (v) => this.change({ merge: v }, 'merge') });
-    const scene = h('select', { 'aria-label': 'Scene', onchange: () => this.change({ scene: SCENES[scene.selectedIndex]! }, 'scene') }, SCENES.map((s) => h('option', { value: s }, SCENE_NAMES[s])));
+    const scene = h('select', { 'aria-label': 'Start with', onchange: () => this.change({ scene: SCENES[scene.selectedIndex]! }, 'scene') }, SCENES.map((s) => h('option', { value: s }, SCENE_NAMES[s])));
     const beginning = [
       num('spin', { label: 'Starting speed', min: 0, max: 1.4, step: 0.05, format: (v) => `${Math.round(v * 100)}%`, hint: '100% is just right for a circle. Starts over.' }),
       num('count', { label: 'Dust', min: 20, max: 500, step: 10, format: fmt, hint: 'How many specks there are. Starts over.' }),
@@ -298,7 +298,7 @@ export class GravityMode extends RuleMode<GravityRules> {
     const count = (label: string, out: HTMLElement) => h('div', { class: 'metric' }, h('span', null, label), out);
     fill(this.factList, count('Going around', this.facts.around), count('Shape', this.facts.shape), count('Distance now', this.facts.distance), count('Nearest', this.facts.nearest), count('Farthest', this.facts.farthest), count('Speed now', this.facts.speed), count('One trip takes', this.facts.period), tip('Distances are in pixels. The whole view is 680 wide and 420 high.'));
     return h('div', { class: 'panel-inner' },
-      section('Presets', picker.el),
+      section('Scenes', picker.el),
       section('When you click in the dish', tool.el, adding),
       section('Orbit', this.mission, this.flightFacts, this.noOrbit,
         lean.el, engineField, h('div', { class: 'row' }, this.resume, go[0]!),
@@ -306,7 +306,7 @@ export class GravityMode extends RuleMode<GravityRules> {
         path.el, times.el, long.el, field('Watch from', watch.el, 'Close up follows the largest planet. Turning goes around with it, so the planet and star both stand still.'),
         h('p', { class: 'hint' }, 'Its speed over time, as seen from the heaviest body'), this.speedChart.el),
       section('The law of gravity', law.map((s) => s.el), merge.el),
-      section('The beginning', field('Scene', scene, 'What the dish starts with'), beginning.map((s) => s.el), h('div', { class: 'row' }, button({ icon: 'reset', label: 'Start over', onClick: () => this.reset() }))),
+      section('The beginning', field('Start with', scene, 'Changes only the bodies. The Scenes section sets everything at once.'), beginning.map((s) => s.el), h('div', { class: 'row' }, button({ icon: 'reset', label: 'Start over', onClick: () => this.reset() }))),
       section('Head count', count('Bodies', this.counts.bodies), count('Planets', this.counts.planets), count('Mergers', this.counts.merges), count('Flung away', this.counts.lost), this.chart.el, tip(`A planet here is anything with the mass of ${PLANET} specks of dust or more that is too light to be a star.`)),
       flatAppearance('gravity', { sizeLabel: 'Body size', colors: [{ key: 'dust', label: 'Dust' }, { key: 'planet', label: 'Planets' }, { key: 'star', label: 'Stars' }, { key: 'background', label: 'Sky' }], extra: [trails.el, tip('Color shows mass, from dust through planets to stars.')], onSync: () => trails.set(looks.get('gravity').trails) }),
     );

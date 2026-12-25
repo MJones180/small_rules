@@ -141,7 +141,7 @@ export class SandMode extends RuleMode<SandRules> {
       this.app.changed();
     };
     return h('div', { class: 'panel-inner' },
-      section('Presets', picker.el),
+      section('Scenes', picker.el),
       section('Pour', h('div', { class: 'materials', role: 'group', 'aria-label': 'Material' }, buttons), words,
         slider({ label: 'Brush size', min: 1, max: 14, step: 1, value: this.brush, hint: 'Width of the stream', onInput: (v) => (this.brush = v) }).el,
         h('div', { class: 'row' }, button({ icon: 'eraser', label: 'Empty the tray', onClick: () => this.pickPreset('Empty tray') })),

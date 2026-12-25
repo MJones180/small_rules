@@ -88,7 +88,7 @@ export class FlockMode extends RuleMode<FlockRules> {
       this.app.changed();
     };
     return h('div', { class: 'panel-inner' },
-      section('Presets', picker.el),
+      section('Scenes', picker.el),
       section('Agreement', h('div', { class: 'metric' }, h('span', null, 'Flying the same way'), this.agreement), this.chart.el, tip('100% means every bird has the same heading. Near 0%, their headings cancel out.')),
       section('The three rules', three.map((s) => s.el), h('div', { class: 'row' }, button({ icon: 'shuffle', label: 'Scatter the birds', onClick: () => this.reset() }))),
       section('Birds', birds.map((s) => s.el)),

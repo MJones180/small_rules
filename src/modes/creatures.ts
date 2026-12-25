@@ -172,7 +172,7 @@ export class CreatureMode implements Mode {
     };
     const metric = (label: string, o: HTMLElement, color?: string) => h('div', { class: 'metric' }, h('span', { class: 'legend-item' }, color && h('i', { style: `background:var(${color})` }), label), o);
     return h('div', { class: 'panel-inner' },
-      section('Presets', picker.el),
+      section('Scenes', picker.el),
       section('Progress', metric('Generation', out.generation), h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Skip ahead'), h('div', { class: 'row' }, skips)), skipping, chart.el,
         h('div', { class: 'gene-charts tight' }, metric('Best', out.best, '--accent'), metric('Average', out.average, '--ink-3')),
         tip('One generation is one round: everybody runs, then the best have children.'),

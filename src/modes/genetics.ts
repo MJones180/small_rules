@@ -268,7 +268,7 @@ export class GeneticsMode implements Mode {
     return h(
       'div',
       { class: 'panel-inner' },
-      section('Presets', picker.el),
+      section('Scenes', picker.el),
       section('Progress',
         h('div', { class: 'metric' }, h('span', null, 'Generation'), facts.generation),
         h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Skip ahead'), h('div', { class: 'row' }, skip(1), skip(10), skip(50))),

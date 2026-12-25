@@ -103,7 +103,7 @@ export class EpidemicMode extends RuleMode<EpidemicRules> {
       return h('div', { class: 'metric' }, h('span', { class: 'legend-item' }, dot, label), out);
     };
     return h('div', { class: 'panel-inner' },
-      section('Presets', picker.el),
+      section('Scenes', picker.el),
       section('The curve', this.chart.el, metric('Healthy', this.outs.healthy, 'healthy'), metric('Ill now', this.outs.ill, 'ill'), metric('Immune', this.outs.immune, 'immune'),
         metric('Most ill at once', this.outs.peak), metric('Never caught it', this.outs.spared), metric('Each patient infected', this.outs.spread),
         tip('The last number is called R: how many others each ill person infects, on average. Above 1 the outbreak grows, and below 1 it shrinks.')),

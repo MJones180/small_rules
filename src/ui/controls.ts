@@ -181,7 +181,7 @@ export function presets(o: { items: { name: string; group?: string; about: strin
   const groups = [...new Set(o.items.map((p) => p.group))];
   const detail = h('p', { class: 'preset-detail' });
   return {
-    el: h('div', { class: 'presets' }, groups.map((g) => h('div', null, g && h('p', { class: 'chips-title' }, g), h('div', { class: 'chips', role: 'group', 'aria-label': g ?? 'Presets' }, buttons.filter((_, i) => o.items[i]!.group === g)))), detail),
+    el: h('div', { class: 'presets' }, groups.map((g) => h('div', null, g && h('p', { class: 'chips-title' }, g), h('div', { class: 'chips', role: 'group', 'aria-label': g ?? 'Scenes' }, buttons.filter((_, i) => o.items[i]!.group === g)))), detail),
     set: (name) => {
       buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(o.items[i]!.name === name)));
       detail.textContent = o.items.find((p) => p.name === name)?.detail ?? 'This one is your own. Click its name above the dish to rename it.';

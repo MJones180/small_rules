@@ -257,7 +257,7 @@ export class AutomataMode implements Mode {
     return h(
       'div',
       { class: 'panel-inner' },
-      section('Presets', picker.el),
+      section('Scenes', picker.el),
       section(
         'States',
         this.stateList,

@@ -75,7 +75,7 @@ const TOP_RIGHT: [IconName, string, string][] = [
   ['sigma', 'How it works', 'The math and the real code behind each screen, and a list of words to know.'],
   ['chart', 'Experiment', 'In the panel beside the dish. Runs your dish at many settings of one slider and draws a graph.'],
   ['lesson', 'Lessons', 'Short experiments with a goal.'],
-  ['find', 'Find anything', 'Type a word to jump to any screen, preset, lesson, or daily puzzle.'],
+  ['find', 'Find anything', 'Type a word to jump to any screen, scene, lesson, or daily puzzle.'],
   ['gallery', 'Gallery', 'Everything you have saved, and a way to back it up along with your progress.'],
   ['soundOn', 'Sound', 'Plays notes when things happen in the dish.'],
 ];

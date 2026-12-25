@@ -259,7 +259,7 @@ export class EvolutionMode implements Mode {
     return h(
       'div',
       { class: 'panel-inner' },
-      section('Presets', picker.el),
+      section('Scenes', picker.el),
       section('World events', h('div', { class: 'row events' }, famine, boom, wall), eventNote, tip('Famine cuts food for a while. Food boom adds more. The wall splits the world so the two halves evolve apart.')),
       section('Population', field('Color by', color), legendEl, h('div', { class: 'metric' }, h('span', null, 'Alive'), popNow), popChart.el, tip('How many organisms are alive, over time.')),
       section('Family tree', tip('Time runs from left to right. Each line is a species, thicker when it has more members, and a branch is a new species splitting off.'), this.tree.el),

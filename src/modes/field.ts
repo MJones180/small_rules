@@ -176,7 +176,7 @@ export class FieldMode<R extends Size> implements Mode {
     };
     const tool = segmented<1 | 0>({ label: 'Brush', options: [{ value: 1, label: o.brush.add }, { value: 0, label: o.brush.remove }], value: 1, onChange: (v) => (this.tool = v) });
     return h('div', { class: 'panel-inner' },
-      section('Presets', picker.el, o.tools && h('div', { class: 'row' }, o.tools(() => this.rules, this.change))),
+      section('Scenes', picker.el, o.tools && h('div', { class: 'row' }, o.tools(() => this.rules, this.change))),
       section(o.rulesTitle, sliders.map((s) => s.el), extra?.el),
       section('Brush', field('Drag to', tool.el), slider({ label: 'Brush size', min: 1, max: 20, step: 1, value: this.brush, hint: 'Width of the brush, in cells', onInput: (v) => (this.brush = v) }).el,
         h('div', { class: 'row' }, button({ icon: 'eraser', label: 'Empty the dish', onClick: () => this.sim.paint(this.rules.width / 2, this.rules.height / 2, this.rules.width, 0) })),

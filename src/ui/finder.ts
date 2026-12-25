@@ -46,7 +46,7 @@ export function createFinder(make: () => Findable[]): () => void {
   let shown: Findable[] = [];
   let at = 0;
   const list = h('div', { class: 'finder-list', role: 'listbox', id: 'finder-list', 'aria-label': 'Results' });
-  const input = h('input', { type: 'text', placeholder: 'Try “coral”, “hawk”, or “lesson”', 'aria-label': 'Find a screen, preset, lesson, or puzzle', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'finder-list', 'aria-autocomplete': 'list', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'go' });
+  const input = h('input', { type: 'text', placeholder: 'Try “coral”, “hawk”, or “lesson”', 'aria-label': 'Find a screen, scene, lesson, or puzzle', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'finder-list', 'aria-autocomplete': 'list', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'go' });
   const mark = (to: number) => {
     at = to;
     [...list.children].forEach((el, i) => el.setAttribute('aria-selected', String(i === at)));
