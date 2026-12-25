@@ -1,4 +1,4 @@
-import { FAR, isStar, PLANET, radiusOf, type GravitySim } from '../sim/gravity';
+import { FAR, GROUND, isStar, PLANET, radiusOf, type GravitySim } from '../sim/gravity';
 import { equalTimes, orbitOf, orbitPath } from '../sim/orbit';
 import type { Dish } from './dish';
 import { h } from './dom';
@@ -116,7 +116,8 @@ export class GravityView {
       const m = sim.mass[i]!;
       const star = isStar(m);
       // Planets are drawn larger than they are, or they would be lost beside a star. Close up, that would hide their moons.
-      const r = Math.max(1.3, radiusOf(m) * (star || frame.zoom > 1 ? 1 : 1.6) * frame.zoom) * look.size * scale;
+      const ground = sim.sizeOf(i) === GROUND;
+      const r = ground ? GROUND * frame.zoom * scale : Math.max(1.3, radiusOf(m) * (star || frame.zoom > 1 ? 1 : 1.6) * frame.zoom) * look.size * scale;
       const [px, py] = frame.to(sim.x[i]!, sim.y[i]!);
       const [x, y] = [px * scale, py * scale];
       ctx.fillStyle = this.color(m);
@@ -145,6 +146,53 @@ export class GravityView {
     ctx.font = `${12 * scale}px sans-serif`;
     ctx.textAlign = 'center';
     ctx.fillText(name, x * scale, (y + 20) * scale);
+    ctx.restore();
+  }
+
+  /** The flame of a rocket whose engine is on. */
+  flame(dish: Dish, sim: GravitySim, frame: Frame, i: number): void {
+    const { ctx, scale } = dish;
+    const [x, y] = frame.to(sim.x[i]!, sim.y[i]!);
+    const way = Math.atan2(sim.vy[i]!, sim.vx[i]!) + Math.PI;
+    ctx.save();
+    ctx.strokeStyle = looks.get('gravity').star;
+    ctx.lineCap = 'round';
+    for (const [wide, long, alpha] of [[5, 7, 0.35], [2.5, 11, 0.9]] as const) {
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = wide * scale;
+      ctx.beginPath();
+      ctx.moveTo(x * scale, y * scale);
+      ctx.lineTo((x + Math.cos(way) * long) * scale, (y + Math.sin(way) * long) * scale);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /** Paths of earlier flights, each marked at its top with how far that rocket tipped over. */
+  past(dish: Dish, sim: GravitySim, frame: Frame, flights: { tip: number; path: [number, number, number][] }[]): void {
+    const { ctx, scale } = dish;
+    const p = sim.find(0);
+    if (p < 0) return;
+    ctx.save();
+    ctx.strokeStyle = ctx.fillStyle = looks.get('gravity').dust;
+    ctx.lineWidth = scale;
+    ctx.font = `${12 * scale}px sans-serif`;
+    ctx.textAlign = 'center';
+    for (const { tip, path } of flights) {
+      let [top, tx, ty] = [0, 0, 0];
+      ctx.globalAlpha = 0.45;
+      ctx.setLineDash([2 * scale, 4 * scale]);
+      ctx.beginPath();
+      for (const [, x, y] of path) {
+        const [px, py] = frame.to(x, y);
+        ctx.lineTo(px * scale, py * scale);
+        const d = Math.hypot(x - sim.x[p]!, y - sim.y[p]!);
+        if (d > top) [top, tx, ty] = [d, px, py];
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 0.9;
+      ctx.fillText(`${tip}°`, Math.max(16, Math.min(sim.rules.width - 16, tx)) * scale, Math.max(12, Math.min(sim.rules.height - 6, ty - 6)) * scale);
+    }
     ctx.restore();
   }
 

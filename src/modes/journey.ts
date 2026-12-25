@@ -49,6 +49,7 @@ export const JOURNEY: Chapter[] = [
     steps: [
       { id: 'ellipse', title: 'Watch a planet speed up', why: 'See why the near side of an orbit is always the fast side.', task: { tryOut: 'dish', on: 'gravity', preset: 'Ellipse' } },
       { id: 'circle', title: 'Round off an orbit', why: 'Find the one speed that makes a circle.', task: { lesson: 'circle' } },
+      { id: 'launch', title: 'Launch a rocket', why: 'Going up is easy. Find out what it takes to stay there.', task: { tryOut: 'dish', on: 'gravity', preset: 'Launch' } },
       { id: 'transfer', title: 'Fly to a higher orbit', why: 'Two short burns, the way real missions get to Mars.', task: { tryOut: 'dish', on: 'gravity', preset: 'Change orbits' } },
       { id: 'meet', title: 'Catch a space station', why: 'It is ahead of you, so slow down. Find out why that works.', task: { tryOut: 'dish', on: 'gravity', preset: 'Catch up' } },
       { id: 'slingshot', title: 'Steal speed from a planet', why: 'Find out how the Voyager probes left the solar system.', task: { tryOut: 'dish', on: 'gravity', preset: 'Slingshot' } },

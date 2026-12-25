@@ -2,7 +2,7 @@ import { Rng } from './rng';
 import { anchorOf, orbitOf } from './orbit';
 import type { Simulation } from './types';
 
-export const SCENES = ['disc', 'planets', 'eight', 'suns', 'galaxies', 'cloud', 'ellipse', 'speeds', 'transfer', 'slingshot', 'moons', 'trojans', 'meet', 'rosette'] as const;
+export const SCENES = ['disc', 'planets', 'eight', 'suns', 'galaxies', 'cloud', 'ellipse', 'speeds', 'transfer', 'slingshot', 'moons', 'trojans', 'meet', 'rosette', 'launch'] as const;
 export type Scene = (typeof SCENES)[number];
 export interface GravityRules {
   scene: Scene;
@@ -43,6 +43,10 @@ export const THROWS = [0.7, 0.85, 1, 1.12, 1.22, 1.3, 1.43, 1.6];
 /** How far ahead of the ship the station starts, in radians. Four burns of -1% make up for it in one lap. */
 export const LEAD = 0.663;
 export const SLING = { from: 80, speed: 1.17, mass: 100, lead: 0.97, spread: 0.5, probes: 24 };
+/** The planet of the launch scene is far larger than its mass would make it, so that there is ground to stand on. */
+export const GROUND = 90;
+/** Its rocket: the engine's push, how many steps it fires for, and the share of that spent tipping over. */
+export const ROCKET = { planet: 400, push: 0.0115, burn: 86, turn: 0.35 };
 export const radiusOf = (mass: number): number => 0.8 * Math.cbrt(mass);
 
 export class GravitySim implements Simulation<GravityRules> {
@@ -59,6 +63,12 @@ export class GravitySim implements Simulation<GravityRules> {
   merges = 0;
   /** Bodies flung so far away that they are no longer followed. */
   lost = 0;
+  /** Steps since liftoff in the launch scene. -1 while the rocket stands on the ground. */
+  flown = -1;
+  /** Speed the engine has added or taken off since the first burn. */
+  spent = 0;
+  /** How far the rocket tips over from straight up, in radians. */
+  tip = 0;
   private born = 0;
   private seed = 1;
   private ax = new Float64Array(MOST);
@@ -71,6 +81,8 @@ export class GravitySim implements Simulation<GravityRules> {
     this.seed = seed;
     this.rules = rules;
     this.steps = this.n = this.merges = this.lost = this.born = 0;
+    this.flown = -1;
+    this.tip = this.spent = 0;
     this.build(new Rng(seed));
   }
   /** Rules about the beginning start the dish over. The rest take hold at once. */
@@ -176,6 +188,9 @@ export class GravitySim implements Simulation<GravityRules> {
       this.add(cx, cy, 0, 0, STAR);
       this.circle(cx, cy, 120, 0, PROBE, spin);
       this.circle(cx, cy, 120, LEAD, PROBE, 1);
+    } else if (scene === 'launch') {
+      this.add(cx, cy, 0, 0, ROCKET.planet);
+      this.add(cx, cy - GROUND - 1, 0, 0, PROBE);
     } else if (scene === 'slingshot') {
       this.add(cx, cy, 0, 0, STAR);
       // Aimed at where the giant will be, each a little earlier or later than the last.
@@ -218,7 +233,41 @@ export class GravitySim implements Simulation<GravityRules> {
 
   step(): void {
     this.steps++;
-    for (let s = 0; s < SUBSTEPS; s++) this.advance(1 / SUBSTEPS);
+    for (let s = 0; s < SUBSTEPS; s++) {
+      if (this.firing) this.thrust(1 / SUBSTEPS);
+      this.advance(1 / SUBSTEPS);
+      if (this.flown < 0) this.stand();
+    }
+    if (this.flown >= 0) this.flown++;
+  }
+  /** Light the engine of the rocket on the ground, to tip this far from straight up. */
+  liftOff(tip: number): void {
+    if (this.rules.scene !== 'launch' || this.flown >= 0) return;
+    this.tip = tip;
+    this.flown = 0;
+  }
+  get firing(): boolean {
+    return this.rules.scene === 'launch' && this.flown >= 0 && this.flown < ROCKET.burn;
+  }
+  /** Push the rocket along. It leaves straight up, then tips over until it leans as far as it was told to. */
+  private thrust(dt: number): void {
+    const [i, p] = [this.find(1), this.find(0)];
+    if (i < 0 || p < 0) return;
+    const lean = this.tip * Math.min(1, this.flown / (ROCKET.burn * ROCKET.turn));
+    const way = Math.atan2(this.y[i]! - this.y[p]!, this.x[i]! - this.x[p]!) + lean;
+    this.vx[i]! += Math.cos(way) * ROCKET.push * dt;
+    this.vy[i]! += Math.sin(way) * ROCKET.push * dt;
+  }
+  /** Until liftoff, the ground holds the rocket up. */
+  private stand(): void {
+    if (this.rules.scene !== 'launch') return;
+    const [i, p] = [this.find(1), this.find(0)];
+    if (i < 0 || p < 0) return;
+    [this.x[i], this.y[i], this.vx[i], this.vy[i]] = [this.x[p]!, this.y[p]! - GROUND - 1, this.vx[p]!, this.vy[p]!];
+  }
+  /** How far a body reaches from its center. */
+  sizeOf(i: number): number {
+    return this.rules.scene === 'launch' && this.id[i] === 0 ? GROUND : radiusOf(this.mass[i]!);
   }
 
   /** Move half way, feel the pull there, then move the other half. Orbits stay closed far longer this way. */
@@ -228,6 +277,8 @@ export class GravitySim implements Simulation<GravityRules> {
     const touching: number[] = [];
     // Very close passes would need tiny steps, so the pull stops growing inside this distance.
     const soft = merge ? 1 : 30;
+    // Nothing further apart than this can be touching.
+    const reach = this.rules.scene === 'launch' ? (GROUND + 50) ** 2 : 2500;
     const n = this.n;
     for (let i = 0; i < n; i++) {
       x[i]! += (vx[i]! * dt) / 2;
@@ -237,7 +288,7 @@ export class GravitySim implements Simulation<GravityRules> {
     ay.fill(0, 0, n);
     const bend = (2 - fade) / 2;
     for (let i = 0; i < n; i++) {
-      const size = radiusOf(mass[i]!);
+      const size = this.sizeOf(i);
       for (let j = i + 1; j < n; j++) {
         // Probes ignore each other.
         if (mass[i]! + mass[j]! <= PROBE * 2) continue;
@@ -252,7 +303,7 @@ export class GravitySim implements Simulation<GravityRules> {
         ay[i]! += f * mass[j]! * dy;
         ax[j]! -= f * mass[i]! * dx;
         ay[j]! -= f * mass[i]! * dy;
-        if (merge && d2 < 2500 && Math.sqrt(d2 - soft) < size + radiusOf(mass[j]!)) touching.push(i, j);
+        if (merge && d2 < reach && Math.sqrt(d2 - soft) < size + this.sizeOf(j)) touching.push(i, j);
       }
     }
     const keep = 1 - gas * 0.002 * dt;
@@ -306,9 +357,11 @@ export class GravitySim implements Simulation<GravityRules> {
   /** Fire an engine: change the speed around whatever it circles, and not the direction. */
   burn(i: number, share: number): void {
     const a = anchorOf(this, i);
+    const [ox, oy] = [this.vx[i]!, this.vy[i]!];
     const [vx, vy] = a < 0 ? [0, 0] : [this.vx[a]!, this.vy[a]!];
     this.vx[i] = vx + (this.vx[i]! - vx) * (1 + share);
     this.vy[i] = vy + (this.vy[i]! - vy) * (1 + share);
+    this.spent += Math.hypot(this.vx[i]! - ox, this.vy[i]! - oy);
   }
   /** Index of the heaviest body, or -1 in an empty dish. */
   heaviest(): number {
@@ -341,7 +394,7 @@ export class GravitySim implements Simulation<GravityRules> {
         const dx = this.x[i]! - x;
         const dy = this.y[i]! - y;
         const d = Math.sqrt(dx * dx + dy * dy + soft);
-        if (this.rules.merge && d < radiusOf(this.mass[i]!)) return out;
+        if (this.rules.merge && d < this.sizeOf(i)) return out;
         const f = this.strength(this.mass[i]!, d) / d;
         vx += f * dx;
         vy += f * dy;
@@ -355,10 +408,11 @@ export class GravitySim implements Simulation<GravityRules> {
 
   snapshot() {
     const { n } = this;
-    return { rules: { ...this.rules }, seed: this.seed, steps: this.steps, merges: this.merges, lost: this.lost, born: this.born, x: this.x.slice(0, n), y: this.y.slice(0, n), vx: this.vx.slice(0, n), vy: this.vy.slice(0, n), mass: this.mass.slice(0, n), id: this.id.slice(0, n) };
+    return { rules: { ...this.rules }, seed: this.seed, steps: this.steps, flown: this.flown, tip: this.tip, spent: this.spent, merges: this.merges, lost: this.lost, born: this.born, x: this.x.slice(0, n), y: this.y.slice(0, n), vx: this.vx.slice(0, n), vy: this.vy.slice(0, n), mass: this.mass.slice(0, n), id: this.id.slice(0, n) };
   }
   restore(s: ReturnType<GravitySim['snapshot']>): void {
     this.rules = { ...s.rules };
+    [this.flown, this.tip, this.spent] = [s.flown, s.tip, s.spent];
     [this.seed, this.steps, this.merges, this.lost, this.born, this.n] = [s.seed, s.steps, s.merges, s.lost, s.born, s.x.length];
     this.x.set(s.x);
     this.y.set(s.y);

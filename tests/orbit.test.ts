@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { defaultGravityRules, FAR, GravitySim, LEAD, type GravityRules } from '../src/sim/gravity';
+import { defaultGravityRules, FAR, GravitySim, GROUND, LEAD, type GravityRules } from '../src/sim/gravity';
 import { closestPass, equalTimes, later, orbitOf, orbitPath } from '../src/sim/orbit';
 
 const make = (patch: Partial<GravityRules>, seed = 1) => new GravitySim(seed, { ...defaultGravityRules(), ...patch });
@@ -150,4 +150,43 @@ test('an ellipse stands still at 2, and turns by the amount theory gives at 2.1'
   // Near a circle it would be 360 / sqrt(3 - 2.1) - 360, or 19.5. A long orbit turns a little more.
   expect(turned(2.1)).toBeGreaterThan(19.5);
   expect(turned(2.1)).toBeLessThan(23);
+});
+
+test('a rocket has to tip over to reach orbit, but not too far', () => {
+  const fly = (degrees: number) => {
+    const sim = run(make({ scene: 'launch' }), 30);
+    expect(Math.hypot(...from(sim, 1))).toBeCloseTo(GROUND + 1);
+    sim.liftOff((degrees * Math.PI) / 180);
+    let [top, d] = [0, GROUND + 1];
+    do {
+      top = d;
+      sim.step();
+      if (sim.find(1) < 0) return { sim, top, burns: Infinity };
+      d = Math.hypot(...from(sim, 1));
+    } while (d > top || sim.firing);
+    let burns = 0;
+    while (burns < 40 && orbitOf(sim, 1)!.nearest < GROUND + 6) {
+      sim.burn(1, 0.05);
+      burns++;
+    }
+    return { sim, top, burns };
+  };
+  // Straight up comes down again, whatever the engine does at the top.
+  const up = fly(0);
+  expect(up.top).toBeGreaterThan(GROUND + 50);
+  expect(run(up.sim, 600).find(1)).toBe(-1);
+  expect(fly(90).burns).toBe(Infinity);
+  const [some, more] = [fly(30), fly(65)];
+  expect(more.burns).toBeLessThan(some.burns);
+  expect(run(more.sim, 3000).find(1)).toBe(1);
+});
+
+test('the launch survives being rewound', () => {
+  const sim = run(make({ scene: 'launch' }), 5);
+  sim.liftOff(1);
+  run(sim, 40);
+  const mark = sim.snapshot();
+  const end = [...from(run(sim, 200), 1)];
+  sim.restore(mark);
+  expect([...from(run(sim, 200), 1)]).toEqual(end);
 });
