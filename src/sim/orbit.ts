@@ -1,4 +1,4 @@
-import { G, type GravitySim } from './gravity';
+import { G, GravitySim } from './gravity';
 
 /** The shape of one body's path around another, worked out from where it is and how fast it moves. */
 export interface Orbit {
@@ -113,6 +113,40 @@ export function closestPass(sim: GravitySim, i: number, j: number): number | nul
     least = Math.min(least, Math.hypot(ax - bx, ay - by));
   }
   return least;
+}
+
+/** The ship's flight as it will really go, with everything pulling on it, up to a little past its closest pass by a target. */
+export interface Forecast {
+  /** Ship x and y, then target x and y, for every other step. */
+  path: [number, number, number, number][];
+  /** Least distance from the target, and its place in the path. */
+  least: number;
+  at: number;
+}
+let scout: GravitySim | undefined;
+export function forecast(sim: GravitySim, ship: number, target: number, steps = 900): Forecast | null {
+  // Every body pulls on every other, so a crowd would take too long to run ahead.
+  if (sim.n > 12 || sim.find(ship) < 0 || sim.find(target) < 0) return null;
+  scout ??= new GravitySim();
+  scout.restore(sim.snapshot());
+  const out: Forecast = { path: [], least: Infinity, at: 0 };
+  for (let k = 0; k < steps; k++) {
+    const [i, j] = [scout.find(ship), scout.find(target)];
+    if (i < 0 || j < 0) {
+      // It may have hit the target, or something else on the way.
+      const [x, y, tx, ty] = out.path.at(-1) ?? [0, 0, 0, 0];
+      if (Math.hypot(x - tx, y - ty) < 10) [out.least, out.at] = [0, out.path.length - 1];
+      break;
+    }
+    const spot: [number, number, number, number] = [scout.x[i]!, scout.y[i]!, scout.x[j]!, scout.y[j]!];
+    const d = Math.hypot(spot[0] - spot[2], spot[1] - spot[3]);
+    if (k % 2 === 0) out.path.push(spot);
+    if (d < out.least) [out.least, out.at] = [d, out.path.length - 1];
+    // Once it has met the target and moved well away, the rest is another story.
+    if (out.least < 40 && out.path.length - out.at > 150) break;
+    scout.step();
+  }
+  return out;
 }
 
 /** Angles, from the nearest point, that cut a closed orbit into stretches of equal time. */

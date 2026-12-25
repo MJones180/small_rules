@@ -2,7 +2,7 @@ import { Rng } from './rng';
 import { anchorOf, orbitOf } from './orbit';
 import type { Simulation } from './types';
 
-export const SCENES = ['disc', 'planets', 'eight', 'suns', 'galaxies', 'cloud', 'ellipse', 'speeds', 'transfer', 'slingshot', 'moons', 'trojans', 'meet', 'rosette', 'launch'] as const;
+export const SCENES = ['disc', 'planets', 'eight', 'suns', 'galaxies', 'cloud', 'ellipse', 'speeds', 'transfer', 'slingshot', 'moons', 'trojans', 'meet', 'rosette', 'launch', 'moon'] as const;
 export type Scene = (typeof SCENES)[number];
 export interface GravityRules {
   scene: Scene;
@@ -47,6 +47,8 @@ export const SLING = { from: 80, speed: 1.17, mass: 100, lead: 0.97, spread: 0.5
 export const GROUND = 90;
 /** Its rocket: the engine's push, how many steps it fires for, and the share of that spent tipping over. */
 export const ROCKET = { planet: 400, push: 0.0115, burn: 86, turn: 0.35 };
+/** The trip to the Moon: both masses, the orbits of the ship and the Moon, and how far ahead the Moon should be, in radians, when the ship leaves. */
+export const TRIP = { planet: 450, moon: 36, from: 45, far: 170, lead: 1.4 };
 export const radiusOf = (mass: number): number => 0.8 * Math.cbrt(mass);
 
 export class GravitySim implements Simulation<GravityRules> {
@@ -191,6 +193,15 @@ export class GravitySim implements Simulation<GravityRules> {
     } else if (scene === 'launch') {
       this.add(cx, cy, 0, 0, ROCKET.planet);
       this.add(cx, cy - GROUND - 1, 0, 0, PROBE);
+    } else if (scene === 'moon') {
+      // Turned so that they meet at the lower right, clear of the instructions.
+      const ahead = TRIP.lead + 1.6 + Math.PI;
+      const [out, up] = [Math.cos(ahead), Math.sin(ahead)];
+      const v = this.orbitSpeed(TRIP.planet + TRIP.moon, TRIP.far);
+      const w = this.orbitSpeed(TRIP.planet, TRIP.from) * spin;
+      this.add(cx, cy, 0, 0, TRIP.planet);
+      this.add(cx - TRIP.from, cy, 0, -w, PROBE);
+      this.add(cx + out * TRIP.far, cy + up * TRIP.far, -up * v, out * v, TRIP.moon);
     } else if (scene === 'slingshot') {
       this.add(cx, cy, 0, 0, STAR);
       // Aimed at where the giant will be, each a little earlier or later than the last.

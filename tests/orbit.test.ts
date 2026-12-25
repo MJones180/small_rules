@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { defaultGravityRules, FAR, GravitySim, GROUND, LEAD, type GravityRules } from '../src/sim/gravity';
-import { closestPass, equalTimes, later, orbitOf, orbitPath } from '../src/sim/orbit';
+import { defaultGravityRules, FAR, GravitySim, GROUND, LEAD, TRIP, type GravityRules } from '../src/sim/gravity';
+import { closestPass, equalTimes, forecast, later, orbitOf, orbitPath } from '../src/sim/orbit';
 
 const make = (patch: Partial<GravityRules>, seed = 1) => new GravitySim(seed, { ...defaultGravityRules(), ...patch });
 const run = (sim: GravitySim, n: number) => {
@@ -189,4 +189,40 @@ test('the launch survives being rewound', () => {
   const end = [...from(run(sim, 200), 1)];
   sim.restore(mark);
   expect([...from(run(sim, 200), 1)]).toEqual(end);
+});
+
+test('leaving at the right moment reaches the Moon, braking stays there, and coasting comes home', () => {
+  const sim = make({ scene: 'moon' });
+  const angle = (i: number) => Math.atan2(sim.y[i]! - sim.y[0]!, sim.x[i]! - sim.x[0]!);
+  const lead = () => (angle(2) - angle(1) + Math.PI * 4) % (Math.PI * 2);
+  while (lead() > TRIP.lead) sim.step();
+  expect(sim.steps).toBeLessThan(300);
+  for (let i = 0; i < 6; i++) sim.burn(1, 0.05);
+  const plan = forecast(sim, 1, 2)!;
+  expect(plan.least).toBeGreaterThan(5);
+  expect(plan.least).toBeLessThan(16);
+  let [near, last] = [Math.hypot(...from(sim, 1, 2)), Infinity];
+  while (near < last) {
+    last = near;
+    sim.step();
+    near = Math.hypot(...from(sim, 1, 2));
+  }
+  expect(last).toBeCloseTo(plan.least, 5);
+  const mark = sim.snapshot();
+  let home = Infinity;
+  for (let i = 0; i < 700; i++) {
+    sim.step();
+    if (sim.find(1) < 0) home = 0;
+    else home = Math.min(home, Math.hypot(...from(sim, 1)));
+  }
+  expect(home).toBeLessThan(TRIP.from);
+  sim.restore(mark);
+  for (let i = 0; i < 6; i++) sim.burn(1, -0.05);
+  let far = 0;
+  for (let i = 0; i < 3000; i++) {
+    sim.step();
+    far = Math.max(far, Math.hypot(...from(sim, 1, 2)));
+  }
+  expect(sim.find(1)).toBe(1);
+  expect(far).toBeLessThan(30);
 });

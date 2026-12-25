@@ -1,5 +1,5 @@
 import { FAR, GROUND, isStar, PLANET, radiusOf, type GravitySim } from '../sim/gravity';
-import { equalTimes, orbitOf, orbitPath } from '../sim/orbit';
+import { equalTimes, orbitOf, orbitPath, type Forecast } from '../sim/orbit';
 import type { Dish } from './dish';
 import { h } from './dom';
 import { looks } from './looks';
@@ -23,7 +23,9 @@ export interface Frame {
 }
 export function frameOf(sim: GravitySim, watching: Watching): Frame {
   let planet = -1;
-  for (let i = 0; i < sim.n; i++) if (sim.mass[i]! >= PLANET && !isStar(sim.mass[i]!) && (planet < 0 || sim.mass[i]! > sim.mass[planet]!)) planet = i;
+  // On the trip to the Moon, the Moon is what there is to see up close.
+  if (sim.rules.scene === 'moon') planet = sim.find(2);
+  else   for (let i = 0; i < sim.n; i++) if (sim.mass[i]! >= PLANET && !isStar(sim.mass[i]!) && (planet < 0 || sim.mass[i]! > sim.mass[planet]!)) planet = i;
   const star = sim.heaviest();
   const [mx, my] = [sim.rules.width / 2, sim.rules.height / 2];
   if (watching === 'still' || planet < 0 || planet === star) return { id: -1, vx: 0, vy: 0, zoom: 1, to: (x, y) => [x, y], from: (x, y) => [x, y], spin: (x, y) => [x, y] };
@@ -146,6 +148,38 @@ export class GravityView {
     ctx.font = `${12 * scale}px sans-serif`;
     ctx.textAlign = 'center';
     ctx.fillText(name, x * scale, (y + 20) * scale);
+    ctx.restore();
+  }
+
+  /** Where a flight will really go, and where its target will be when they are closest. */
+  ahead(dish: Dish, sim: GravitySim, frame: Frame, f: Forecast, target: number): void {
+    const { ctx, scale } = dish;
+    const j = sim.find(target);
+    if (j < 0 || !f.path.length) return;
+    // Riding along with the target, only the distance from it matters.
+    const riding = frame.id === target;
+    ctx.save();
+    ctx.strokeStyle = ctx.fillStyle = '#fff';
+    ctx.globalAlpha = 0.7;
+    ctx.lineWidth = 1.2 * scale;
+    ctx.beginPath();
+    for (const [x, y, tx, ty] of f.path) {
+      const [px, py] = riding ? frame.to(x - tx + sim.x[j]!, y - ty + sim.y[j]!) : frame.to(x, y);
+      ctx.lineTo(px * scale, py * scale);
+    }
+    ctx.stroke();
+    if (!riding && f.least < 60) {
+      const [, , tx, ty] = f.path[f.at]!;
+      const [px, py] = frame.to(tx, ty);
+      ctx.setLineDash([3 * scale, 3 * scale]);
+      ctx.beginPath();
+      ctx.arc(px * scale, py * scale, 6 * scale, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.font = `${12 * scale}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.globalAlpha = 0.9;
+      ctx.fillText('Moon by then', Math.max(44, Math.min(sim.rules.width - 44, px)) * scale, (py + (py > sim.rules.height - 40 ? -14 : 22)) * scale);
+    }
     ctx.restore();
   }
 

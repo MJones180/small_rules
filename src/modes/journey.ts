@@ -53,6 +53,7 @@ export const JOURNEY: Chapter[] = [
       { id: 'transfer', title: 'Fly to a higher orbit', why: 'Two short burns, the way real missions get to Mars.', task: { tryOut: 'dish', on: 'gravity', preset: 'Change orbits' } },
       { id: 'meet', title: 'Catch a space station', why: 'It is ahead of you, so slow down. Find out why that works.', task: { tryOut: 'dish', on: 'gravity', preset: 'Catch up' } },
       { id: 'slingshot', title: 'Steal speed from a planet', why: 'Find out how the Voyager probes left the solar system.', task: { tryOut: 'dish', on: 'gravity', preset: 'Slingshot' } },
+      { id: 'moon', title: 'Fly to the Moon', why: 'Put it all together: pick your moment, coast, and brake.', task: { tryOut: 'dish', on: 'gravity', preset: 'Moon trip' } },
       { id: 'trojans', title: 'Find the safe places', why: 'Turn along with a planet, and watch where dust can stay.', task: { tryOut: 'dish', on: 'gravity', preset: 'Trojans' } },
     ],
   },

@@ -1,5 +1,5 @@
-import { defaultGravityRules, FAR, GravitySim, GROUND, isStar, PLANET, radiusOf, ROCKET, SCENES, STAR, type GravityRules, type Scene } from '../sim/gravity';
-import { closestPass, orbitOf, type Orbit } from '../sim/orbit';
+import { defaultGravityRules, FAR, GravitySim, GROUND, isStar, PLANET, radiusOf, ROCKET, SCENES, STAR, TRIP, type GravityRules, type Scene } from '../sim/gravity';
+import { closestPass, forecast, orbitOf, type Forecast, type Orbit } from '../sim/orbit';
 import type { Moment } from '../sim/watch';
 import { flatAppearance } from '../ui/appearance';
 import { LineChart } from '../ui/chart';
@@ -26,16 +26,17 @@ export const GRAVITY_PRESETS: RulePreset<GravityRules>[] = [
   { group: 'How orbits work', name: 'Slingshot', seed: 1, about: 'Probes steal speed from a passing giant.', rules: { scene: 'slingshot' }, detail: 'Two dozen probes fly out to meet a giant planet, each arriving at a slightly different moment. Those that pass behind it are dragged along and gain speed, some enough to leave the star for good. Those that pass in front lose speed and drop back. A few crash. The Voyager probes used this trick to leave the solar system.' },
   { group: 'How orbits work', name: 'Eight moons', seed: 1, about: 'How far from its planet can a moon stay?', rules: { scene: 'moons' }, detail: 'Eight moons circle a giant planet, which circles a star. Each starts at the right speed for its distance. Close to the planet, its pull wins. Farther out, the star tugs harder on one side of the orbit than on the other, and the moon soon comes loose. Set Watch from to Still to see where they go.' },
   { group: 'How orbits work', name: 'Trojans', seed: 1, about: 'Two safe places on a planet’s own path.', rules: { scene: 'trojans', count: 200 }, detail: 'Dust is spread all along the path of a planet, and the view turns with the planet so that both stand still. Close passes by the planet slowly clear the path, except in two places: a sixth of the way around, ahead and behind. These are two of the five Lagrange points. Jupiter has thousands of asteroids in its pair, called Trojans. Speed time up to 4× and give it half a minute.' },
+  { group: 'How orbits work', name: 'Moon trip', seed: 1, about: 'Leave at the right moment, coast, and brake.', rules: { scene: 'moon' }, detail: 'Everything from the other flights in one trip. The Moon keeps moving, so you aim for where it will be and not where it is, and you have to leave at the right moment. When you get there you are going too fast to stay, so you brake. If you do not, the Moon swings you around and throws you back toward home. Apollo 13 used a path like that to get its crew back in 1970. Distances and sizes here are squeezed to fit: the real Moon is 30 Earths away.' },
   { group: 'How orbits work', name: 'Turning ellipse', seed: 1, about: 'An orbit that never quite closes.', rules: { scene: 'rosette', fade: 2.1 }, detail: 'Here gravity fades slightly faster with distance than ours does. The planet still swings in and out, but the whole oval turns by about 21° on every lap and draws a flower. Speed time up to 4× to see it bloom. Mercury’s orbit turns too, far more slowly. Pulls from other planets explain most of it. The rest puzzled astronomers for decades, until Einstein’s theory of gravity in 1915. Set Fades with distance to 2 to make the oval stand still.' },
 ];
-const SCENE_NAMES: Record<Scene, string> = { disc: 'Star and dust', planets: 'Star and planets', eight: 'Figure eight', suns: 'Two suns', galaxies: 'Two galaxies', cloud: 'Cloud', ellipse: 'One planet, long orbit', speeds: 'Eight speeds', transfer: 'Ship and target', slingshot: 'Probes and giant', moons: 'Planet with moons', trojans: 'Shared path', meet: 'Ship and station', rosette: 'Turning orbit', launch: 'Rocket on the ground' };
+const SCENE_NAMES: Record<Scene, string> = { disc: 'Star and dust', planets: 'Star and planets', eight: 'Figure eight', suns: 'Two suns', galaxies: 'Two galaxies', cloud: 'Cloud', ellipse: 'One planet, long orbit', speeds: 'Eight speeds', transfer: 'Ship and target', slingshot: 'Probes and giant', moons: 'Planet with moons', trojans: 'Shared path', meet: 'Ship and station', rosette: 'Turning orbit', launch: 'Rocket on the ground', moon: 'Ship, planet and Moon' };
 /** Scenes with no dust to count. */
-const NO_DUST: Scene[] = ['planets', 'eight', 'ellipse', 'speeds', 'transfer', 'slingshot', 'moons', 'meet', 'rosette', 'launch'];
+const NO_DUST: Scene[] = ['planets', 'eight', 'ellipse', 'speeds', 'transfer', 'slingshot', 'moons', 'meet', 'rosette', 'launch', 'moon'];
 /** Scenes with a ship to fly. */
-const FLIGHTS: Scene[] = ['transfer', 'meet', 'launch'];
+const FLIGHTS: Scene[] = ['transfer', 'meet', 'launch', 'moon'];
 /** What to follow when a scene opens, by body number, and from where. */
 const OPENING: Partial<Record<Scene, { subject: number; watching?: Watching; times?: boolean; long?: boolean }>> = {
-  planets: { subject: 3 }, ellipse: { subject: 1, times: true }, speeds: { subject: 3 }, transfer: { subject: 1 }, slingshot: { subject: 6 }, moons: { subject: 2, watching: 'ride' }, trojans: { subject: 1, watching: 'turn' }, meet: { subject: 1 }, rosette: { subject: 1, long: true }, launch: { subject: 1, long: true },
+  planets: { subject: 3 }, ellipse: { subject: 1, times: true }, speeds: { subject: 3 }, transfer: { subject: 1 }, slingshot: { subject: 6 }, moons: { subject: 2, watching: 'ride' }, trojans: { subject: 1, watching: 'turn' }, meet: { subject: 1 }, rosette: { subject: 1, long: true }, launch: { subject: 1, long: true }, moon: { subject: 1 },
 };
 /** How close to the ring counts as being on it. */
 const NEAR_ENOUGH = 8;
@@ -46,6 +47,13 @@ const MATCHED = 0.045;
 const CLEAR = GROUND + 6;
 /** How many earlier flights stay on screen. */
 const TRIES = 4;
+/** A pass this close to the Moon is close enough to brake into orbit, and an orbit within this distance of it will last. */
+const PASS = 16;
+const HELD = 20;
+/** Beyond this, the Moon has lost it again. The planet's pull makes such an orbit wobble, so this leaves some room. */
+const GONE = 50;
+/** Its surface as drawn. */
+const MOON = radiusOf(TRIP.moon);
 const shapeName = (o: Orbit): string => (o.stretch < 0.03 ? 'Circle' : o.stretch < 0.2 ? 'Nearly a circle' : o.stretch < 0.7 ? 'Ellipse' : o.farthest < Infinity ? 'Long ellipse' : 'Open, never returns');
 const SIZES = [{ value: 1, label: 'Moon' }, { value: 20, label: 'Planet' }, { value: 300, label: 'Giant' }, { value: STAR / 2, label: 'Star' }] as const;
 /** Pixels per step for each pixel dragged. */
@@ -73,6 +81,9 @@ export class GravityMode extends RuleMode<GravityRules> {
   /** Time stands still at the far side of the transfer, so that the second burn needs no quick reactions. */
   private waiting = false;
   private closing = false;
+  /** Whether this trip has been past the Moon. */
+  private visited = false;
+  private course: { key: string; plan: Forecast | null } | null = null;
   /** How far the next rocket tips over, in degrees. */
   private tip = 20;
   /** Where this flight has been, as step, x and y, and the flights before it. */
@@ -121,8 +132,11 @@ export class GravityMode extends RuleMode<GravityRules> {
     this.samples = [];
     this.speeds = [];
     this.aim = null;
-    this.arrived = this.waiting = this.closing = false;
+    this.arrived = this.waiting = this.closing = this.visited = false;
+    this.course = null;
     const { scene } = this.rules;
+    // The view moves in on the Moon at the end of a trip, so move back out for the next one.
+    if (scene === 'moon') this.watching = 'still';
     if (scene !== this.opened) this.tries = [];
     else if (this.track.length > 5) {
       const tip = this.flownTip;
@@ -299,6 +313,8 @@ export class GravityMode extends RuleMode<GravityRules> {
   override step(): void {
     const before = this.climb();
     const gap = this.gap();
+    const lead = this.lead();
+    const away = this.moonAway();
     this.sim.step();
     this.waiting = false;
     if (gap) {
@@ -310,6 +326,26 @@ export class GravityMode extends RuleMode<GravityRules> {
         this.app.setPlaying(false);
       }
       this.closing = closing;
+    }
+    if (lead !== null && away !== null) {
+      const [now, then] = [this.moonAway(), this.lead()];
+      if (this.sim.spent === 0) {
+        if (lead > TRIP.lead && then !== null && then <= TRIP.lead) this.hold();
+      } else if (now !== null) {
+        const closing = now < away;
+        if (this.closing && !closing && now < PASS * 2 && !this.held()) {
+          this.visited = true;
+          this.watching = 'ride';
+          this.hold();
+          this.syncStudy();
+        }
+        this.closing = closing;
+        // Leaving again, so move back out to see where to.
+        if (away <= GONE && now > GONE && this.watching === 'ride') {
+          this.watching = 'still';
+          this.syncStudy();
+        }
+      }
     }
     if (this.sim.rules.scene === 'launch') {
       const i = this.sim.find(1);
@@ -345,10 +381,13 @@ export class GravityMode extends RuleMode<GravityRules> {
       const ship = this.sim.find(1);
       if (ship >= 0 && this.sim.firing) this.view.flame(this.dish, this.sim, frame, ship);
     }
+    const plan = this.plan();
+    if (plan) this.view.ahead(this.dish, this.sim, frame, plan, 2);
+    if (this.rules.scene === 'moon' && this.sim.find(2) >= 0 && frame.zoom === 1) this.view.tag(this.dish, this.sim, frame, this.sim.find(2), 'Moon');
     if (this.rules.scene === 'meet' && this.sim.find(2) >= 0) this.view.tag(this.dish, this.sim, frame, this.sim.find(2), 'Station');
     const i = this.subject === null ? -1 : this.sim.find(this.subject);
     // An ellipse only holds its shape in a view that does not turn.
-    if (i >= 0) this.view.study(this.dish, this.sim, frame, i, { path: this.path && this.watching !== 'turn' && !this.grounded, times: this.times });
+    if (i >= 0) this.view.study(this.dish, this.sim, frame, i, { path: this.path && this.watching !== 'turn' && !this.grounded && !plan, times: this.times });
     if (this.aim) this.drawAim();
     this.dish.drawCursor();
   }
@@ -377,6 +416,65 @@ export class GravityMode extends RuleMode<GravityRules> {
       ctx.lineTo(tx * scale, ty * scale);
     }
     ctx.stroke();
+  }
+  private hold(): void {
+    this.waiting = true;
+    this.app.setPlaying(false);
+  }
+  /** How far ahead of the ship the Moon is, in radians. */
+  private lead(): number | null {
+    const { sim } = this;
+    const [p, i, j] = [sim.find(0), sim.find(1), sim.find(2)];
+    if (sim.rules.scene !== 'moon' || p < 0 || i < 0 || j < 0) return null;
+    const turn = Math.atan2(sim.y[j]! - sim.y[p]!, sim.x[j]! - sim.x[p]!) - Math.atan2(sim.y[i]! - sim.y[p]!, sim.x[i]! - sim.x[p]!);
+    return ((turn % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+  }
+  private moonAway(): number | null {
+    const { sim } = this;
+    const [i, j] = [sim.find(1), sim.find(2)];
+    return sim.rules.scene !== 'moon' || i < 0 || j < 0 ? null : Math.hypot(sim.x[i]! - sim.x[j]!, sim.y[i]! - sim.y[j]!);
+  }
+  /** Whether the Moon has hold of the ship, on a path that neither hits it nor strays far. */
+  private held(): boolean {
+    const { sim } = this;
+    const i = sim.find(1);
+    const o = sim.rules.scene !== 'moon' || i < 0 ? null : orbitOf(sim, i);
+    return !!o && sim.id[o.around] === 2 && o.nearest > MOON + 1 && o.farthest < (this.arrived ? GONE : HELD);
+  }
+  /** The flight ahead, once the ship has left and until the Moon has it. Kept until something changes. */
+  private plan(): Forecast | null {
+    const { sim } = this;
+    if (sim.rules.scene !== 'moon' || sim.spent === 0 || this.held()) return null;
+    const key = `${sim.steps} ${sim.spent} ${sim.n} ${sim.rules.pull} ${sim.rules.gas} ${sim.rules.merge}`;
+    if (this.course?.key !== key) this.course = { key, plan: forecast(sim, 1, 2) };
+    return this.course.plan;
+  }
+  /** Where the trip to the Moon stands, in words. */
+  private trip(): string {
+    const { sim } = this;
+    const i = sim.find(1);
+    if (sim.find(2) < 0) return 'The Moon is gone. Press Restart to try again.';
+    if (i < 0) return this.visited && this.watching === 'still' ? 'The ship came all the way back and hit the planet. Press Restart for another trip.' : 'The ship has crashed. Press Restart, and leave a little more room next time.';
+    const o = orbitOf(sim, i);
+    if (!o) return 'Set Fades with distance back to 2 to fly this one.';
+    if (sim.spent === 0) {
+      return this.waiting
+        ? 'Step 1 of 3. The Moon is now 80° ahead, so this is the moment to leave, and time is paused for you. Press +5% about six times, until Closest pass reads under 16. Then press Play.'
+        : 'You are circling the planet. Wait for the right moment to leave. Time will pause when it comes.';
+    }
+    if (this.held()) {
+      if (!this.arrived) this.app.chime('win');
+      this.arrived = true;
+      return 'You made it. The ship is in orbit around the Moon.';
+    }
+    if (this.arrived) return 'You reached the Moon, and have now left it again. Press Restart to fly another trip.';
+    if (this.waiting && this.visited) return `Step 3 of 3. This is as close as you get, and time is paused for you. Slow down until Farthest reads under ${HELD}, or press Play without braking and see where the Moon throws you.`;
+    const plan = this.plan();
+    if (!plan) return 'Too many bodies are in the way to plan the flight. Press Restart to clear them.';
+    if (plan.least <= MOON + 1) return 'This path runs into the Moon. Change your speed a little, so that you just miss it.';
+    if (plan.least < PASS) return this.visited ? 'You are coming back for another pass. Time will pause when you are closest.' : 'Step 2 of 3. Good. Now coast. The Moon will be there when you are. Time will pause when you are closest.';
+    if (this.visited) return o.nearest < TRIP.from * 1.5 && o.farthest < Infinity ? 'You did not brake enough to stay, so the Moon has swung you around and back toward the planet. Press Restart for another trip.' : 'You did not brake enough to stay, so the Moon has flung you away. Press Restart for another trip.';
+    return o.farthest < TRIP.far - 20 ? 'Your path does not reach the Moon yet. Keep speeding up.' : `You will miss the Moon by ${Math.round(plan.least)} px. Try a little more or less speed, or press Restart to wait for a better moment.`;
   }
   /** Whether the rocket is still standing on the ground. */
   private get grounded(): boolean {
@@ -459,7 +557,7 @@ export class GravityMode extends RuleMode<GravityRules> {
     const { scene } = this.rules;
     this.mission.hidden = !FLIGHTS.includes(scene);
     if (!this.mission.hidden) {
-      const text = scene === 'launch' ? this.ascent() : scene === 'meet' ? this.meeting() : this.flight(sim.find(1) < 0 ? null : orbitOf(sim, sim.find(1)));
+      const text = scene === 'moon' ? this.trip() : scene === 'launch' ? this.ascent() : scene === 'meet' ? this.meeting() : this.flight(sim.find(1) < 0 ? null : orbitOf(sim, sim.find(1)));
       if (this.mission.textContent !== text) this.mission.textContent = text;
       this.mission.classList.toggle('done', this.arrived);
     }
@@ -468,9 +566,16 @@ export class GravityMode extends RuleMode<GravityRules> {
     const gap = this.gap();
     const pass = gap && !this.arrived ? closestPass(sim, sim.find(1), sim.find(2)) : null;
     const rocket = scene === 'launch' ? sim.find(1) : -1;
-    this.flightFacts.hidden = !gap && rocket < 0;
+    this.flightFacts.hidden = !gap && rocket < 0 && scene !== 'moon';
     this.syncLaunch();
-    if (scene === 'launch') {
+    if (scene === 'moon') {
+      const [away, plan, lead] = [this.moonAway(), this.plan(), this.lead()];
+      const near = o && sim.id[o.around] === 2 && this.subject === 1;
+      this.hudFacts.textContent = this.flightFacts.textContent = away === null || lead === null ? ''
+        : near ? `Moon ${Math.round(away)} px away · Farthest ${o.farthest < Infinity ? Math.round(o.farthest) : 'no limit'}`
+        : sim.spent === 0 ? `Moon ${Math.round((lead * 180) / Math.PI)}° ahead`
+        : `Moon ${Math.round(away)} px away${plan && !this.visited ? ` · Closest pass ${Math.round(plan.least)} px` : ''}`;
+    } else if (scene === 'launch') {
       const path = rocket < 0 || sim.flown < 0 ? null : orbitOf(sim, rocket);
       const height = rocket < 0 ? 0 : Math.max(0, Math.hypot(sim.x[rocket]! - sim.x[sim.heaviest()]!, sim.y[rocket]! - sim.y[sim.heaviest()]!) - GROUND - 1);
       this.hudFacts.textContent = this.flightFacts.textContent = rocket < 0 ? '' : `Height ${Math.round(height)} px${path ? ` · Lowest point ${path.nearest < GROUND ? 'underground' : `${Math.round(path.nearest - GROUND)} px up`}` : ''}`;
@@ -486,7 +591,7 @@ export class GravityMode extends RuleMode<GravityRules> {
     }
     const far = o.farthest < Infinity;
     const heavy = sim.mass[o.around]!;
-    facts.around.textContent = isStar(heavy) ? 'The star' : heavy >= PLANET ? 'A planet' : 'A speck';
+    facts.around.textContent = scene === 'moon' && sim.id[o.around] === 2 ? 'The Moon' : isStar(heavy) ? 'The star' : heavy >= PLANET ? 'A planet' : 'A speck';
     facts.shape.textContent = shapeName(o);
     facts.distance.textContent = `${Math.round(o.distance)} px`;
     facts.nearest.textContent = `${Math.round(o.nearest)} px`;
@@ -509,7 +614,11 @@ export class GravityMode extends RuleMode<GravityRules> {
     this.samples = this.samples.filter((p) => p.step <= this.sim.steps);
     this.speeds = this.speeds.filter((p) => p.step <= this.sim.steps);
     this.track = this.track.filter((p) => p[0] <= this.sim.steps);
-    this.waiting = this.arrived = false;
+    this.waiting = this.arrived = this.closing = false;
+    if (this.sim.rules.scene === 'moon') {
+      this.visited = false;
+      this.watching = 'still';
+    }
   }
   protected meta(): string {
     return `${plural(this.sim.n, 'body', 'bodies')} · seed ${this.seed} · step ${fmt(this.sim.steps)}`;

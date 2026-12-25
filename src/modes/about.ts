@@ -22,7 +22,7 @@ export const ABOUT: Record<ModeId, About> = {
   gravity: {
     what: 'A patch of empty space where everything pulls on everything else, harder the heavier it is and weaker the farther away. That one rule, written down by Isaac Newton in 1687, is enough to turn a disc of dust into planets.',
     see: 'The large glowing bodies are stars. Specks turn bluer as they grow into planets, and each one drags a fading trail behind it.',
-    tries: [{ text: 'Watch planets form out of dust', preset: 'New worlds' }, { text: 'Fly a ship to a higher orbit', preset: 'Change orbits' }, { text: 'See probes steal speed from a planet', preset: 'Slingshot' }, { text: 'Choose Add a body, then click in the dish to put a planet in orbit' }],
+    tries: [{ text: 'Watch planets form out of dust', preset: 'New worlds' }, { text: 'Launch a rocket into orbit', preset: 'Launch' }, { text: 'Fly to the Moon and brake into orbit', preset: 'Moon trip' }, { text: 'See probes steal speed from a planet', preset: 'Slingshot' }, { text: 'Choose Add a body, then click in the dish to put a planet in orbit' }],
   },
   epidemic: {
     what: 'A crowd of people going about their day, and an illness passing between those who come close. Everyone is healthy, ill, or immune. Doctors have used this simple picture, called SIR, since 1927.',
