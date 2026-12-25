@@ -44,11 +44,9 @@ npm run levels     # search for new campaign levels
 
 `npm run build` makes a folder of plain files, `dist/`, that works on any static host and in any folder. It needs HTTPS for the offline copy.
 
-Hosted on Cloudflare Workers as a static site, at https://small-rules.mjones.page. Every push to `main` goes live.
+Hosted on Cloudflare Workers as a static site at https://small-rules.mjones.page, where every push to `main` runs `npm run build` and then `npx wrangler deploy`, set up by `wrangler.jsonc` and `public/_headers`.
 
 Shared links get a preview picture from that address. To put it up somewhere else, set the address when building: `SITE_URL=https://example.com npm run build`.
-
-`wrangler.jsonc` and `public/_headers` are for Cloudflare. Connect the repository under Workers & Pages with the build command `npm run build` and the deploy command `npx wrangler deploy`.
 
 ## Showing a dish on another page
 
